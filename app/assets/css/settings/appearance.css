@@ -13,6 +13,7 @@
 .qp-choice-label {
   color: var(--ui-text-muted);
   font-size: 15px;
+  transition: color 0.25s ease;
 }
 
 .qp-choice[aria-checked='true'] .qp-choice-label {
@@ -36,6 +37,8 @@
   overflow: hidden;
   border: 1.5px solid rgb(15 15 25 / 12%);
   border-radius: 22px;
+  transform-origin: center;
+  transition: border-color 0.28s ease, box-shadow 0.28s ease;
 }
 
 .dark .qp-swatch {
@@ -61,4 +64,11 @@
   background:
     linear-gradient(165deg, rgb(255 255 255 / 16%), transparent 46%),
     linear-gradient(180deg, #2a2d38, #121318);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qp-choice-label,
+  .qp-swatch {
+    transition: none;
+  }
 }

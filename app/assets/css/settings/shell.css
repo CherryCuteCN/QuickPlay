@@ -42,6 +42,8 @@ html.dark.qp-glass .qp-shell[data-platform='other'] {
 }
 
 .qp-nav {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -51,25 +53,36 @@ html.dark.qp-glass .qp-shell[data-platform='other'] {
   color: var(--ui-text-muted);
   font-size: 15px;
   font-weight: 600;
-  transition: background-color 0.18s ease, color 0.18s ease;
+  transition: background-color 0.18s ease, color 0.22s ease;
+}
+
+.qp-nav-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 14px;
+  background: rgb(15 15 25 / 7%);
+  pointer-events: none;
+  opacity: 0;
+  transition: background 0.2s ease;
 }
 
 .qp-nav-icon {
   color: var(--ui-text-muted);
 }
 
-.qp-nav:hover {
+.qp-nav:hover:not([aria-current='page']) {
   background: rgb(15 15 25 / 5%);
   color: var(--ui-text);
 }
 
-.dark .qp-nav:hover {
+.dark .qp-nav:hover:not([aria-current='page']) {
   background: rgb(255 255 255 / 6%);
   color: var(--ui-text-highlighted);
 }
 
 .qp-nav[aria-current='page'] {
-  background: rgb(15 15 25 / 7%);
   color: var(--ui-text-highlighted);
 }
 
@@ -78,12 +91,26 @@ html.dark.qp-glass .qp-shell[data-platform='other'] {
 }
 
 .dark .qp-nav[aria-current='page'] {
-  background: linear-gradient(180deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 9%));
   color: #fafafa;
 }
 
-.dark .qp-nav[aria-current='page']:hover {
+.dark .qp-nav-indicator {
+  background: linear-gradient(180deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 9%));
+}
+
+.qp-side:has(.qp-nav[aria-current='page']:hover) .qp-nav-indicator {
+  background: rgb(15 15 25 / 9%);
+}
+
+.dark .qp-side:has(.qp-nav[aria-current='page']:hover) .qp-nav-indicator {
   background: linear-gradient(180deg, rgb(255 255 255 / 18%), rgb(255 255 255 / 11%));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qp-nav,
+  .qp-nav-indicator {
+    transition: none;
+  }
 }
 
 /* One radius, clipped with a real border. Inset shadows blur the corner. */

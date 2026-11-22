@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import gsap from 'gsap'
+import { motionReduced } from '~/utils/motion'
+
 definePageMeta({ layout: 'settings' })
 
 type ThemePreference = 'system' | 'light' | 'dark'
@@ -24,6 +27,7 @@ const themes: { label: string, value: ThemePreference }[] = [
 ]
 
 const order: ThemePreference[] = ['light', 'dark', 'system']
+const group = ref<HTMLElement | null>(null)
 
 function previewSides(value: ThemePreference): PreviewSide[] {
   if (value === 'system')
@@ -31,26 +35,55 @@ function previewSides(value: ThemePreference): PreviewSide[] {
   return [value]
 }
 
+function settleChoice(value: ThemePreference) {
+  if (motionReduced())
+    return
+  const swatch = group.value?.querySelector<HTMLElement>(`[data-theme="${value}"] .qp-swatch`)
+  if (!swatch)
+    return
+  gsap.fromTo(swatch, { scale: 0.965 }, {
+    scale: 1,
+    duration: 0.42,
+    ease: 'power3.out',
+    overwrite: 'auto',
+    transformOrigin: '50% 50%',
+    clearProps: 'transform',
+  })
+}
+
+function selectTheme(value: ThemePreference) {
+  if (preference.value === value)
+    return
+  preference.value = value
+  settleChoice(value)
+}
+
 function onThemeKey(event: KeyboardEvent) {
   const index = order.indexOf(preference.value)
+  let next: ThemePreference | undefined
   if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
     event.preventDefault()
-    const next = order[(index + 1) % order.length]
-    if (next)
-      preference.value = next
+    next = order[(index + 1) % order.length]
   }
-  if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+  else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
     event.preventDefault()
-    const next = order[(index - 1 + order.length) % order.length]
-    if (next)
-      preference.value = next
+    next = order[(index - 1 + order.length) % order.length]
   }
+  if (next)
+    selectTheme(next)
 }
+
+onBeforeUnmount(() => {
+  const swatches = group.value?.querySelectorAll('.qp-swatch')
+  if (swatches?.length)
+    gsap.killTweensOf(swatches)
+})
 </script>
 
 <template>
   <SettingsPanel title="外观">
     <div
+      ref="group"
       class="grid w-full max-w-4xl grid-cols-3 gap-8"
       role="radiogroup"
       aria-label="界面颜色"
@@ -62,8 +95,9 @@ function onThemeKey(event: KeyboardEvent) {
         type="button"
         class="qp-choice"
         role="radio"
+        :data-theme="theme.value"
         :aria-checked="preference === theme.value"
-        @click="preference = theme.value"
+        @click="selectTheme(theme.value)"
       >
         <span class="qp-swatch" aria-hidden="true">
           <span

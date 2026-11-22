@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import gsap from 'gsap'
+import { motionReduced } from '~/utils/motion'
+
 useHead({
   title: 'QuickPlay Setting',
   htmlAttrs: { class: 'qp-glass' },
@@ -37,6 +40,84 @@ const items = [
 function isCurrent(to: string) {
   return route.path === to
 }
+
+const nav = ref<HTMLElement | null>(null)
+const indicator = ref<HTMLElement | null>(null)
+let resizeObserver: ResizeObserver | undefined
+
+function measureIndicator() {
+  const navEl = nav.value
+  if (!navEl)
+    return null
+  const current = navEl.querySelector<HTMLElement>('[aria-current="page"]')
+  if (!current)
+    return null
+  const navBox = navEl.getBoundingClientRect()
+  const box = current.getBoundingClientRect()
+  return {
+    x: box.left - navBox.left,
+    y: box.top - navBox.top,
+    width: box.width,
+    height: box.height,
+  }
+}
+
+function snapIndicator() {
+  const marker = indicator.value
+  const box = measureIndicator()
+  if (!marker || !box)
+    return
+  gsap.killTweensOf(marker, 'x,y,width,height')
+  gsap.set(marker, box)
+}
+
+function moveIndicator() {
+  const marker = indicator.value
+  const box = measureIndicator()
+  if (!marker || !box)
+    return
+  if (motionReduced()) {
+    gsap.killTweensOf(marker)
+    gsap.set(marker, { ...box, autoAlpha: 1 })
+    return
+  }
+  gsap.to(marker, {
+    ...box,
+    autoAlpha: 1,
+    duration: 0.55,
+    ease: 'power3.out',
+    overwrite: 'auto',
+  })
+}
+
+watch(() => route.path, () => {
+  void nextTick(moveIndicator)
+})
+
+onMounted(() => {
+  const navEl = nav.value
+  const marker = indicator.value
+  if (!navEl || !marker)
+    return
+
+  const box = measureIndicator()
+  if (box)
+    gsap.set(marker, box)
+  if (motionReduced())
+    gsap.set(marker, { autoAlpha: 1 })
+  else
+    gsap.to(marker, { autoAlpha: 1, duration: 0.32, ease: 'power2.out' })
+
+  resizeObserver = new ResizeObserver(() => snapIndicator())
+  resizeObserver.observe(navEl)
+  void document.fonts.ready.then(() => snapIndicator())
+})
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  if (indicator.value)
+    gsap.killTweensOf(indicator.value)
+})
 </script>
 
 <template>
@@ -53,7 +134,8 @@ function isCurrent(to: string) {
 
     <div class="flex min-h-0 flex-1">
       <aside class="qp-side flex w-64 shrink-0 flex-col">
-        <nav class="flex flex-1 flex-col gap-1.5 px-4 pt-2" aria-label="设置">
+        <nav ref="nav" class="relative flex flex-1 flex-col gap-1.5 px-4 pt-2" aria-label="设置">
+          <span ref="indicator" class="qp-nav-indicator" aria-hidden="true" />
           <NuxtLink
             v-for="item in items"
             :key="item.to"
@@ -70,7 +152,7 @@ function isCurrent(to: string) {
         </nav>
       </aside>
 
-      <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <slot />
       </div>
     </div>
