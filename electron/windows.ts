@@ -3,11 +3,12 @@ import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain, nativeImage, nativeTheme } from 'electron'
 import { SETTINGS_ICON_DATA_URL } from './icons.js'
 import { attachNavigationGuards, preloadPath, rendererUrl, SETTINGS_SHELL_ARGUMENT, staticBuildReady, useStaticBuild } from './runtime.js'
+import { isThemePreference, WINDOW_CHROME_READ, WINDOW_CHROME_WRITE, type ThemePreference } from './shared.js'
 
 const SETTINGS_PATH = '/settings/appearance'
 const TITLE_BAR_HEIGHT = 64
-// Keep this channel aligned with the preload bridge.
-const WINDOW_CHROME_CHANNEL = 'quickplay:window-chrome'
+const DEV_LOAD_ATTEMPTS = 30
+const DEV_LOAD_DELAY_MS = 1000
 
 let mainWindow: BrowserWindow | null = null
 let settingsWindow: BrowserWindow | null = null
@@ -17,13 +18,6 @@ let chromeChannelReady = false
 // the app appearance (`nativeTheme.themeSource`). Thicker materials
 // (`under-window`, `sidebar`, `content`, `hud`) wash the desktop out.
 const MAC_VIBRANCY = 'popover' as const
-const THEME_PREFERENCES = ['system', 'light', 'dark'] as const
-
-type ThemePreference = (typeof THEME_PREFERENCES)[number]
-
-function isThemePreference(value: unknown): value is ThemePreference {
-  return THEME_PREFERENCES.some(preference => preference === value)
-}
 
 function chromePreferencePath(): string {
   return join(app.getPath('userData'), 'window-chrome.json')
@@ -50,13 +44,21 @@ function writeThemePreference(preference: ThemePreference): void {
   }
 }
 
+function canvasColor(): string {
+  return nativeTheme.shouldUseDarkColors ? '#09090b' : '#ffffff'
+}
+
 function syncSettingsMaterial(win: BrowserWindow): void {
+  if (win.isDestroyed())
+    return
   const dark = nativeTheme.shouldUseDarkColors
+  // An appearance change drops the vibrancy / acrylic layer. Set it again or
+  // the dark wash paints on an opaque window.
   if (process.platform === 'darwin')
     win.setVibrancy(MAC_VIBRANCY)
   if (process.platform === 'win32')
     win.setBackgroundMaterial('acrylic')
-  if (process.platform === 'win32' || process.platform === 'linux')
+  if (process.platform !== 'darwin')
     win.setTitleBarOverlay(titleBarOverlay(dark))
 }
 
@@ -73,19 +75,24 @@ function titleBarOverlay(dark: boolean): Electron.TitleBarOverlay {
   }
 }
 
-function installWindowChromeChannel(): void {
+export function installWindowChromeChannel(): void {
   if (chromeChannelReady)
     return
   chromeChannelReady = true
 
-  ipcMain.on(WINDOW_CHROME_CHANNEL, (event, preference: unknown) => {
+  ipcMain.on(WINDOW_CHROME_READ, (event) => {
+    event.returnValue = nativeTheme.themeSource
+  })
+
+  ipcMain.on(WINDOW_CHROME_WRITE, (event, preference: unknown) => {
     const win = BrowserWindow.fromWebContents(event.sender)
-    if (!win || win.isDestroyed() || win !== settingsWindow || !isThemePreference(preference))
+    if (!win || win.isDestroyed() || !isThemePreference(preference))
+      return
+    if (nativeTheme.themeSource === preference)
       return
 
     nativeTheme.themeSource = preference
     writeThemePreference(preference)
-    syncSettingsMaterial(win)
   })
 
   nativeTheme.on('updated', () => {
@@ -101,45 +108,84 @@ function loadStatic(win: BrowserWindow, pathname: string): void {
 }
 
 function loadDevServer(win: BrowserWindow, url: string, pathname: string, devtools: boolean): void {
-  const maxAttempts = 30
   let attempt = 0
+  let timer: NodeJS.Timeout | undefined
+  let stopped = false
   // `electron:dev` sets this so the window must follow the dev server.
   // A static build from an earlier generate is not a substitute for it.
   const devUrlExplicit = Boolean(process.env.ELECTRON_RENDERER_URL)
+  const contents = win.webContents
 
-  const retry = () => {
-    attempt += 1
+  const stop = () => {
+    if (stopped)
+      return
+    stopped = true
+    if (timer !== undefined)
+      clearTimeout(timer)
+    timer = undefined
+    contents.removeListener('did-fail-load', onFail)
+    contents.removeListener('did-finish-load', onFinish)
+  }
+
+  const onFinish = () => {
     if (win.isDestroyed())
       return
-    if (attempt > maxAttempts) {
+    try {
+      if (new URL(contents.getURL()).origin === new URL(url).origin)
+        stop()
+    }
+    catch {
+      // A non-URL load is not the dev server.
+    }
+  }
+
+  const schedule = () => {
+    if (stopped || timer !== undefined || win.isDestroyed())
+      return
+    attempt += 1
+    if (attempt > DEV_LOAD_ATTEMPTS) {
+      stop()
       if (staticBuildReady())
         loadStatic(win, pathname)
       return
     }
-    setTimeout(() => {
-      if (!win.isDestroyed())
+    timer = setTimeout(() => {
+      timer = undefined
+      if (!stopped && !win.isDestroyed())
         void win.loadURL(url)
-    }, 1000)
+    }, DEV_LOAD_DELAY_MS)
   }
 
-  win.webContents.on('did-fail-load', (_event, errorCode, _description, validatedURL, isMainFrame) => {
+  const onFail = (_event: Electron.Event, errorCode: number, _description: string, validatedURL: string, isMainFrame: boolean) => {
     if (!isMainFrame || validatedURL !== url || win.isDestroyed())
       return
     // Connection refused while `nuxt dev` is still starting.
-    if (errorCode === -102 || errorCode === -105 || errorCode === -106) {
-      if (!devUrlExplicit && staticBuildReady()) {
-        loadStatic(win, pathname)
-        return
-      }
-      retry()
+    if (errorCode !== -102 && errorCode !== -105 && errorCode !== -106)
+      return
+    if (!devUrlExplicit && staticBuildReady()) {
+      stop()
+      loadStatic(win, pathname)
+      return
     }
-  })
+    schedule()
+  }
+
+  contents.on('did-fail-load', onFail)
+  contents.on('did-finish-load', onFinish)
+  win.once('closed', stop)
 
   if (devtools) {
-    win.webContents.once('did-finish-load', () => {
-      if (win.isDestroyed() || !win.webContents.getURL().startsWith(url))
+    contents.once('did-finish-load', () => {
+      if (win.isDestroyed())
         return
-      win.webContents.openDevTools({ mode: 'detach' })
+      try {
+        if (new URL(contents.getURL()).origin !== new URL(url).origin)
+          return
+      }
+      catch {
+        return
+      }
+      contents.openDevTools({ mode: 'detach' })
     })
   }
 
@@ -166,6 +212,36 @@ function webPreferences(shell: 'main' | 'settings'): Electron.WebPreferences {
   }
 }
 
+function showWindow(win: BrowserWindow): void {
+  if (win.isMinimized())
+    win.restore()
+  if (!win.isVisible())
+    win.show()
+  win.focus()
+}
+
+function bindWindow(win: BrowserWindow, slot: 'main' | 'settings'): void {
+  if (slot === 'main')
+    mainWindow = win
+  else
+    settingsWindow = win
+
+  win.once('ready-to-show', () => {
+    if (win.isDestroyed())
+      return
+    if (slot === 'settings')
+      syncSettingsMaterial(win)
+    win.show()
+  })
+  win.on('closed', () => {
+    if (slot === 'main' && mainWindow === win)
+      mainWindow = null
+    if (slot === 'settings' && settingsWindow === win)
+      settingsWindow = null
+  })
+  attachNavigationGuards(win.webContents)
+}
+
 function attachTaskbarButton(win: BrowserWindow): void {
   if (process.platform !== 'win32')
     return
@@ -187,9 +263,7 @@ function attachTaskbarButton(win: BrowserWindow): void {
 
 export function createMainWindow(): BrowserWindow {
   if (mainWindow && !mainWindow.isDestroyed()) {
-    if (mainWindow.isMinimized())
-      mainWindow.restore()
-    mainWindow.focus()
+    showWindow(mainWindow)
     return mainWindow
   }
 
@@ -200,21 +274,12 @@ export function createMainWindow(): BrowserWindow {
     minHeight: 600,
     show: false,
     title: 'QuickPlay',
-    backgroundColor: '#ffffff',
+    backgroundColor: canvasColor(),
     autoHideMenuBar: process.platform !== 'darwin',
     webPreferences: webPreferences('main'),
   })
 
-  mainWindow = win
-  win.once('ready-to-show', () => {
-    win.show()
-  })
-  win.on('closed', () => {
-    if (mainWindow === win)
-      mainWindow = null
-  })
-
-  attachNavigationGuards(win.webContents)
+  bindWindow(win, 'main')
   attachTaskbarButton(win)
   loadRenderer(win, '/', true)
   return win
@@ -222,14 +287,9 @@ export function createMainWindow(): BrowserWindow {
 
 export function openSettingsWindow(): void {
   if (settingsWindow && !settingsWindow.isDestroyed()) {
-    if (settingsWindow.isMinimized())
-      settingsWindow.restore()
-    settingsWindow.show()
-    settingsWindow.focus()
+    showWindow(settingsWindow)
     return
   }
-
-  installWindowChromeChannel()
 
   const dark = nativeTheme.shouldUseDarkColors
   const win = new BrowserWindow({
@@ -257,15 +317,6 @@ export function openSettingsWindow(): void {
     webPreferences: webPreferences('settings'),
   })
 
-  settingsWindow = win
-  win.once('ready-to-show', () => {
-    win.show()
-  })
-  win.on('closed', () => {
-    if (settingsWindow === win)
-      settingsWindow = null
-  })
-
-  attachNavigationGuards(win.webContents)
+  bindWindow(win, 'settings')
   loadRenderer(win, SETTINGS_PATH, false)
 }

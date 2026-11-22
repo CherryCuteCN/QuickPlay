@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import gsap from 'gsap'
 import { motionReduced, settingsMotion } from '~/utils/motion'
+import { toThemePreference } from '~/utils/theme'
+import { settingsNav } from '~/utils/settings-nav'
 
 useHead({
   title: 'QuickPlay Setting',
@@ -10,32 +12,33 @@ useHead({
 const colorMode = useColorMode()
 const route = useRoute()
 
-function themePreference(): 'system' | 'light' | 'dark' {
-  if (colorMode.preference === 'light' || colorMode.preference === 'dark')
-    return colorMode.preference
-  return 'system'
-}
-
-if (import.meta.client) {
-  watch(themePreference, (preference) => {
-    window.quickplay?.setWindowChrome(preference)
-  }, { immediate: true })
-}
+watch(() => toThemePreference(colorMode.preference), (preference, previous) => {
+  if (preference === previous)
+    return
+  window.quickplay?.setWindowChrome(preference)
+})
 
 // Traffic lights (macOS) and the native window buttons (Windows/Linux) sit in
 // the top strip, so the drag region has to keep clear of them.
-const platform = ref<'mac' | 'win' | 'other'>('other')
+// Empty until mounted so the dark shell keeps the translucent wash. `other`
+// is the opaque fallback and is only for systems without a glass material.
+const platform = ref<'mac' | 'win' | 'other' | ''>('')
 
-onMounted(() => {
+function shellPlatform(): 'mac' | 'win' | 'other' {
+  const native = window.quickplay?.platform
+  if (native === 'darwin')
+    return 'mac'
+  if (native === 'win32')
+    return 'win'
+  if (native)
+    return 'other'
   const ua = navigator.userAgent
-  platform.value = ua.includes('Mac') ? 'mac' : ua.includes('Windows') ? 'win' : 'other'
-})
-
-const items = [
-  { label: '外观', icon: 'i-lucide-palette', to: '/settings/appearance' },
-  { label: '提供商', icon: 'i-lucide-blocks', to: '/settings/providers' },
-  { label: '关于', icon: 'i-lucide-info', to: '/settings/about' },
-]
+  if (ua.includes('Mac'))
+    return 'mac'
+  if (ua.includes('Windows'))
+    return 'win'
+  return 'other'
+}
 
 function isCurrent(to: string) {
   return route.path === to
@@ -96,6 +99,8 @@ watch(() => route.path, () => {
 })
 
 onMounted(() => {
+  platform.value = shellPlatform()
+
   const navEl = nav.value
   const marker = indicator.value
   if (!navEl || !marker)
@@ -124,7 +129,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="qp-shell flex h-dvh flex-col overflow-hidden text-default antialiased"
-    :data-platform="platform"
+    :data-platform="platform || undefined"
   >
     <header
       class="qp-drag qp-topbar flex h-16 shrink-0 items-center justify-end pe-(--qp-gutter)"
@@ -138,7 +143,7 @@ onBeforeUnmount(() => {
         <nav ref="nav" class="relative flex flex-1 flex-col gap-1.5 px-4 pt-2" aria-label="设置">
           <span ref="indicator" class="qp-nav-indicator" aria-hidden="true" />
           <NuxtLink
-            v-for="item in items"
+            v-for="item in settingsNav"
             :key="item.to"
             :to="item.to"
             class="qp-nav"

@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { settingsHome } from '~/utils/settings-nav'
+
 definePageMeta({ layout: 'settings' })
 
-// The settings route is only ever reached as a redirect target.
-await navigateTo('/settings/appearance', { replace: true })
+// Server prerender has no desktop shell, so the client middleware cannot run.
+await navigateTo(settingsHome, { replace: true })
 </script>
 
 <template>

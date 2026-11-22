@@ -1,4 +1,6 @@
 import { fileURLToPath } from 'node:url'
+import { clientBundleIcons, settingsNav } from './app/utils/settings-nav'
+import { COLOR_MODE_STORAGE_KEY } from './app/utils/theme'
 
 const electronRendererTypes = fileURLToPath(new URL('./electron/renderer.d.ts', import.meta.url))
 
@@ -7,24 +9,22 @@ export default defineNuxtConfig({
   modules: ['@nuxt/ui', 'unocss-nuxt-ui', '@nuxt/icon/module'],
   ui: {
     fonts: false,
+    experimental: {
+      componentDetection: true,
+    },
+  },
+  colorMode: {
+    preference: 'system',
+    fallback: 'light',
+    storageKey: COLOR_MODE_STORAGE_KEY,
   },
   css: ['~/assets/css/font.css'],
   icon: {
     clientBundle: {
-      icons: [
-        'lucide:palette',
-        'lucide:blocks',
-        'lucide:info',
-        'lucide:sun',
-        'lucide:moon',
-        'lucide:monitor',
-        'lucide:check',
-        'lucide:play',
-      ],
+      icons: clientBundleIcons(),
     },
   },
   compatibilityDate: '2025-07-15',
-  devtools: { enabled: true },
   ignore: ['electron/**', 'packages/**', 'release/**'],
   hooks: {
     'prepare:types'({ references, tsConfig }) {
@@ -43,7 +43,7 @@ export default defineNuxtConfig({
     prerender: {
       crawlLinks: true,
       failOnError: true,
-      routes: ['/settings/appearance', '/settings/providers', '/settings/about'],
+      routes: settingsNav.map(item => item.to),
     },
   },
 })

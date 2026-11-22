@@ -1,19 +1,17 @@
 <script setup lang="ts">
 import gsap from 'gsap'
 import { motionReduced } from '~/utils/motion'
+import { toThemePreference, type ThemePreference } from '~/utils/theme'
 
 definePageMeta({ layout: 'settings' })
 
-type ThemePreference = 'system' | 'light' | 'dark'
 type PreviewSide = 'light' | 'dark'
 
 const colorMode = useColorMode()
 
 const preference = computed({
   get(): ThemePreference {
-    if (colorMode.preference === 'light' || colorMode.preference === 'dark')
-      return colorMode.preference
-    return 'system'
+    return toThemePreference(colorMode.preference)
   },
   set(value: ThemePreference) {
     colorMode.preference = value
@@ -51,11 +49,13 @@ function settleChoice(value: ThemePreference) {
   })
 }
 
-function selectTheme(value: ThemePreference) {
-  if (preference.value === value)
-    return
-  preference.value = value
-  settleChoice(value)
+function selectTheme(value: ThemePreference, focus = false) {
+  if (preference.value !== value) {
+    preference.value = value
+    settleChoice(value)
+  }
+  if (focus)
+    group.value?.querySelector<HTMLElement>(`[data-theme="${value}"]`)?.focus()
 }
 
 function onThemeKey(event: KeyboardEvent) {
@@ -70,7 +70,7 @@ function onThemeKey(event: KeyboardEvent) {
     next = order[(index - 1 + order.length) % order.length]
   }
   if (next)
-    selectTheme(next)
+    selectTheme(next, true)
 }
 
 onBeforeUnmount(() => {
@@ -97,6 +97,7 @@ onBeforeUnmount(() => {
         role="radio"
         :data-theme="theme.value"
         :aria-checked="preference === theme.value"
+        :tabindex="preference === theme.value ? 0 : -1"
         @click="selectTheme(theme.value)"
       >
         <span class="qp-swatch" aria-hidden="true">

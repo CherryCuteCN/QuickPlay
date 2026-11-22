@@ -1,14 +1,16 @@
 <script setup lang="ts">
 useHead({ title: 'QuickPlay' })
 
-const hint = computed(() => {
-  if (!import.meta.client)
-    return ''
-  if (navigator.userAgent.includes('Windows'))
-    return '悬停任务栏按钮，或右键任务栏图标，打开设置。'
-  if (navigator.userAgent.includes('Mac'))
-    return '从屏幕顶部菜单栏的「设置…」打开设置。'
-  return '从应用菜单打开设置。'
+const hint = ref('')
+
+onMounted(() => {
+  const platform = window.quickplay?.platform
+  if (platform === 'win32')
+    hint.value = '悬停任务栏按钮，或右键任务栏图标，打开设置。'
+  else if (platform === 'darwin')
+    hint.value = '从屏幕顶部菜单栏的「设置…」打开设置。'
+  else
+    hint.value = '从应用菜单打开设置。'
 })
 </script>
 

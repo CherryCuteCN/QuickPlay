@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url'
 
 export const APP_SCHEME = 'app'
 export const APP_HOST = 'localhost'
-export const SETTINGS_SHELL_ARGUMENT = '--quickplay-shell=settings'
+
+export { SETTINGS_SHELL_ARGUMENT } from './shared.js'
 
 const DEV_SERVER_URL = 'http://localhost:3000'
 const moduleDir = fileURLToPath(new URL('.', import.meta.url))
@@ -26,7 +27,18 @@ export function preloadPath(): string {
   return unpackPath(join(moduleDir, 'preload.cjs'))
 }
 
-export function resolvePublicFile(pathname: string): string | null {
+const publicFileCache = new Map<string, string | null>()
+
+function isFile(target: string): boolean {
+  try {
+    return statSync(target).isFile()
+  }
+  catch {
+    return false
+  }
+}
+
+function lookupPublicFile(pathname: string): string | null {
   const root = publicDir()
   let decoded = pathname
   try {
@@ -46,12 +58,21 @@ export function resolvePublicFile(pathname: string): string | null {
     const rel = relative(root, target)
     if (rel.startsWith('..') || rel.includes(`..${sep}`) || (rel !== '' && rel.startsWith(sep)))
       continue
-    if (!existsSync(target) || !statSync(target).isFile())
+    if (!isFile(target))
       continue
     return target
   }
 
   return null
+}
+
+export function resolvePublicFile(pathname: string): string | null {
+  const cached = publicFileCache.get(pathname)
+  if (cached !== undefined)
+    return cached
+  const resolved = lookupPublicFile(pathname)
+  publicFileCache.set(pathname, resolved)
+  return resolved
 }
 
 export function staticBuildReady(): boolean {
@@ -80,17 +101,30 @@ export function rendererUrl(pathname: string): string {
   return `${APP_SCHEME}://${APP_HOST}${path}`
 }
 
+function sameOrigin(url: string, base: string): boolean {
+  try {
+    const actual = new URL(url)
+    const expected = new URL(base)
+    // Custom schemes such as `app:` have an opaque origin (`null`) in the
+    // main process, so protocol + host is the comparison that stays exact.
+    return actual.protocol === expected.protocol && actual.host === expected.host
+  }
+  catch {
+    return false
+  }
+}
+
 function isDevUrl(url: string): boolean {
   const devUrl = devServerUrl()
-  return devUrl !== null && url.startsWith(devUrl)
+  return devUrl !== null && sameOrigin(url, devUrl)
 }
 
 function isAppUrl(url: string): boolean {
-  return url.startsWith(`${APP_SCHEME}://${APP_HOST}`)
+  return sameOrigin(url, `${APP_SCHEME}://${APP_HOST}`)
 }
 
 function isExternalWebUrl(url: string): boolean {
-  return url.startsWith('https://') || url.startsWith('http://')
+  return (url.startsWith('https://') || url.startsWith('http://')) && !isDevUrl(url)
 }
 
 export function attachNavigationGuards(contents: WebContents): void {

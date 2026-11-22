@@ -1,30 +1,19 @@
 import type { TransitionProps } from 'vue'
 import gsap from 'gsap'
 
-const settingsRoutes = [
-  '/settings/appearance',
-  '/settings/providers',
-  '/settings/about',
-]
-
 // Shared by the page slide and the sidebar pill so they finish together.
 export const settingsMotion = {
   duration: 0.4,
   ease: 'power3.inOut',
 } as const
 
-export function motionReduced(): boolean {
-  return import.meta.client
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
+let reducedQuery: MediaQueryList | undefined
 
-// Positive means the next page sits lower in the sidebar.
-export function settingsDirection(from: string, to: string): number {
-  const previous = settingsRoutes.indexOf(from)
-  const next = settingsRoutes.indexOf(to)
-  if (previous < 0 || next < 0 || previous === next)
-    return 1
-  return next > previous ? 1 : -1
+export function motionReduced(): boolean {
+  if (!import.meta.client)
+    return false
+  reducedQuery ??= window.matchMedia('(prefers-reduced-motion: reduce)')
+  return reducedQuery.matches
 }
 
 function finishOnce(done: () => void): () => void {

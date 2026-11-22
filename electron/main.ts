@@ -2,7 +2,7 @@ import { app, BrowserWindow, net, protocol } from 'electron'
 import { pathToFileURL } from 'node:url'
 import { APP_HOST, APP_SCHEME, resolvePublicFile } from './runtime.js'
 import { installShell, wantsSettings } from './shell.js'
-import { createMainWindow, openSettingsWindow, restoreWindowChrome } from './windows.js'
+import { createMainWindow, installWindowChromeChannel, openSettingsWindow, restoreWindowChrome } from './windows.js'
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -54,6 +54,7 @@ function boot(): void {
 
   app.whenReady().then(() => {
     restoreWindowChrome()
+    installWindowChromeChannel()
     registerAppProtocol()
     installShell()
 

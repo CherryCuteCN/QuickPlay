@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { createSettingsTransition, settingsDirection } from '~/utils/motion'
+import { settingsDirection } from '~/utils/settings-nav'
+import { createSettingsTransition } from '~/utils/motion'
 
 const route = useRoute()
 const router = useRouter()
 const slide = ref(1)
 
-const removeGuard = router.beforeEach((to, from) => {
-  slide.value = settingsDirection(from.path, to.path)
-})
-
-onScopeDispose(removeGuard)
+if (import.meta.client && window.quickplay?.shell === 'settings') {
+  const removeGuard = router.beforeEach((to, from) => {
+    slide.value = settingsDirection(from.path, to.path)
+  })
+  onScopeDispose(removeGuard)
+}
 
 const settingsTransition = createSettingsTransition(() => slide.value)
 

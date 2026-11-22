@@ -28,12 +28,8 @@ export default defineConfig({
   content: {
     pipeline: {
       include: [
-        /\.(vue|svelte|[jt]sx|vine.ts|md[cx]?|astro|elm|php|phtml|marko|html)($|\?)/,
-        /virtual:nuxt:.+[\\/]ui[\\/].+\.ts($|\?)/,
-        /virtual:nuxt:.+%2Fui%2F.+\.ts($|\?)/,
-        /(^|[\\/])app\.config\.ts($|\?)/,
+        /\.(vue|[jt]sx?|html)($|\?)/,
       ],
-      exclude: [/\.(css|postcss|sass|scss|less|stylus|styl)($|\?)/],
     },
   },
   outputToCssLayers: true,
