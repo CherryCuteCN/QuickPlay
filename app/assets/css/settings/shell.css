@@ -41,6 +41,22 @@ html.dark.qp-glass .qp-shell[data-platform='other'] {
   background: linear-gradient(180deg, #1c1e28 0%, #111218 100%);
 }
 
+/* Stack the leaving and entering pages in one cell. A flex column would
+   split the height between them and the slide would squash. */
+.qp-stage {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.qp-stage > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
 .qp-nav {
   position: relative;
   z-index: 1;

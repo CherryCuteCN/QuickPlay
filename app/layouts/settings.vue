@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import gsap from 'gsap'
-import { motionReduced } from '~/utils/motion'
+import { motionReduced, settingsMotion } from '~/utils/motion'
 
 useHead({
   title: 'QuickPlay Setting',
@@ -84,9 +84,10 @@ function moveIndicator() {
   gsap.to(marker, {
     ...box,
     autoAlpha: 1,
-    duration: 0.55,
-    ease: 'power3.out',
+    duration: settingsMotion.duration,
+    ease: settingsMotion.ease,
     overwrite: 'auto',
+    force3D: false,
   })
 }
 
@@ -152,7 +153,7 @@ onBeforeUnmount(() => {
         </nav>
       </aside>
 
-      <div class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <div class="qp-stage min-h-0 min-w-0 flex-1">
         <slot />
       </div>
     </div>
