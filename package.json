@@ -2,15 +2,19 @@
   "name": "quickplay",
   "type": "module",
   "private": true,
+  "main": "electron/dist/main.js",
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
-    "lint": "oxlint && tsc --noEmit",
+    "lint": "oxlint && tsc --noEmit && tsc -p electron/tsconfig.json --noEmit",
     "lint:fix": "oxlint --fix",
-    "prepare": "husky"
+    "prepare": "husky",
+    "electron:compile": "tsc -p electron/tsconfig.json",
+    "electron:dev": "pnpm electron:compile && ELECTRON_RENDERER_URL=http://127.0.0.1:3000 electron .",
+    "electron:pack": "pnpm generate && pnpm electron:compile && electron-builder --config electron/builder.yml"
   },
   "dependencies": {
     "@nuxt/fonts": "1.2.0",
@@ -24,8 +28,11 @@
     "vue-router": "^5.4.0"
   },
   "devDependencies": {
+    "@types/node": "^26.6.6",
     "@unocss/nuxt": "^66.13.0",
     "@unocss/preset-wind4": "^66.13.0",
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.1",
     "oxlint": "^1.94.0",

@@ -1,8 +1,9 @@
 const quote = (file) => `'${file.replaceAll("'", `'\\''`)}'`
 
 export default {
-  "*.{js,jsx,ts,tsx,mjs,cjs}": (filenames) => [
+  "*.{js,jsx,ts,tsx,mjs,cjs,cts,mts}": (filenames) => [
     `oxlint ${filenames.map(quote).join(" ")}`,
     "tsc --noEmit",
+    "tsc -p electron/tsconfig.json --noEmit",
   ],
 }
