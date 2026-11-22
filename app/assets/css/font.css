@@ -1,0 +1,15 @@
+/* Alimama FangYuanTi VF. Free to embed. wght 200–700; BEVL 100 is the round cut. */
+@font-face {
+  font-family: "Alimama FangYuanTi VF";
+  src: url("../fonts/AlimamaFangYuanTiVF.ttf") format("truetype");
+  font-weight: 200 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+html {
+  font-family: "Alimama FangYuanTi VF", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-weight: 600;
+  font-synthesis: none;
+  font-variation-settings: "BEVL" 100;
+}

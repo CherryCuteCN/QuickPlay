@@ -5,6 +5,7 @@ const electronRendererTypes = fileURLToPath(new URL('./electron/renderer.d.ts', 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   modules: ['@nuxt/ui', 'unocss-nuxt-ui', '@nuxt/icon/module', '@nuxtjs/i18n', '@nuxt/fonts'],
+  css: ['~/assets/css/font.css'],
   icon: {
     clientBundle: {
       icons: [

@@ -7,7 +7,7 @@ defineProps<{
 <template>
   <section class="flex min-h-0 flex-1 flex-col">
     <header class="qp-drag shrink-0 px-(--qp-gutter) pt-2 pb-7">
-      <h1 class="text-3xl leading-none font-semibold tracking-[-0.03em] text-highlighted">
+      <h1 class="text-3xl leading-none font-bold text-highlighted">
         {{ title }}
       </h1>
     </header>

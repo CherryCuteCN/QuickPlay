@@ -1,0 +1,116 @@
+/* Electron owns the window material: macOS vibrancy / Windows acrylic. The
+   document has to stay fully transparent for that surface to show through. */
+html.qp-glass,
+html.qp-glass body,
+html.qp-glass #__nuxt {
+  height: 100%;
+  overflow: hidden;
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+html.qp-glass {
+  --ui-bg-elevated: rgb(15 15 25 / 4%);
+  --ui-primary: #18181b;
+  --qp-gutter: clamp(40px, 4vw, 64px);
+  --qp-radius: 20px;
+}
+
+html.dark.qp-glass {
+  --ui-bg-elevated: rgb(255 255 255 / 6%);
+  --ui-primary: #f4f4f5;
+}
+
+.qp-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  color: var(--ui-text-muted);
+  font-size: 15px;
+  font-weight: 600;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.qp-nav-icon {
+  color: var(--ui-text-muted);
+}
+
+.qp-nav:hover {
+  background: rgb(15 15 25 / 5%);
+  color: var(--ui-text);
+}
+
+.dark .qp-nav:hover {
+  background: rgb(255 255 255 / 6%);
+}
+
+.qp-nav[aria-current='page'] {
+  background: rgb(15 15 25 / 7%);
+  color: var(--ui-text-highlighted);
+}
+
+.qp-nav[aria-current='page'] .qp-nav-icon {
+  color: var(--ui-text-highlighted);
+}
+
+.dark .qp-nav[aria-current='page'] {
+  background: rgb(255 255 255 / 10%);
+}
+
+/* One radius, clipped with a real border. Inset shadows blur the corner. */
+.qp-surface {
+  overflow: hidden;
+  border: 1px solid rgb(15 15 25 / 10%);
+  border-radius: var(--qp-radius);
+  background: rgb(255 255 255 / 55%);
+}
+
+.dark .qp-surface {
+  border-color: rgb(255 255 255 / 12%);
+  background: rgb(255 255 255 / 6%);
+}
+
+.qp-drag {
+  -webkit-app-region: drag;
+  app-region: drag;
+  user-select: none;
+}
+
+.qp-drag :where(a, button, input, select, textarea, [role='button']) {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.qp-shell[data-platform='win'] .qp-topbar {
+  padding-inline-end: 148px;
+}
+
+.qp-scroll {
+  scrollbar-color: rgb(15 15 25 / 18%) transparent;
+  scrollbar-width: thin;
+}
+
+.dark .qp-scroll {
+  scrollbar-color: rgb(255 255 255 / 20%) transparent;
+}
+
+.qp-scroll::-webkit-scrollbar {
+  width: 12px;
+}
+
+.qp-scroll::-webkit-scrollbar-thumb {
+  background: rgb(15 15 25 / 18%);
+  background-clip: content-box;
+  border: 4px solid transparent;
+  border-radius: 999px;
+}
+
+.dark .qp-scroll::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 20%);
+  background-clip: content-box;
+  border: 4px solid transparent;
+  border-radius: 999px;
+}
