@@ -4,7 +4,8 @@ import {
   transformerDirectives,
   transformerVariantGroup,
 } from 'unocss'
-import { presetNuxtUI } from 'unocss-nuxt-ui/preset'
+// Package `types` re-exports this factory with `export type`. The implementation declaration exports the value.
+import { presetNuxtUI } from './node_modules/unocss-nuxt-ui/dist/module.mjs'
 
 export default defineConfig({
   // Project uno.config.ts replaces the generated one, so the Nuxt UI preset must be listed here.
