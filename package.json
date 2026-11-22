@@ -17,10 +17,8 @@
     "electron:pack": "pnpm generate && pnpm electron:compile && electron-builder --config electron/builder.yml"
   },
   "dependencies": {
-    "@nuxt/fonts": "1.2.0",
     "@nuxt/icon": "2.6.3",
     "@nuxt/ui": "4.13.0",
-    "@nuxtjs/i18n": "10.6.0",
     "@quickplay/providers": "workspace:*",
     "gsap": "^3.15.1",
     "nuxt": "^4.6.4",
@@ -33,7 +31,6 @@
     "@iconify-json/lucide": "^1.2.157",
     "@types/node": "^26.6.6",
     "@unocss/nuxt": "^66.13.0",
-    "@unocss/preset-wind4": "^66.13.0",
     "electron": "^45.4.1",
     "electron-builder": "^26.18.0",
     "husky": "^9.1.7",
