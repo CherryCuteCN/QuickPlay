@@ -39,7 +39,9 @@
 }
 
 .dark .qp-swatch {
-  border-color: rgb(255 255 255 / 14%);
+  border-color: rgb(255 255 255 / 16%);
+  background: rgb(255 255 255 / 4%);
+  box-shadow: 0 14px 32px rgb(0 0 0 / 22%);
 }
 
 .qp-choice[aria-checked='true'] .qp-swatch {
@@ -56,5 +58,7 @@
 }
 
 .qp-swatch-pane[data-side='dark'] {
-  background: #1c1c1f;
+  background:
+    linear-gradient(165deg, rgb(255 255 255 / 16%), transparent 46%),
+    linear-gradient(180deg, #2a2d38, #121318);
 }

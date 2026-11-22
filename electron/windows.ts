@@ -1,4 +1,6 @@
-import { BrowserWindow, ipcMain, nativeImage, nativeTheme } from 'electron'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { app, BrowserWindow, ipcMain, nativeImage, nativeTheme } from 'electron'
 import { SETTINGS_ICON_DATA_URL } from './icons.js'
 import { attachNavigationGuards, preloadPath, rendererUrl, SETTINGS_SHELL_ARGUMENT, staticBuildReady, useStaticBuild } from './runtime.js'
 
@@ -11,11 +13,56 @@ let mainWindow: BrowserWindow | null = null
 let settingsWindow: BrowserWindow | null = null
 let chromeChannelReady = false
 
-// macOS vibrancy material. `popover` is the thinnest one that still follows
-// the system appearance, so background color stays recognizable. Milkier
-// materials (`under-window`, `sidebar`, `content`, `hud`) wash it out — don't
-// swap them back in if the goal is to see the desktop through the glass.
+// macOS vibrancy material. `popover` is the thinnest one that still tracks
+// the app appearance (`nativeTheme.themeSource`). Thicker materials
+// (`under-window`, `sidebar`, `content`, `hud`) wash the desktop out.
 const MAC_VIBRANCY = 'popover' as const
+const THEME_PREFERENCES = ['system', 'light', 'dark'] as const
+
+type ThemePreference = (typeof THEME_PREFERENCES)[number]
+
+function isThemePreference(value: unknown): value is ThemePreference {
+  return THEME_PREFERENCES.some(preference => preference === value)
+}
+
+function chromePreferencePath(): string {
+  return join(app.getPath('userData'), 'window-chrome.json')
+}
+
+function readThemePreference(): ThemePreference {
+  try {
+    const raw: unknown = JSON.parse(readFileSync(chromePreferencePath(), 'utf8'))
+    if (typeof raw === 'object' && raw !== null && 'preference' in raw && isThemePreference(raw.preference))
+      return raw.preference
+  }
+  catch {
+    // First launch has no saved preference. Follow the system.
+  }
+  return 'system'
+}
+
+function writeThemePreference(preference: ThemePreference): void {
+  try {
+    writeFileSync(chromePreferencePath(), JSON.stringify({ preference }))
+  }
+  catch {
+    // The in-memory theme still applies for this session.
+  }
+}
+
+function syncSettingsMaterial(win: BrowserWindow): void {
+  const dark = nativeTheme.shouldUseDarkColors
+  if (process.platform === 'darwin')
+    win.setVibrancy(MAC_VIBRANCY)
+  if (process.platform === 'win32')
+    win.setBackgroundMaterial('acrylic')
+  if (process.platform === 'win32' || process.platform === 'linux')
+    win.setTitleBarOverlay(titleBarOverlay(dark))
+}
+
+export function restoreWindowChrome(): void {
+  nativeTheme.themeSource = readThemePreference()
+}
 
 function titleBarOverlay(dark: boolean): Electron.TitleBarOverlay {
   return {
@@ -31,16 +78,20 @@ function installWindowChromeChannel(): void {
     return
   chromeChannelReady = true
 
-  ipcMain.on(WINDOW_CHROME_CHANNEL, (event, dark: unknown) => {
+  ipcMain.on(WINDOW_CHROME_CHANNEL, (event, preference: unknown) => {
     const win = BrowserWindow.fromWebContents(event.sender)
-    if (!win || win.isDestroyed() || win !== settingsWindow)
+    if (!win || win.isDestroyed() || win !== settingsWindow || !isThemePreference(preference))
       return
 
-    const isDark = dark === true
-    if (process.platform === 'darwin')
-      win.setVibrancy(MAC_VIBRANCY)
-    if (process.platform === 'win32' || process.platform === 'linux')
-      win.setTitleBarOverlay(titleBarOverlay(isDark))
+    nativeTheme.themeSource = preference
+    writeThemePreference(preference)
+    syncSettingsMaterial(win)
+  })
+
+  nativeTheme.on('updated', () => {
+    if (!settingsWindow || settingsWindow.isDestroyed())
+      return
+    syncSettingsMaterial(settingsWindow)
   })
 }
 

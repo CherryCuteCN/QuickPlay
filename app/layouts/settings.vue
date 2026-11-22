@@ -7,9 +7,15 @@ useHead({
 const colorMode = useColorMode()
 const route = useRoute()
 
+function themePreference(): 'system' | 'light' | 'dark' {
+  if (colorMode.preference === 'light' || colorMode.preference === 'dark')
+    return colorMode.preference
+  return 'system'
+}
+
 if (import.meta.client) {
-  watch(() => colorMode.value === 'dark', (dark) => {
-    window.quickplay?.setWindowChrome(dark)
+  watch(themePreference, (preference) => {
+    window.quickplay?.setWindowChrome(preference)
   }, { immediate: true })
 }
 

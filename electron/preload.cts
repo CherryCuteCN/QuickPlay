@@ -12,8 +12,8 @@ const api = {
     node: process.versions.node ?? '',
   },
   // Keep this channel aligned with WINDOW_CHROME_CHANNEL in windows.ts.
-  setWindowChrome(dark: boolean): void {
-    ipcRenderer.send('quickplay:window-chrome', dark)
+  setWindowChrome(preference: 'system' | 'light' | 'dark'): void {
+    ipcRenderer.send('quickplay:window-chrome', preference)
   },
 }
 
