@@ -126,7 +126,7 @@ function onThemeKey(event: KeyboardEvent) {
 
 .qp-choice[aria-checked='true'] .qp-swatch {
   border-color: var(--ui-primary);
-  border-width: 2px;
+  border-width: 1.5px;
 }
 
 .qp-swatch-pane {

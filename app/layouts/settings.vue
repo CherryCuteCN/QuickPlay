@@ -85,12 +85,14 @@ html.qp-glass #__nuxt {
 
 html.qp-glass {
   --ui-bg-elevated: rgb(15 15 25 / 4%);
+  --ui-primary: #18181b;
   --qp-gutter: clamp(40px, 4vw, 64px);
   --qp-radius: 20px;
 }
 
 html.dark.qp-glass {
   --ui-bg-elevated: rgb(255 255 255 / 6%);
+  --ui-primary: #f4f4f5;
 }
 
 .qp-nav {
@@ -120,16 +122,16 @@ html.dark.qp-glass {
 }
 
 .qp-nav[aria-current='page'] {
-  background: color-mix(in srgb, var(--ui-primary) 16%, transparent);
+  background: rgb(15 15 25 / 7%);
   color: var(--ui-text-highlighted);
 }
 
 .qp-nav[aria-current='page'] .qp-nav-icon {
-  color: var(--ui-primary);
+  color: var(--ui-text-highlighted);
 }
 
 .dark .qp-nav[aria-current='page'] {
-  background: color-mix(in srgb, var(--ui-primary) 24%, transparent);
+  background: rgb(255 255 255 / 10%);
 }
 
 /* One radius, clipped with a real border. Inset shadows blur the corner. */
