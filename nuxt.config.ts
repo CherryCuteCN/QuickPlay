@@ -7,13 +7,15 @@ export default defineNuxtConfig({
   modules: ['@nuxt/ui', 'unocss-nuxt-ui', '@nuxt/icon/module', '@nuxtjs/i18n', '@nuxt/fonts'],
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
-  ignore: ['electron/**', 'release/**'],
+  ignore: ['electron/**', 'packages/**', 'release/**'],
   hooks: {
     'prepare:types'({ references, tsConfig }) {
       references.push({ path: electronRendererTypes })
       tsConfig.exclude ??= []
-      if (!tsConfig.exclude.includes('../electron'))
-        tsConfig.exclude.push('../electron')
+      for (const exclude of ['../electron', '../packages']) {
+        if (!tsConfig.exclude.includes(exclude))
+          tsConfig.exclude.push(exclude)
+      }
     },
   },
   // Fully static: prerender linked routes and emit only `.output/public`.

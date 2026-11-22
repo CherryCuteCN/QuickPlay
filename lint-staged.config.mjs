@@ -5,5 +5,6 @@ export default {
     `oxlint ${filenames.map(quote).join(" ")}`,
     "tsc --noEmit",
     "tsc -p electron/tsconfig.json --noEmit",
+    "tsc -p packages/providers/tsconfig.json --noEmit",
   ],
 }
