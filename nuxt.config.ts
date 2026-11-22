@@ -14,6 +14,8 @@ export default defineNuxtConfig({
         'lucide:sun',
         'lucide:moon',
         'lucide:monitor',
+        'lucide:check',
+        'lucide:play',
       ],
     },
   },

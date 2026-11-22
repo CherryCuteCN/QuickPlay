@@ -5,5 +5,5 @@ await navigateTo('/settings/appearance', { replace: true })
 </script>
 
 <template>
-  <UDashboardPanel />
+  <section class="qp-page" />
 </template>

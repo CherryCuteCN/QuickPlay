@@ -11,6 +11,12 @@ let mainWindow: BrowserWindow | null = null
 let settingsWindow: BrowserWindow | null = null
 let chromeChannelReady = false
 
+// macOS vibrancy material. `popover` is the thinnest one that still follows
+// the system appearance, so background color stays recognizable. Milkier
+// materials (`under-window`, `sidebar`, `content`, `hud`) wash it out — don't
+// swap them back in if the goal is to see the desktop through the glass.
+const MAC_VIBRANCY = 'popover' as const
+
 function titleBarOverlay(dark: boolean): Electron.TitleBarOverlay {
   return {
     // Transparent so the page shows through and no system title strip is painted.
@@ -32,7 +38,7 @@ function installWindowChromeChannel(): void {
 
     const isDark = dark === true
     if (process.platform === 'darwin')
-      win.setVibrancy(isDark ? 'hud' : 'under-window')
+      win.setVibrancy(MAC_VIBRANCY)
     if (process.platform === 'win32' || process.platform === 'linux')
       win.setTitleBarOverlay(titleBarOverlay(isDark))
   })
@@ -183,7 +189,7 @@ export function openSettingsWindow(): void {
     ...(process.platform === 'darwin'
       ? {
           transparent: true,
-          vibrancy: dark ? 'hud' : 'under-window',
+          vibrancy: MAC_VIBRANCY,
           visualEffectState: 'active' as const,
           trafficLightPosition: { x: 22, y: 25 },
         }
