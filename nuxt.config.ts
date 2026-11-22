@@ -2,5 +2,14 @@
 export default defineNuxtConfig({
   modules: ['@nuxt/ui', '@unocss/nuxt', '@nuxt/icon/module', '@nuxtjs/i18n', '@nuxt/fonts'],
   compatibilityDate: '2025-07-15',
-  devtools: { enabled: true }
+  devtools: { enabled: true },
+  // Fully static: prerender linked routes and emit only `.output/public`.
+  // Applies to both `nuxt build` and `nuxt generate`.
+  nitro: {
+    preset: 'static',
+    prerender: {
+      crawlLinks: true,
+      failOnError: true,
+    },
+  },
 })
