@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import gsap from 'gsap'
-import { motionReduced } from '~/utils/motion'
 import { toThemePreference, type ThemePreference } from '~/utils/theme'
 
 definePageMeta({ layout: 'settings' })
@@ -18,10 +16,10 @@ const preference = computed({
   },
 })
 
-const themes: { label: string, value: ThemePreference }[] = [
-  { label: '浅色', value: 'light' },
-  { label: '深色', value: 'dark' },
-  { label: '跟随系统', value: 'system' },
+const themes: { label: string, value: ThemePreference, icon: string }[] = [
+  { label: '浅色', value: 'light', icon: 'i-lucide-sun' },
+  { label: '深色', value: 'dark', icon: 'i-lucide-moon' },
+  { label: '跟随系统', value: 'system', icon: 'i-lucide-sun-moon' },
 ]
 
 const order: ThemePreference[] = ['light', 'dark', 'system']
@@ -33,27 +31,9 @@ function previewSides(value: ThemePreference): PreviewSide[] {
   return [value]
 }
 
-function settleChoice(value: ThemePreference) {
-  if (motionReduced())
-    return
-  const swatch = group.value?.querySelector<HTMLElement>(`[data-theme="${value}"] .qp-swatch`)
-  if (!swatch)
-    return
-  gsap.fromTo(swatch, { scale: 0.965 }, {
-    scale: 1,
-    duration: 0.42,
-    ease: 'power3.out',
-    overwrite: 'auto',
-    transformOrigin: '50% 50%',
-    clearProps: 'transform',
-  })
-}
-
 function selectTheme(value: ThemePreference, focus = false) {
-  if (preference.value !== value) {
+  if (preference.value !== value)
     preference.value = value
-    settleChoice(value)
-  }
   if (focus)
     group.value?.querySelector<HTMLElement>(`[data-theme="${value}"]`)?.focus()
 }
@@ -72,19 +52,13 @@ function onThemeKey(event: KeyboardEvent) {
   if (next)
     selectTheme(next, true)
 }
-
-onBeforeUnmount(() => {
-  const swatches = group.value?.querySelectorAll('.qp-swatch')
-  if (swatches?.length)
-    gsap.killTweensOf(swatches)
-})
 </script>
 
 <template>
   <SettingsPanel title="外观">
     <div
       ref="group"
-      class="grid w-full max-w-4xl grid-cols-3 gap-8"
+      class="qp-themes"
       role="radiogroup"
       aria-label="界面颜色"
       @keydown="onThemeKey"
@@ -100,15 +74,46 @@ onBeforeUnmount(() => {
         :tabindex="preference === theme.value ? 0 : -1"
         @click="selectTheme(theme.value)"
       >
-        <span class="qp-swatch" aria-hidden="true">
+        <span class="qp-preview" aria-hidden="true">
           <span
             v-for="side in previewSides(theme.value)"
             :key="side"
-            class="qp-swatch-pane"
+            class="qp-face"
             :data-side="side"
-          />
+          >
+            <span class="qp-face-side">
+              <span class="qp-face-nav is-on">
+                <span class="qp-face-mark" />
+                <span class="qp-face-tick" />
+              </span>
+              <span class="qp-face-nav">
+                <span class="qp-face-mark" />
+                <span class="qp-face-tick" />
+              </span>
+              <span class="qp-face-nav">
+                <span class="qp-face-mark" />
+                <span class="qp-face-tick is-short" />
+              </span>
+            </span>
+            <span class="qp-face-main">
+              <span class="qp-face-title" />
+              <span class="qp-face-card">
+                <span class="qp-face-row">
+                  <span class="qp-face-line" />
+                  <span class="qp-face-pill" />
+                </span>
+                <span class="qp-face-row">
+                  <span class="qp-face-line is-short" />
+                  <span class="qp-face-pill" />
+                </span>
+              </span>
+            </span>
+          </span>
         </span>
-        <span class="qp-choice-label">{{ theme.label }}</span>
+        <span class="qp-choice-label">
+          <UIcon :name="theme.icon" class="qp-choice-icon size-4" aria-hidden="true" />
+          {{ theme.label }}
+        </span>
       </button>
     </div>
   </SettingsPanel>
