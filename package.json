@@ -13,7 +13,10 @@
     "prepare": "husky"
   },
   "dependencies": {
+    "@nuxt/fonts": "1.2.0",
+    "@nuxt/icon": "2.6.3",
     "@nuxt/ui": "4.13.0",
+    "@nuxtjs/i18n": "10.6.0",
     "nuxt": "^4.6.4",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
