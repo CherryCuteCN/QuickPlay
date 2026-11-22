@@ -7,7 +7,7 @@ export const APP_SCHEME = 'app'
 export const APP_HOST = 'localhost'
 export const SETTINGS_SHELL_ARGUMENT = '--quickplay-shell=settings'
 
-const DEV_SERVER_URL = 'http://127.0.0.1:3000'
+const DEV_SERVER_URL = 'http://localhost:3000'
 const moduleDir = fileURLToPath(new URL('.', import.meta.url))
 let preferStaticBuild = false
 

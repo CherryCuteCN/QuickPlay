@@ -52,11 +52,19 @@ function loadStatic(win: BrowserWindow, pathname: string): void {
 function loadDevServer(win: BrowserWindow, url: string, pathname: string, devtools: boolean): void {
   const maxAttempts = 30
   let attempt = 0
+  // `electron:dev` sets this so the window must follow the dev server.
+  // A static build from an earlier generate is not a substitute for it.
+  const devUrlExplicit = Boolean(process.env.ELECTRON_RENDERER_URL)
 
   const retry = () => {
     attempt += 1
-    if (attempt > maxAttempts || win.isDestroyed())
+    if (win.isDestroyed())
       return
+    if (attempt > maxAttempts) {
+      if (staticBuildReady())
+        loadStatic(win, pathname)
+      return
+    }
     setTimeout(() => {
       if (!win.isDestroyed())
         void win.loadURL(url)
@@ -68,7 +76,7 @@ function loadDevServer(win: BrowserWindow, url: string, pathname: string, devtoo
       return
     // Connection refused while `nuxt dev` is still starting.
     if (errorCode === -102 || errorCode === -105 || errorCode === -106) {
-      if (staticBuildReady()) {
+      if (!devUrlExplicit && staticBuildReady()) {
         loadStatic(win, pathname)
         return
       }
