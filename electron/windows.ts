@@ -1,11 +1,42 @@
-import { BrowserWindow, nativeImage } from 'electron'
+import { BrowserWindow, ipcMain, nativeImage, nativeTheme } from 'electron'
 import { SETTINGS_ICON_DATA_URL } from './icons.js'
 import { attachNavigationGuards, preloadPath, rendererUrl, SETTINGS_SHELL_ARGUMENT, staticBuildReady, useStaticBuild } from './runtime.js'
 
 const SETTINGS_PATH = '/settings/appearance'
+const TITLE_BAR_HEIGHT = 64
+// Keep this channel aligned with the preload bridge.
+const WINDOW_CHROME_CHANNEL = 'quickplay:window-chrome'
 
 let mainWindow: BrowserWindow | null = null
 let settingsWindow: BrowserWindow | null = null
+let chromeChannelReady = false
+
+function titleBarOverlay(dark: boolean): Electron.TitleBarOverlay {
+  return {
+    // Transparent so the page shows through and no system title strip is painted.
+    color: '#00000000',
+    symbolColor: dark ? '#fafafa' : '#18181b',
+    height: TITLE_BAR_HEIGHT,
+  }
+}
+
+function installWindowChromeChannel(): void {
+  if (chromeChannelReady)
+    return
+  chromeChannelReady = true
+
+  ipcMain.on(WINDOW_CHROME_CHANNEL, (event, dark: unknown) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win || win.isDestroyed() || win !== settingsWindow)
+      return
+
+    const isDark = dark === true
+    if (process.platform === 'darwin')
+      win.setVibrancy(isDark ? 'hud' : 'under-window')
+    if (process.platform === 'win32' || process.platform === 'linux')
+      win.setTitleBarOverlay(titleBarOverlay(isDark))
+  })
+}
 
 function loadStatic(win: BrowserWindow, pathname: string): void {
   useStaticBuild()
@@ -133,15 +164,31 @@ export function openSettingsWindow(): void {
     return
   }
 
+  installWindowChromeChannel()
+
+  const dark = nativeTheme.shouldUseDarkColors
   const win = new BrowserWindow({
-    width: 920,
-    height: 640,
-    minWidth: 760,
-    minHeight: 520,
+    width: 1120,
+    height: 780,
+    minWidth: 920,
+    minHeight: 640,
     show: false,
     title: '设置',
-    backgroundColor: '#ffffff',
+    backgroundColor: '#00000000',
     autoHideMenuBar: true,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: process.platform === 'darwin'
+      ? { height: TITLE_BAR_HEIGHT }
+      : titleBarOverlay(dark),
+    ...(process.platform === 'darwin'
+      ? {
+          transparent: true,
+          vibrancy: dark ? 'hud' : 'under-window',
+          visualEffectState: 'active' as const,
+          trafficLightPosition: { x: 22, y: 25 },
+        }
+      : {}),
+    ...(process.platform === 'win32' ? { backgroundMaterial: 'acrylic' as const } : {}),
     webPreferences: webPreferences('settings'),
   })
 

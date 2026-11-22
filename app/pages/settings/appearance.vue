@@ -24,24 +24,36 @@ const themes = [
 </script>
 
 <template>
-  <UDashboardPanel>
-    <template #header>
-      <UDashboardNavbar title="外观" :toggle="false" />
-    </template>
-
-    <template #body>
-      <div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
-        <p class="text-sm text-muted">
+  <SettingsPanel title="外观">
+    <section class="flex flex-col gap-4">
+      <div class="flex flex-col gap-1">
+        <h2 class="text-sm font-medium text-highlighted">
+          界面颜色
+        </h2>
+        <p class="text-sm leading-relaxed text-muted">
           选择界面颜色。跟随系统时，会随操作系统的浅色或深色模式切换。
         </p>
-        <URadioGroup
-          v-model="preference"
-          :items="themes"
-          variant="card"
-          orientation="horizontal"
-          indicator="hidden"
-        />
       </div>
-    </template>
-  </UDashboardPanel>
+      <URadioGroup
+        v-model="preference"
+        :items="themes"
+        variant="card"
+        orientation="horizontal"
+        indicator="hidden"
+        size="xl"
+        color="primary"
+        class="w-full"
+        :ui="{ fieldset: 'theme-choices', item: 'qp-glass-surface h-full min-h-40 justify-center' }"
+      />
+    </section>
+  </SettingsPanel>
 </template>
+
+<style scoped>
+:deep(.theme-choices) {
+  display: grid !important;
+  width: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+</style>

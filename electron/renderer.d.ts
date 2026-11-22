@@ -5,6 +5,7 @@ export interface QuickPlayDesktop {
     chrome: string
     node: string
   }
+  setWindowChrome: (dark: boolean) => void
 }
 
 declare global {
