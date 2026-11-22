@@ -1,7 +1,38 @@
-import { defineConfig, presetUno } from 'unocss'
+import {
+  defineConfig,
+  presetWind4,
+  transformerDirectives,
+  transformerVariantGroup,
+} from 'unocss'
 
 export default defineConfig({
+  // Tailwind CSS v4 utilities. unocss-nuxt-ui inserts presetNuxtUI ahead of this preset.
   presets: [
-    presetUno(),
+    presetWind4({
+      preflights: {
+        reset: true,
+        theme: 'on-demand',
+      },
+      dark: {
+        dark: '.dark',
+        light: '.light',
+      },
+    }),
   ],
+  transformers: [
+    transformerDirectives(),
+    transformerVariantGroup({ separators: [':'] }),
+  ],
+  content: {
+    pipeline: {
+      include: [
+        /\.(vue|svelte|[jt]sx|vine.ts|md[cx]?|astro|elm|php|phtml|marko|html)($|\?)/,
+        /virtual:nuxt:.+[\\/]ui[\\/].+\.ts($|\?)/,
+        /virtual:nuxt:.+%2Fui%2F.+\.ts($|\?)/,
+        /(^|[\\/])app\.config\.ts($|\?)/,
+      ],
+      exclude: [/\.(css|postcss|sass|scss|less|stylus|styl)($|\?)/],
+    },
+  },
+  outputToCssLayers: true,
 })
