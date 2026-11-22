@@ -5,6 +5,18 @@ const electronRendererTypes = fileURLToPath(new URL('./electron/renderer.d.ts', 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   modules: ['@nuxt/ui', 'unocss-nuxt-ui', '@nuxt/icon/module', '@nuxtjs/i18n', '@nuxt/fonts'],
+  icon: {
+    clientBundle: {
+      icons: [
+        'lucide:palette',
+        'lucide:blocks',
+        'lucide:info',
+        'lucide:sun',
+        'lucide:moon',
+        'lucide:monitor',
+      ],
+    },
+  },
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
   ignore: ['electron/**', 'packages/**', 'release/**'],
@@ -25,6 +37,7 @@ export default defineNuxtConfig({
     prerender: {
       crawlLinks: true,
       failOnError: true,
+      routes: ['/settings/appearance', '/settings/providers', '/settings/about'],
     },
   },
 })

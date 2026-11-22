@@ -1,12 +1,8 @@
-import { app, BrowserWindow, net, protocol, shell } from 'electron'
-import { existsSync, statSync } from 'node:fs'
-import { join, relative, resolve, sep } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
-
-const APP_SCHEME = 'app'
-const APP_HOST = 'localhost'
-const DEV_SERVER_URL = 'http://127.0.0.1:3000'
-const moduleDir = fileURLToPath(new URL('.', import.meta.url))
+import { app, BrowserWindow, net, protocol } from 'electron'
+import { pathToFileURL } from 'node:url'
+import { APP_HOST, APP_SCHEME, resolvePublicFile } from './runtime.js'
+import { installShell, wantsSettings } from './shell.js'
+import { createMainWindow, openSettingsWindow } from './windows.js'
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -20,49 +16,6 @@ protocol.registerSchemesAsPrivileged([
     },
   },
 ])
-
-function unpackPath(bundledPath: string): string {
-  if (!app.isPackaged)
-    return bundledPath
-  const unpacked = bundledPath.replace(`${sep}app.asar${sep}`, `${sep}app.asar.unpacked${sep}`)
-  return existsSync(unpacked) ? unpacked : bundledPath
-}
-
-function publicDir(): string {
-  return unpackPath(join(app.getAppPath(), '.output', 'public'))
-}
-
-function preloadPath(): string {
-  return unpackPath(join(moduleDir, 'preload.cjs'))
-}
-
-function resolvePublicFile(pathname: string): string | null {
-  const root = publicDir()
-  let decoded = pathname
-  try {
-    decoded = decodeURIComponent(pathname)
-  }
-  catch {
-    return null
-  }
-
-  const trimmed = decoded.replace(/^\/+/, '')
-  const candidates = trimmed
-    ? [trimmed, join(trimmed, 'index.html'), `${trimmed}.html`]
-    : ['index.html']
-
-  for (const candidate of candidates) {
-    const target = resolve(root, candidate)
-    const rel = relative(root, target)
-    if (rel.startsWith('..') || rel.includes(`..${sep}`) || (rel !== '' && rel.startsWith(sep)))
-      continue
-    if (!existsSync(target) || !statSync(target).isFile())
-      continue
-    return target
-  }
-
-  return null
-}
 
 function registerAppProtocol(): void {
   protocol.handle(APP_SCHEME, (request) => {
@@ -86,126 +39,31 @@ function registerAppProtocol(): void {
   })
 }
 
-function devServerUrl(): string | null {
-  if (process.env.ELECTRON_RENDERER_URL)
-    return process.env.ELECTRON_RENDERER_URL
-  if (!app.isPackaged && !existsSync(join(publicDir(), 'index.html')))
-    return DEV_SERVER_URL
-  return null
-}
-
-function isDevUrl(url: string): boolean {
-  const devUrl = devServerUrl()
-  return devUrl !== null && url.startsWith(devUrl)
-}
-
-function isAppUrl(url: string): boolean {
-  return url.startsWith(`${APP_SCHEME}://${APP_HOST}`)
-}
-
-function isExternalWebUrl(url: string): boolean {
-  return url.startsWith('https://') || url.startsWith('http://')
-}
-
-function attachNavigationGuards(contents: Electron.WebContents): void {
-  contents.setWindowOpenHandler(({ url }) => {
-    if (isExternalWebUrl(url))
-      void shell.openExternal(url)
-    return { action: 'deny' }
-  })
-
-  contents.on('will-navigate', (event, url) => {
-    if (isAppUrl(url) || isDevUrl(url))
-      return
-    event.preventDefault()
-    if (isExternalWebUrl(url))
-      void shell.openExternal(url)
-  })
-}
-
-function loadDevServer(win: BrowserWindow, url: string): void {
-  const maxAttempts = 30
-  let attempt = 0
-
-  const retry = () => {
-    attempt += 1
-    if (attempt > maxAttempts || win.isDestroyed())
-      return
-    setTimeout(() => {
-      if (!win.isDestroyed())
-        void win.loadURL(url)
-    }, 1000)
-  }
-
-  win.webContents.on('did-fail-load', (_event, errorCode, _description, validatedURL, isMainFrame) => {
-    if (!isMainFrame || validatedURL !== url)
-      return
-    // Connection refused / address unreachable while `nuxt dev` is still starting.
-    if (errorCode === -102 || errorCode === -105 || errorCode === -106)
-      retry()
-    if (!win.isVisible())
-      win.show()
-  })
-
-  void win.loadURL(url)
-  win.webContents.openDevTools()
-}
-
-function loadRenderer(win: BrowserWindow): void {
-  const devUrl = devServerUrl()
-  if (devUrl) {
-    loadDevServer(win, devUrl)
-    return
-  }
-
-  void win.loadURL(`${APP_SCHEME}://${APP_HOST}/`)
-}
-
-function createWindow(): void {
-  const win = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 960,
-    minHeight: 600,
-    show: false,
-    title: 'QuickPlay',
-    backgroundColor: '#ffffff',
-    webPreferences: {
-      preload: preloadPath(),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  })
-
-  win.once('ready-to-show', () => {
-    win.show()
-  })
-
-  attachNavigationGuards(win.webContents)
-  loadRenderer(win)
-}
-
 function boot(): void {
+  app.setName('QuickPlay')
+
   if (process.platform === 'win32')
     app.setAppUserModelId('app.quickplay.desktop')
 
-  app.on('second-instance', () => {
-    const win = BrowserWindow.getAllWindows()[0]
-    if (!win)
-      return
-    if (win.isMinimized())
-      win.restore()
-    win.focus()
+  app.on('second-instance', (_event, commandLine) => {
+    if (wantsSettings(commandLine))
+      openSettingsWindow()
+    else
+      createMainWindow()
   })
 
   app.whenReady().then(() => {
     registerAppProtocol()
-    createWindow()
+    installShell()
+
+    if (wantsSettings(process.argv))
+      openSettingsWindow()
+    else
+      createMainWindow()
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0)
-        createWindow()
+        createMainWindow()
     })
   }).catch((error: unknown) => {
     console.error(error)

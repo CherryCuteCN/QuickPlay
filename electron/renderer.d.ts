@@ -1,4 +1,5 @@
 export interface QuickPlayDesktop {
+  shell: 'main' | 'settings'
   versions: {
     electron: string
     chrome: string

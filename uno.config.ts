@@ -4,10 +4,12 @@ import {
   transformerDirectives,
   transformerVariantGroup,
 } from 'unocss'
+import { presetNuxtUI } from 'unocss-nuxt-ui/preset'
 
 export default defineConfig({
-  // Tailwind CSS v4 utilities. unocss-nuxt-ui inserts presetNuxtUI ahead of this preset.
+  // Project uno.config.ts replaces the generated one, so the Nuxt UI preset must be listed here.
   presets: [
+    presetNuxtUI(),
     presetWind4({
       preflights: {
         reset: true,

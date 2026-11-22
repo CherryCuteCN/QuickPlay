@@ -29,6 +29,7 @@
     "vue-router": "^5.4.0"
   },
   "devDependencies": {
+    "@iconify-json/lucide": "^1.2.157",
     "@types/node": "^26.6.6",
     "@unocss/nuxt": "^66.13.0",
     "@unocss/preset-wind4": "^66.13.0",
