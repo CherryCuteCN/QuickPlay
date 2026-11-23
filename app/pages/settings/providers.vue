@@ -60,7 +60,7 @@ function delay(ms: number) {
 }
 
 async function follow(current: number) {
-  const api = window.quickplay?.qqmusic
+  const api = window.quickplay?.providers.qqmusic
   if (!api)
     return
   while (current === token) {
@@ -95,7 +95,7 @@ async function begin() {
   const current = ++token
   phase.value = 'loading'
   qrUrl.value = ''
-  const api = window.quickplay?.qqmusic
+  const api = window.quickplay?.providers.qqmusic
   if (!api) {
     phase.value = 'unavailable'
     return
@@ -126,11 +126,11 @@ async function closeDialog() {
   open.value = false
   qrUrl.value = ''
   phase.value = 'idle'
-  await window.quickplay?.qqmusic.cancel()
+  await window.quickplay?.providers.qqmusic.cancel()
 }
 
 async function revoke() {
-  const api = window.quickplay?.qqmusic
+  const api = window.quickplay?.providers.qqmusic
   if (!api || revoking.value)
     return
   revoking.value = true
@@ -193,7 +193,7 @@ watch(confirmRevoke, (value) => {
 
 onMounted(async () => {
   try {
-    const api = window.quickplay?.qqmusic
+    const api = window.quickplay?.providers.qqmusic
     if (api)
       status.value = await api.status()
   }
@@ -209,7 +209,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
   document.removeEventListener('pointerdown', onPointerDown, true)
   if (open.value)
-    void window.quickplay?.qqmusic.cancel()
+    void window.quickplay?.providers.qqmusic.cancel()
 })
 </script>
 

@@ -12,6 +12,6 @@
     "skipLibCheck": true,
     "types": ["node", "electron"]
   },
-  "include": ["**/*.ts", "**/*.cts"],
+  "include": ["**/*.ts"],
   "exclude": ["dist"]
 }

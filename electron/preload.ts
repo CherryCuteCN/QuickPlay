@@ -1,0 +1,23 @@
+import { contextBridge } from 'electron'
+import { installChromePreload } from './modules/chrome/preload.js'
+import { installProvidersPreload } from './modules/providers/preload.js'
+import { installShellPreload } from './modules/shell/preload.js'
+import type { QuickPlayDesktop } from './renderer.js'
+
+// Sandboxed preload scripts run as CommonJS. esbuild compiles this file to preload.cjs.
+const chrome = installChromePreload()
+
+const api = {
+  shell: installShellPreload(),
+  platform: process.platform,
+  theme: chrome.theme,
+  versions: {
+    electron: process.versions.electron ?? '',
+    chrome: process.versions.chrome ?? '',
+    node: process.versions.node ?? '',
+  },
+  setWindowChrome: chrome.setWindowChrome,
+  providers: installProvidersPreload(),
+} satisfies QuickPlayDesktop
+
+contextBridge.exposeInMainWorld('quickplay', api)

@@ -1,20 +1,26 @@
+import type { ThemePreference } from './modules/chrome/contract.js'
+import type { QQMusicAuthStatus, QQMusicPollResult, QQMusicQrImage } from './modules/providers/qqmusic/contract.js'
+import type { DesktopShell } from './modules/shell/contract.js'
+
 export interface QuickPlayDesktop {
-  shell: 'main' | 'settings'
+  shell: DesktopShell
   platform: string
   // Main-process theme captured at preload. Live changes go through color mode.
-  theme: 'system' | 'light' | 'dark'
+  theme: ThemePreference
   versions: {
     electron: string
     chrome: string
     node: string
   }
-  setWindowChrome: (preference: 'system' | 'light' | 'dark') => void
-  qqmusic: {
-    status: () => Promise<{ signedIn: boolean, nickname: string | null }>
-    start: () => Promise<{ imageBase64: string, mimeType: 'image/png' }>
-    poll: () => Promise<{ event: 'waiting' | 'scanned' | 'done' | 'expired' | 'refused', nickname: string | null }>
-    cancel: () => Promise<void>
-    revoke: () => Promise<void>
+  setWindowChrome: (preference: ThemePreference) => void
+  providers: {
+    qqmusic: {
+      status: () => Promise<QQMusicAuthStatus>
+      start: () => Promise<QQMusicQrImage>
+      poll: () => Promise<QQMusicPollResult>
+      cancel: () => Promise<void>
+      revoke: () => Promise<void>
+    }
   }
 }
 

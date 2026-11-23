@@ -1,0 +1,97 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { app, BrowserWindow, ipcMain, nativeTheme } from 'electron'
+import { isThemePreference, WINDOW_CHROME_READ, WINDOW_CHROME_WRITE, type ThemePreference } from './contract.js'
+
+export const TITLE_BAR_HEIGHT = 64
+
+let chromeChannelReady = false
+
+// macOS vibrancy material. `popover` is the thinnest one that still tracks
+// the app appearance (`nativeTheme.themeSource`). Thicker materials
+// (`under-window`, `sidebar`, `content`, `hud`) wash the desktop out.
+export const MAC_VIBRANCY = 'popover' as const
+
+function chromePreferencePath(): string {
+  return join(app.getPath('userData'), 'window-chrome.json')
+}
+
+function readThemePreference(): ThemePreference {
+  try {
+    const raw: unknown = JSON.parse(readFileSync(chromePreferencePath(), 'utf8'))
+    if (typeof raw === 'object' && raw !== null && 'preference' in raw && isThemePreference(raw.preference))
+      return raw.preference
+  }
+  catch {
+    // First launch has no saved preference. Follow the system.
+  }
+  return 'system'
+}
+
+function writeThemePreference(preference: ThemePreference): void {
+  try {
+    writeFileSync(chromePreferencePath(), JSON.stringify({ preference }))
+  }
+  catch {
+    // The in-memory theme still applies for this session.
+  }
+}
+
+export function canvasColor(): string {
+  return nativeTheme.shouldUseDarkColors ? '#09090b' : '#ffffff'
+}
+
+export function syncSettingsMaterial(win: BrowserWindow): void {
+  if (win.isDestroyed())
+    return
+  const dark = nativeTheme.shouldUseDarkColors
+  // An appearance change drops the vibrancy / acrylic layer. Set it again or
+  // the dark wash paints on an opaque window.
+  if (process.platform === 'darwin')
+    win.setVibrancy(MAC_VIBRANCY)
+  if (process.platform === 'win32')
+    win.setBackgroundMaterial('acrylic')
+  if (process.platform !== 'darwin')
+    win.setTitleBarOverlay(titleBarOverlay(dark))
+}
+
+export function restoreChrome(): void {
+  nativeTheme.themeSource = readThemePreference()
+}
+
+export function titleBarOverlay(dark: boolean): Electron.TitleBarOverlay {
+  return {
+    // Transparent so the page shows through and no system title strip is painted.
+    color: '#00000000',
+    symbolColor: dark ? '#fafafa' : '#18181b',
+    height: TITLE_BAR_HEIGHT,
+  }
+}
+
+export function installChrome(settingsWindow: () => BrowserWindow | null): void {
+  if (chromeChannelReady)
+    return
+  chromeChannelReady = true
+
+  ipcMain.on(WINDOW_CHROME_READ, (event) => {
+    event.returnValue = nativeTheme.themeSource
+  })
+
+  ipcMain.on(WINDOW_CHROME_WRITE, (event, preference: unknown) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win || win.isDestroyed() || !isThemePreference(preference))
+      return
+    if (nativeTheme.themeSource === preference)
+      return
+
+    nativeTheme.themeSource = preference
+    writeThemePreference(preference)
+  })
+
+  nativeTheme.on('updated', () => {
+    const win = settingsWindow()
+    if (!win || win.isDestroyed())
+      return
+    syncSettingsMaterial(win)
+  })
+}

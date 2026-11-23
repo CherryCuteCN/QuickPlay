@@ -1,5 +1,5 @@
 import { app, Menu } from 'electron'
-import { openSettingsWindow } from './windows.js'
+import { openSettingsWindow } from '../windows/settings.js'
 
 export const OPEN_SETTINGS_ARGUMENT = '--open-settings'
 
