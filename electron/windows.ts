@@ -305,9 +305,14 @@ export function openSettingsWindow(): void {
     titleBarOverlay: process.platform === 'darwin'
       ? { height: TITLE_BAR_HEIGHT }
       : titleBarOverlay(dark),
+    // No `transparent`: Electron answers it with `[NSWindow setBackgroundColor:clearColor]`,
+    // and a clear window background makes AppKit drop its shadow and the hairline
+    // highlight macOS draws along the edge. What is left reads as a hard 1px dark
+    // outline hugging the rounded corners. Vibrancy already makes the window
+    // translucent (the vibrant view blurs the desktop behind it) and the page keeps
+    // its transparent background, so the glass is unchanged without it.
     ...(process.platform === 'darwin'
       ? {
-          transparent: true,
           vibrancy: MAC_VIBRANCY,
           visualEffectState: 'active' as const,
           trafficLightPosition: { x: 22, y: 25 },
