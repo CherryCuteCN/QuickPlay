@@ -1,37 +1,17 @@
 /**
- * Minimal MQTT 5 client for the QQ Music app QR channel.
+ * MQTT 5 packet codec for the QQ Music app QR channel.
  *
- * The web login page does not poll an HTTP status API. After
- * `LoginServer.CreateQRCode` it opens `wss://mu.y.qq.com/ws/handshake`
- * (subprotocol `mqtt`) and subscribes to
- * `management.qrcode_login/{qrcodeID}`. A CONNACK reason of 0x9C or 0x9D
- * carries a server reference; the client reconnects on
- * `/ws/handshake/{server}` and only treats reason 0x00 as connected.
+ * CONNACK reason 0x9C / 0x9D carries a server reference. The session layer
+ * reconnects on `/ws/handshake/{server}` and only treats reason 0x00 as
+ * connected.
  */
 
 const textEncoder = new TextEncoder()
 const textDecoder = new TextDecoder()
 
-const MQTT_HOST = 'wss://mu.y.qq.com'
+export const MQTT_HOST = 'wss://mu.y.qq.com'
 const MAX_PACKET_BYTES = 1_000_000
-const MAX_REDIRECTS = 3
-
-export interface QrPush {
-  type: string
-  payload: unknown
-}
-
-export interface QrMqttHandlers {
-  onPush: (push: QrPush) => void
-  onError: (error: Error) => void
-  onClose: () => void
-  /** Fires once the login topic subscription is acknowledged. */
-  onReady?: () => void
-}
-
-export interface QrMqttSession {
-  close: () => void
-}
+export const MAX_REDIRECTS = 3
 
 interface DecodedProperties {
   user: Record<string, string>
@@ -39,29 +19,29 @@ interface DecodedProperties {
   keepAlive?: number
 }
 
-interface ConnackPacket {
+export interface ConnackPacket {
   kind: 'connack'
   reason: number
   serverReference?: string
   keepAlive?: number
 }
 
-interface SubackPacket {
+export interface SubackPacket {
   kind: 'suback'
   reasons: number[]
 }
 
-interface PublishPacket {
+export interface PublishPacket {
   kind: 'publish'
   user: Record<string, string>
   payload: Uint8Array
 }
 
-interface IgnoredPacket {
+export interface IgnoredPacket {
   kind: 'ignored'
 }
 
-type MqttPacket = ConnackPacket | SubackPacket | PublishPacket | IgnoredPacket
+export type MqttPacket = ConnackPacket | SubackPacket | PublishPacket | IgnoredPacket
 
 class Reader {
   offset = 0
@@ -157,7 +137,7 @@ function userProperty(key: string, value: string): Uint8Array {
   return concat([Uint8Array.of(0x26), encodeString(key), encodeString(value)])
 }
 
-function connectPacket(qrcodeId: string, clientId: string): Uint8Array {
+export function connectPacket(qrcodeId: string, clientId: string): Uint8Array {
   const properties = concat([
     Uint8Array.of(0x15),
     encodeString('pass'),
@@ -179,7 +159,7 @@ function connectPacket(qrcodeId: string, clientId: string): Uint8Array {
   )
 }
 
-function subscribePacket(qrcodeId: string): Uint8Array {
+export function subscribePacket(qrcodeId: string): Uint8Array {
   const properties = concat([
     userProperty('authorization', 'tmelogin'),
     userProperty('pubsub', 'unicast'),
@@ -196,8 +176,8 @@ function subscribePacket(qrcodeId: string): Uint8Array {
   )
 }
 
-const DISCONNECT = Uint8Array.of(0xe0, 0x00)
-const PINGREQ = Uint8Array.of(0xc0, 0x00)
+export const DISCONNECT = Uint8Array.of(0xe0, 0x00)
+export const PINGREQ = Uint8Array.of(0xc0, 0x00)
 
 function tryVarint(buffer: Uint8Array, offset: number): {value: number; size: number} | null {
   let multiplier = 1
@@ -308,13 +288,13 @@ function parsePacket(first: number, body: Uint8Array): MqttPacket {
   return {kind: 'ignored'}
 }
 
-function send(socket: WebSocket, bytes: Uint8Array): void {
+export function send(socket: WebSocket, bytes: Uint8Array): void {
   const buffer = new ArrayBuffer(bytes.byteLength)
   new Uint8Array(buffer).set(bytes)
   socket.send(buffer)
 }
 
-class PacketStream {
+export class PacketStream {
   private buffer: Uint8Array = new Uint8Array(0)
 
   push(chunk: Uint8Array): MqttPacket[] {
@@ -333,7 +313,7 @@ class PacketStream {
   }
 }
 
-function redirectPath(path: string, serverReference: string): string {
+export function redirectPath(path: string, serverReference: string): string {
   const parts = path.replace(/\/+$/, '').split('/')
   const last = parts[parts.length - 1] ?? ''
   if (last.includes(':')) {
@@ -343,181 +323,13 @@ function redirectPath(path: string, serverReference: string): string {
   return `${path.replace(/\/+$/, '')}/${serverReference}`
 }
 
-async function frameBytes(data: unknown): Promise<Uint8Array> {
+export async function frameBytes(data: unknown): Promise<Uint8Array> {
   if (data instanceof ArrayBuffer) return new Uint8Array(data)
   if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
   if (typeof Blob !== 'undefined' && data instanceof Blob) return new Uint8Array(await data.arrayBuffer())
   throw new Error('QQ Music QR channel returned a non-binary frame')
 }
 
-function clientId(): string {
+export function clientId(): string {
   return `${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`
-}
-
-/** Subscribe to one QR code and push server events until `close()`. */
-export function openQrMqtt(qrcodeId: string, handlers: QrMqttHandlers): QrMqttSession {
-  if (typeof WebSocket === 'undefined') {
-    handlers.onError(new Error('QQ Music QR channel is unavailable'))
-    handlers.onClose()
-    return {close() {}}
-  }
-
-  const id = clientId()
-  let path = '/ws/handshake'
-  let redirects = 0
-  let current: WebSocket | null = null
-  let ping: ReturnType<typeof setInterval> | null = null
-  let failed = false
-  let userClosed = false
-  let ready = false
-
-  const clearPing = () => {
-    if (ping) clearInterval(ping)
-    ping = null
-  }
-
-  const notifyClose = () => {
-    handlers.onClose()
-  }
-
-  const fail = (error: Error) => {
-    if (failed || userClosed) return
-    failed = true
-    clearPing()
-    const socket = current
-    current = null
-    handlers.onError(error)
-    try {
-      socket?.close()
-    } catch {
-      // The socket is already going away.
-    }
-    if (!socket) notifyClose()
-  }
-
-  const startPing = (socket: WebSocket, keepAlive: number) => {
-    clearPing()
-    const timer = setInterval(() => {
-      if (socket.readyState === WebSocket.OPEN) send(socket, PINGREQ)
-    }, Math.max(keepAlive - 10, 10) * 1000)
-    if (typeof timer === 'object' && timer && 'unref' in timer) timer.unref()
-    ping = timer
-  }
-
-  const start = (nextPath: string) => {
-    const socket = new WebSocket(`${MQTT_HOST}${nextPath}`, ['mqtt'])
-    current = socket
-    socket.binaryType = 'arraybuffer'
-    const stream = new PacketStream()
-    let ignore = false
-
-    const superseded = () => ignore || current !== socket
-
-    socket.addEventListener('open', () => {
-      if (superseded()) return
-      send(socket, connectPacket(qrcodeId, id))
-    })
-
-    socket.addEventListener('message', (event) => {
-      void (async () => {
-        if (superseded()) return
-        try {
-          const packets = stream.push(await frameBytes(event.data))
-          for (const packet of packets) {
-            if (superseded()) return
-            if (packet.kind === 'connack') {
-              const redirected = packet.reason === 0x9c || packet.reason === 0x9d
-              if (redirected && packet.serverReference) {
-                if (redirects >= MAX_REDIRECTS) {
-                  fail(new Error('QQ Music QR channel redirected too many times'))
-                  return
-                }
-                redirects += 1
-                path = redirectPath(path, packet.serverReference)
-                ignore = true
-                clearPing()
-                start(path)
-                socket.close()
-                return
-              }
-              if (packet.reason !== 0) {
-                fail(new Error(`QQ Music QR channel refused the connection (${packet.reason})`))
-                return
-              }
-              send(socket, subscribePacket(qrcodeId))
-              startPing(socket, packet.keepAlive ?? 45)
-              continue
-            }
-            if (packet.kind === 'suback') {
-              if (packet.reasons.some((reason) => reason >= 0x80)) {
-                fail(new Error('QQ Music QR channel rejected the subscription'))
-                return
-              }
-              if (!ready) {
-                ready = true
-                handlers.onReady?.()
-              }
-              continue
-            }
-            if (packet.kind === 'publish') {
-              let payload: unknown = {}
-              if (packet.payload.length > 0) {
-                try {
-                  payload = JSON.parse(textDecoder.decode(packet.payload))
-                } catch {
-                  payload = {}
-                }
-              }
-              handlers.onPush({type: packet.user.type ?? '', payload})
-            }
-          }
-        } catch (error) {
-          fail(error instanceof Error ? error : new Error('QQ Music QR channel failed'))
-        }
-      })()
-    })
-
-    socket.addEventListener('error', () => {
-      if (superseded()) return
-      fail(new Error('QQ Music QR channel failed'))
-    })
-
-    socket.addEventListener('close', () => {
-      if (ignore || current !== socket) return
-      current = null
-      clearPing()
-      if (userClosed || failed) {
-        notifyClose()
-        return
-      }
-      failed = true
-      handlers.onError(new Error('QQ Music QR channel closed'))
-      notifyClose()
-    })
-  }
-
-  start(path)
-
-  return {
-    close() {
-      if (userClosed || failed) return
-      userClosed = true
-      clearPing()
-      const socket = current
-      current = null
-      if (socket && socket.readyState === WebSocket.OPEN) {
-        try {
-          send(socket, DISCONNECT)
-        } catch {
-          // Closing anyway.
-        }
-      }
-      try {
-        socket?.close()
-      } catch {
-        // Already closed.
-      }
-      if (!socket) notifyClose()
-    },
-  }
 }

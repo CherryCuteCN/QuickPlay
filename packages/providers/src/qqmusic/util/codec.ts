@@ -1,6 +1,5 @@
 /**
- * Small shared helpers: hash33 (used by ptqrtoken / g_tk), guid generation
- * and defensive accessors for the loosely typed upstream JSON payloads.
+ * hash33 (ptqrtoken / g_tk), guid generation, and base64 helpers.
  */
 
 /** Hash33 algorithm used for `ptqrtoken` and the web `g_tk` CSRF token. */
@@ -25,30 +24,6 @@ export function createGuid(): string {
 export const DEFAULT_USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) ' +
   'Chrome/124.0.0.0 Safari/537.36'
-
-export type Json = Record<string, unknown>
-
-/** Narrow an unknown value to a JSON object (empty object as fallback). */
-export function asObject(value: unknown): Json {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : {}
-}
-
-/** Narrow an unknown value to an array (empty array as fallback). */
-export function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : []
-}
-
-export function asString(value: unknown): string | null {
-  if (typeof value === 'string') return value
-  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
-  return null
-}
-
-export function asNumber(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) return value
-  if (typeof value === 'string' && value !== '' && Number.isFinite(Number(value))) return Number(value)
-  return null
-}
 
 /** Decode a base64 (utf-8) payload into text; returns null on failure. */
 export function decodeBase64Utf8(value: unknown): string | null {

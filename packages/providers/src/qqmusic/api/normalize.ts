@@ -1,0 +1,45 @@
+/**
+ * Normalize the inconsistent song / singer / album shapes returned upstream.
+ */
+
+import type {QQMusicAlbum, QQMusicSinger, QQMusicSong} from '../types'
+import {asArray, asNumber, asObject, asString, type Json} from '../util'
+
+export function normalizeSinger(value: unknown): QQMusicSinger | null {
+  const record = asObject(value)
+  const mid = asString(record.mid) ?? asString(record.singermid)
+  const name = asString(record.name) ?? asString(record.singername)
+  if (!name) return null
+  return {mid: mid ?? '', id: asNumber(record.id) ?? undefined, name}
+}
+
+function normalizeAlbum(record: Json): QQMusicAlbum | null {
+  const mid = asString(record.albummid) ?? asString(record.mid)
+  const name = asString(record.albumname) ?? asString(record.albumName) ?? asString(record.name)
+  if (!mid || !name) return null
+  return {mid, id: asNumber(record.albumid) ?? asNumber(record.id) ?? undefined, name}
+}
+
+export function normalizeSong(value: unknown): QQMusicSong | null {
+  const record = asObject(value)
+  // Some endpoints nest the song payload under a `song` key.
+  const song = asObject(record.song ?? record)
+  const mid = asString(song.mid) ?? asString(song.songmid)
+  const name = asString(song.name) ?? asString(song.songname) ?? asString(song.title)
+  if (!mid || !name) return null
+  const file = asObject(song.file)
+  // `album` may be a nested object or flat albummid/albumname fields
+  // depending on the endpoint (classic fcgi returns flat fields).
+  const albumRecord = asObject(song.album)
+  const album = normalizeAlbum(albumRecord.mid || albumRecord.name ? albumRecord : song)
+  return {
+    mid,
+    id: asNumber(song.id) ?? asNumber(song.songid) ?? undefined,
+    name,
+    singers: asArray(song.singer).map(normalizeSinger).filter((s): s is QQMusicSinger => s !== null),
+    album,
+    interval: asNumber(song.interval),
+    mediaMid: asString(file.media_mid) ?? asString(song.media_mid),
+    pay: asObject(song.pay),
+  }
+}

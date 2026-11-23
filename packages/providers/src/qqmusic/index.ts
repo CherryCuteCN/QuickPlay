@@ -8,7 +8,7 @@
 
 export * from './types'
 export * from './credential'
-export * from './utils'
+export * from './util'
 export {CookieJar, createHttpAgent, musicuCall, musicuRequest, QQMusicApiError, MUSICU_URL} from './http'
 export type {CgiCall, HttpAgent, HttpAgentOptions, HttpRequestOptions} from './http'
 export {fetchQQMusicNickname, QQMusicQrLogin} from './auth'

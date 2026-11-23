@@ -7,7 +7,7 @@
  * host application can persist it anywhere (file storage, localStorage, ...).
  */
 
-import type { Json } from './utils'
+import type {Json} from './util'
 
 export interface QQMusicCredential {
   /** Numeric account id (`uin`), kept as string to avoid precision loss. */
