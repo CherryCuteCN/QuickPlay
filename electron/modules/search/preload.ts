@@ -1,9 +1,9 @@
 import { ipcRenderer } from 'electron'
-import type { SearchHit } from '../../../shared/search.js'
+import type { SearchPage, SearchRequest } from '../../../shared/search.js'
 import { SEARCH_COMPOSING, SEARCH_DISMISS, SEARCH_QUERY, SEARCH_RESET, SEARCH_RESIZE, SEARCH_SHOWN } from './contract.js'
 
 export function installSearchPreload(): {
-  query: (keyword: string) => Promise<SearchHit[]>
+  query: (request: SearchRequest) => Promise<SearchPage>
   dismiss: () => void
   resize: (height: number) => void
   setComposing: (active: boolean) => void
@@ -11,8 +11,8 @@ export function installSearchPreload(): {
   onReset: (listener: () => void) => () => void
 } {
   return {
-    query(keyword: string): Promise<SearchHit[]> {
-      return ipcRenderer.invoke(SEARCH_QUERY, keyword)
+    query(request: SearchRequest): Promise<SearchPage> {
+      return ipcRenderer.invoke(SEARCH_QUERY, request)
     },
     dismiss(): void {
       ipcRenderer.send(SEARCH_DISMISS)

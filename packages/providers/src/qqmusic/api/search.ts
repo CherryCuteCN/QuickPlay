@@ -1,12 +1,13 @@
 /**
  * Keyword search and smartbox suggestions.
  *
- * Songs, singers, albums, and MVs use the classic `client_search_cp` fcgi
- * endpoint. Playlists use `client_music_search_songlist`. Neither needs a
- * login session.
+ * Songs, albums, and MVs use the classic `client_search_cp` fcgi endpoint.
+ * That endpoint's singer tab now comes back empty, so singers go through
+ * `DoSearchForQQMusicDesktop`. Playlists use `client_music_search_songlist`.
+ * None of these need a login session.
  */
 
-import {fcgiAgent, type QQRequestContext} from '../http'
+import {cgi, fcgiAgent, type QQRequestContext} from '../http'
 import {
   SEARCH_TYPE_PARAMS,
   type QQMusicSearchItem,
@@ -38,6 +39,9 @@ export async function search(
   options: PageOptions = {},
 ): Promise<QQMusicSearchResult> {
   const {page, limit} = resolvePage(options, 30)
+  if (type === 'singer')
+    return searchSingers(ctx, keyword, page, limit)
+
   const http = fcgiAgent(ctx)
 
   let total = 0
@@ -98,6 +102,46 @@ export async function search(
     .map((entry) => normalizeSearchHit(type, entry))
     .filter((item): item is QQMusicSearchItem => item !== null)
   return {type, keyword, page, limit, total, items}
+}
+
+/**
+ * Singer keyword search.
+ *
+ * `client_search_cp` with `t=9` answers `totalnum: 0` now. The desktop search
+ * module still returns singers when the request looks like the mobile web
+ * client (`ct: 23`, `platform: h5`). `search_type` 1 is the singer tab.
+ */
+async function searchSingers(
+  ctx: QQRequestContext,
+  keyword: string,
+  page: number,
+  limit: number,
+): Promise<QQMusicSearchResult> {
+  const data = asObject(await cgi(ctx, {
+    module: 'music.search.SearchCgiService',
+    method: 'DoSearchForQQMusicDesktop',
+    param: {
+      remoteplace: 'txt.mqq.all',
+      searchid: String(Date.now()),
+      search_type: 1,
+      query: keyword,
+      page_num: page,
+      num_per_page: limit,
+      grp: 1,
+    },
+  }, {
+    ct: 23,
+    cv: 0,
+    platform: 'h5',
+    uin: 0,
+  }))
+  const meta = asObject(data.meta)
+  const list = asArray(asObject(asObject(data.body).singer).list)
+  const items = list
+    .map(entry => normalizeSearchHit('singer', entry))
+    .filter((item): item is QQMusicSearchItem => item !== null)
+  const total = asNumber(meta.sum) ?? asNumber(meta.estimate_sum) ?? 0
+  return {type: 'singer', keyword, page, limit, total, items}
 }
 
 /** Convenience helper returning only the songs of a search. */

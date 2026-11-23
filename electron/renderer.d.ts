@@ -1,7 +1,7 @@
 import type { ThemePreference } from './modules/chrome/contract.js'
 import type { QQMusicAuthStatus, QQMusicPollResult, QQMusicQrImage } from './modules/providers/qqmusic/contract.js'
 import type { DesktopShell } from './modules/shell/contract.js'
-import type { SearchHit } from '../shared/search.js'
+import type { SearchPage, SearchRequest } from '../shared/search.js'
 import type { ShortcutId, ShortcutState, ShortcutWriteResult } from '../shared/shortcuts.js'
 
 export interface QuickPlayDesktop {
@@ -31,7 +31,7 @@ export interface QuickPlayDesktop {
     suspend: (paused: boolean) => Promise<void>
   }
   search: {
-    query: (keyword: string) => Promise<SearchHit[]>
+    query: (request: SearchRequest) => Promise<SearchPage>
     dismiss: () => void
     resize: (height: number) => void
     setComposing: (active: boolean) => void

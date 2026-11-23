@@ -89,9 +89,9 @@ export class QQMusicClient {
   /**
    * Search songs / singers / albums / MVs / playlists.
    *
-   * Implemented against the classic `client_search_cp` fcgi endpoint (the
-   * same upstream the qq-music-api service uses); it works without a login
-   * session. Playlists use the dedicated `client_music_search_songlist`.
+   * Songs, albums, and MVs use the classic `client_search_cp` fcgi endpoint.
+   * Singers use `DoSearchForQQMusicDesktop`. Playlists use
+   * `client_music_search_songlist`. None of these need a login session.
    */
   async search(
     keyword: string,

@@ -4,9 +4,9 @@ import { loadRenderer } from '../host/load.js'
 import { SEARCH_RESET, SEARCH_SHOWN } from '../search/contract.js'
 import { attachSearchWindow, heldWindow, webPreferences } from './registry.js'
 
-const SEARCH_WIDTH = 680
-const SEARCH_MIN_HEIGHT = 72
-const SEARCH_MAX_HEIGHT = 640
+const SEARCH_WIDTH = 720
+const SEARCH_MIN_HEIGHT = 64
+const SEARCH_MAX_HEIGHT = 760
 
 let contentHeight = SEARCH_MIN_HEIGHT
 let pendingPresent = false

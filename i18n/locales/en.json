@@ -76,9 +76,26 @@
   "search": {
     "title": "Search",
     "label": "Search",
-    "placeholder": "Search songs, artists, or albums",
-    "empty": "No matching songs",
+    "placeholder": "Search songs, artists, or playlists",
+    "empty": "No matches",
     "failed": "Search is unavailable right now",
+    "loading": "Searching",
+    "loadingMore": "Loading",
+    "clear": "Clear",
+    "more": "Next batch",
+    "hint": "Tab switches category",
+    "progress": "{shown} / {total}",
+    "kindsLabel": "Categories",
+    "kinds": {
+      "song": "Songs",
+      "artist": "Artists",
+      "playlist": "Playlists"
+    },
+    "counts": {
+      "songs": "{count} songs",
+      "albums": "{count} albums",
+      "plays": "{count} plays"
+    },
     "providers": {
       "qqmusic": "QQ Music"
     }

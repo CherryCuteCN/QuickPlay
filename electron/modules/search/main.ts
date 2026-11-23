@@ -1,10 +1,17 @@
 import { ipcMain } from 'electron'
-import { QQMusicClient } from '@quickplay/providers'
-import type { SearchHit } from '../../../shared/search.js'
+import { QQMusicClient, type QQMusicSearchItem, type QQMusicSearchType } from '@quickplay/providers'
+import {
+  isSearchKind,
+  type SearchHit,
+  type SearchKind,
+  type SearchPage,
+  type SearchRequest,
+} from '../../../shared/search.js'
 import { SEARCH_COMPOSING, SEARCH_DISMISS, SEARCH_QUERY, SEARCH_RESIZE } from './contract.js'
 import { concealSearchWindow, isSearchContents, resizeSearchWindow, setSearchImeComposing } from '../windows/search.js'
 
-const RESULT_LIMIT = 8
+const PAGE_SIZE = 20
+const MAX_PAGE = 40
 const KEYWORD_LIMIT = 80
 
 let installed = false
@@ -15,10 +22,40 @@ function client(): QQMusicClient {
   return music
 }
 
+function blank(kind: SearchKind = 'song'): SearchPage {
+  return { kind, page: 1, total: 0, hasMore: false, items: [] }
+}
+
 function albumCover(mid: string | undefined): string | null {
   if (!mid || !/^[0-9A-Za-z]+$/.test(mid))
     return null
   return `https://y.gtimg.cn/music/photo_new/T002R300x300M000${mid}.jpg`
+}
+
+function coverUrl(value: string | null | undefined): string | null {
+  if (!value)
+    return null
+  const trimmed = value.trim()
+  const absolute = trimmed.startsWith('//') ? `https:${trimmed}` : trimmed
+  if (!/^https?:\/\//i.test(absolute))
+    return null
+  return absolute.replace(/^http:\/\//i, 'https://')
+}
+
+function finite(value: number | null | undefined): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0)
+    return null
+  return Math.round(value)
+}
+
+function people(entries: { name: string }[]): string | null {
+  const names = entries.map(entry => entry.name.trim()).filter(name => name.length > 0)
+  return names.length > 0 ? names.join(' / ') : null
+}
+
+function join(parts: Array<string | null>, separator: string): string | null {
+  const text = parts.filter((part): part is string => part !== null && part.length > 0).join(separator)
+  return text.length > 0 ? text : null
 }
 
 function cleanKeyword(value: unknown): string | null {
@@ -30,28 +67,123 @@ function cleanKeyword(value: unknown): string | null {
   return keyword.slice(0, KEYWORD_LIMIT)
 }
 
+function parseRequest(raw: unknown): SearchRequest | null {
+  if (!raw || typeof raw !== 'object')
+    return null
+  const body = raw as { keyword?: unknown, kind?: unknown, page?: unknown }
+  const keyword = cleanKeyword(body.keyword)
+  if (!keyword || !isSearchKind(body.kind))
+    return null
+  if (typeof body.page !== 'number' || !Number.isInteger(body.page) || body.page < 1 || body.page > MAX_PAGE)
+    return null
+  return { keyword, kind: body.kind, page: body.page }
+}
+
+function toQQ(kind: SearchKind): QQMusicSearchType {
+  return kind === 'artist' ? 'singer' : kind
+}
+
+function morePages(page: number, total: number, count: number): boolean {
+  if (count === 0 || page >= MAX_PAGE)
+    return false
+  if (total > page * PAGE_SIZE)
+    return true
+  // A missing total still means another batch when this one came back full.
+  return total <= 0 && count >= PAGE_SIZE
+}
+
+function mapHit(item: QQMusicSearchItem): SearchHit | null {
+  switch (item.type) {
+    case 'song': {
+      const song = item.song
+      if (!song?.mid || !song.name)
+        return null
+      return {
+        id: song.mid,
+        kind: 'song',
+        title: song.name,
+        subtitle: join([people(song.singers), song.album?.name ?? null], ' · '),
+        duration: finite(song.interval),
+        songCount: null,
+        albumCount: null,
+        playCount: null,
+        cover: albumCover(song.album?.mid),
+        provider: 'qqmusic',
+      }
+    }
+    case 'singer': {
+      const singer = item.singer
+      if (!singer?.mid || !singer.name)
+        return null
+      return {
+        id: singer.mid,
+        kind: 'artist',
+        title: singer.name,
+        subtitle: null,
+        duration: null,
+        songCount: finite(singer.songCount),
+        albumCount: finite(singer.albumCount),
+        playCount: null,
+        cover: coverUrl(singer.avatar),
+        provider: 'qqmusic',
+      }
+    }
+    case 'album':
+    case 'mv':
+      return null
+    case 'playlist': {
+      const playlist = item.playlist
+      if (!playlist || !playlist.name)
+        return null
+      const owner = playlist.creatorName?.trim() ?? ''
+      return {
+        id: String(playlist.disstid),
+        kind: 'playlist',
+        title: playlist.name,
+        subtitle: owner.length > 0 ? owner : null,
+        duration: null,
+        songCount: finite(playlist.songCount),
+        albumCount: null,
+        playCount: finite(playlist.listenCount),
+        cover: coverUrl(playlist.picUrl),
+        provider: 'qqmusic',
+      }
+    }
+    default: {
+      const unreachable: never = item.type
+      return unreachable
+    }
+  }
+}
+
 export function registerSearchIpc(): void {
   if (installed)
     return
   installed = true
 
-  ipcMain.handle(SEARCH_QUERY, async (event, raw: unknown) => {
+  ipcMain.handle(SEARCH_QUERY, async (event, raw: unknown): Promise<SearchPage> => {
     if (!isSearchContents(event.sender))
-      return [] satisfies SearchHit[]
-    const keyword = cleanKeyword(raw)
-    if (!keyword)
-      return [] satisfies SearchHit[]
+      return blank()
+    const request = parseRequest(raw)
+    if (!request)
+      return blank()
     try {
-      const { songs } = await client().searchSongs(keyword, { limit: RESULT_LIMIT })
-      return songs.slice(0, RESULT_LIMIT).map((song): SearchHit => ({
-        id: song.mid,
-        title: song.name,
-        artists: song.singers.map(singer => singer.name).filter(name => name.length > 0).join(' / '),
-        album: song.album?.name ?? null,
-        duration: song.interval,
-        cover: albumCover(song.album?.mid),
-        provider: 'qqmusic',
-      }))
+      const result = await client().search(request.keyword, toQQ(request.kind), {
+        page: request.page,
+        limit: PAGE_SIZE,
+      })
+      const items = result.items.flatMap((item) => {
+        const hit = mapHit(item)
+        return hit ? [hit] : []
+      })
+      const total = finite(result.total) ?? 0
+      return {
+        kind: request.kind,
+        page: result.page,
+        total,
+        hasMore: morePages(result.page, total, items.length),
+        items,
+      }
     }
     catch (error) {
       console.error(error)
