@@ -3,6 +3,8 @@ import { DEFAULT_THEME_PREFERENCE, THEME_OPTIONS, toThemePreference, type ThemeP
 
 definePageMeta({ layout: 'settings' })
 
+const { t } = useI18n()
+
 type PreviewSide = 'light' | 'dark'
 
 const colorMode = useColorMode()
@@ -63,12 +65,12 @@ function onThemeKey(event: KeyboardEvent) {
 </script>
 
 <template>
-  <SettingsPanel title="外观">
+  <SettingsPanel :title="t('settings.appearance.title')">
     <div
       ref="group"
       class="qp-themes"
       role="radiogroup"
-      aria-label="界面颜色"
+      :aria-label="t('settings.appearance.colorGroup')"
       @keydown="onThemeKey"
     >
       <button
@@ -120,7 +122,7 @@ function onThemeKey(event: KeyboardEvent) {
         </span>
         <span class="qp-choice-label">
           <UIcon :name="theme.icon" class="qp-choice-icon size-4" aria-hidden="true" />
-          {{ theme.label }}
+          {{ t(theme.labelKey) }}
         </span>
       </button>
     </div>

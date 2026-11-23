@@ -4,8 +4,10 @@ import { motionReduced, settingsMotion } from '~/utils/motion'
 import { toThemePreference } from '~/utils/theme'
 import { settingsNav } from '~/utils/settings-nav'
 
+const { t } = useI18n()
+
 useHead({
-  title: 'QuickPlay Setting',
+  title: () => t('settings.shell.title'),
   htmlAttrs: { class: 'qp-glass' },
 })
 
@@ -140,7 +142,7 @@ onBeforeUnmount(() => {
 
     <div class="flex min-h-0 flex-1">
       <aside class="qp-side flex w-64 shrink-0 flex-col">
-        <nav ref="nav" class="relative flex flex-1 flex-col gap-1.5 px-4 pt-2" aria-label="设置">
+        <nav ref="nav" class="relative flex flex-1 flex-col gap-1.5 px-4 pt-2" :aria-label="t('settings.shell.nav')">
           <span ref="indicator" class="qp-nav-indicator" aria-hidden="true" />
           <NuxtLink
             v-for="item in settingsNav"
@@ -153,7 +155,7 @@ onBeforeUnmount(() => {
               :name="item.icon"
               class="qp-nav-icon size-5 shrink-0"
             />
-            <span>{{ item.label }}</span>
+            <span>{{ t(item.labelKey) }}</span>
           </NuxtLink>
         </nav>
       </aside>

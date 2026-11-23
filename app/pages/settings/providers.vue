@@ -2,12 +2,14 @@
 import { providers } from '@quickplay/providers'
 
 definePageMeta({ layout: 'settings' })
+
+const { t } = useI18n()
 </script>
 
 <template>
-  <SettingsPanel title="提供商">
+  <SettingsPanel :title="t('settings.providers.title')">
     <p v-if="providers.length === 0" class="text-[15px] text-muted">
-      还没有提供商
+      {{ t('settings.providers.empty') }}
     </p>
 
     <SettingsSection v-else>

@@ -14,13 +14,14 @@ export function toThemePreference(value: string | null | undefined): ThemePrefer
 }
 
 export interface ThemeOption {
-  label: string
+  /** i18n key under `settings.appearance.themes.*`. */
+  labelKey: string
   value: ThemePreference
   icon: string
 }
 
 export const THEME_OPTIONS: readonly ThemeOption[] = [
-  { label: '浅色', value: 'light', icon: 'i-lucide-sun' },
-  { label: '深色', value: 'dark', icon: 'i-lucide-moon' },
-  { label: '跟随系统', value: 'system', icon: 'i-lucide-sun-moon' },
+  { labelKey: 'settings.appearance.themes.light', value: 'light', icon: 'i-lucide-sun' },
+  { labelKey: 'settings.appearance.themes.dark', value: 'dark', icon: 'i-lucide-moon' },
+  { labelKey: 'settings.appearance.themes.system', value: 'system', icon: 'i-lucide-sun-moon' },
 ]

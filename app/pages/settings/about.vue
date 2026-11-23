@@ -1,6 +1,8 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'settings' })
 
+const { t } = useI18n()
+
 const rows = ref<{ label: string, value: string }[]>([])
 
 onMounted(() => {
@@ -17,7 +19,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <SettingsPanel title="关于">
+  <SettingsPanel :title="t('settings.about.title')">
     <SettingsSection v-if="rows.length">
       <div
         v-for="row in rows"

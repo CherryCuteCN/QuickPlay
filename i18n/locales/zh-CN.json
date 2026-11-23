@@ -1,0 +1,34 @@
+{
+  "settings": {
+    "shell": {
+      "title": "QuickPlay 设置",
+      "nav": "设置"
+    },
+    "nav": {
+      "appearance": "外观",
+      "language": "语言",
+      "providers": "提供商",
+      "about": "关于"
+    },
+    "appearance": {
+      "title": "外观",
+      "colorGroup": "界面颜色",
+      "themes": {
+        "light": "浅色",
+        "dark": "深色",
+        "system": "跟随系统"
+      }
+    },
+    "language": {
+      "title": "语言",
+      "group": "显示语言"
+    },
+    "providers": {
+      "title": "提供商",
+      "empty": "还没有提供商"
+    },
+    "about": {
+      "title": "关于"
+    }
+  }
+}
