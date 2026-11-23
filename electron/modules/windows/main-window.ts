@@ -40,6 +40,8 @@ export function createMainWindow(): BrowserWindow {
     title: 'QuickPlay',
     backgroundColor: canvasColor(),
     autoHideMenuBar: process.platform !== 'darwin',
+    // Tray-resident app: the window must not pin itself to the taskbar.
+    skipTaskbar: true,
     webPreferences: webPreferences('main'),
   })
 

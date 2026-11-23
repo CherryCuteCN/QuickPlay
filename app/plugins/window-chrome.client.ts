@@ -18,4 +18,10 @@ export default defineNuxtPlugin(() => {
     if (colorMode.preference !== next)
       colorMode.preference = next
   })
+
+  // The tray menu changes the theme in the main process, outside any window.
+  desktop.onThemeChanged((preference) => {
+    if (colorMode.preference !== preference)
+      colorMode.preference = preference
+  })
 })

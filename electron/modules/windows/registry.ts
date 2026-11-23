@@ -1,4 +1,4 @@
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, app } from 'electron'
 import { installChrome, syncSettingsMaterial } from '../chrome/main.js'
 import { attachNavigationGuards } from '../host/navigation.js'
 import { preloadPath } from '../host/paths.js'
@@ -34,6 +34,11 @@ export function showWindow(win: BrowserWindow): void {
     win.restore()
   if (!win.isVisible())
     win.show()
+  // With the Dock icon hidden the app is an accessory process: show() alone
+  // raises the window but does not make the app frontmost, so it can land
+  // behind whatever the user was looking at.
+  if (process.platform === 'darwin')
+    app.focus({ steal: true })
   win.focus()
 }
 
@@ -45,7 +50,7 @@ export function bindWindow(win: BrowserWindow, slot: DesktopShell): void {
       return
     if (slot === 'settings')
       syncSettingsMaterial(win)
-    win.show()
+    showWindow(win)
   })
   win.on('closed', () => {
     forget(win, slot)

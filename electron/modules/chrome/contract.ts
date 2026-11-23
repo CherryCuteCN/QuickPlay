@@ -2,6 +2,7 @@
 
 export const WINDOW_CHROME_READ = 'quickplay:window-chrome:read'
 export const WINDOW_CHROME_WRITE = 'quickplay:window-chrome:write'
+export const WINDOW_CHROME_CHANGED = 'quickplay:window-chrome:changed'
 
 export const THEME_PREFERENCES = ['system', 'light', 'dark'] as const
 

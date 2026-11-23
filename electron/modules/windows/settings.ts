@@ -22,6 +22,8 @@ export function openSettingsWindow(): void {
     title: '设置',
     backgroundColor: '#00000000',
     autoHideMenuBar: true,
+    // Tray-resident app: settings opens from the tray, not a taskbar entry.
+    skipTaskbar: true,
     titleBarStyle: 'hidden',
     titleBarOverlay: process.platform === 'darwin'
       ? { height: TITLE_BAR_HEIGHT }

@@ -19,6 +19,7 @@ const api = {
     node: process.versions.node ?? '',
   },
   setWindowChrome: chrome.setWindowChrome,
+  onThemeChanged: chrome.onThemeChanged,
   providers: installProvidersPreload(),
   shortcuts: installShortcutsPreload(),
   search: installSearchPreload(),

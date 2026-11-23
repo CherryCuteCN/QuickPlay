@@ -15,6 +15,7 @@ export interface QuickPlayDesktop {
     node: string
   }
   setWindowChrome: (preference: ThemePreference) => void
+  onThemeChanged: (listener: (preference: ThemePreference) => void) => () => void
   providers: {
     qqmusic: {
       status: () => Promise<QQMusicAuthStatus>

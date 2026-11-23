@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain, nativeTheme } from 'electron'
-import { isThemePreference, WINDOW_CHROME_READ, WINDOW_CHROME_WRITE, type ThemePreference } from './contract.js'
+import { isThemePreference, WINDOW_CHROME_CHANGED, WINDOW_CHROME_READ, WINDOW_CHROME_WRITE, type ThemePreference } from './contract.js'
 
 export const TITLE_BAR_HEIGHT = 64
 
@@ -68,6 +68,15 @@ export function restoreChrome(): void {
   nativeTheme.themeSource = readThemePreference()
 }
 
+// Single entry point for every theme source (settings page, tray menu). Keeps
+// the persisted file and the native appearance in sync.
+export function applyThemePreference(preference: ThemePreference): void {
+  if (nativeTheme.themeSource === preference)
+    return
+  nativeTheme.themeSource = preference
+  writeThemePreference(preference)
+}
+
 export function titleBarOverlay(dark: boolean): Electron.TitleBarOverlay {
   return {
     // Transparent so the page shows through and no system title strip is painted.
@@ -90,11 +99,7 @@ export function installChrome(glassWindows: () => GlassWindows): void {
     const win = BrowserWindow.fromWebContents(event.sender)
     if (!win || win.isDestroyed() || !isThemePreference(preference))
       return
-    if (nativeTheme.themeSource === preference)
-      return
-
-    nativeTheme.themeSource = preference
-    writeThemePreference(preference)
+    applyThemePreference(preference)
   })
 
   nativeTheme.on('updated', () => {
@@ -103,5 +108,12 @@ export function installChrome(glassWindows: () => GlassWindows): void {
       syncSettingsMaterial(settings)
     if (search && !search.isDestroyed())
       syncGlass(search)
+
+    // Theme changes can originate outside any window (tray menu). Every open
+    // renderer must hear about it or its color mode goes stale until reload.
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed() && !win.webContents.isDestroyed())
+        win.webContents.send(WINDOW_CHROME_CHANGED, nativeTheme.themeSource)
+    }
   })
 }

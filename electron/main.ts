@@ -7,6 +7,7 @@ import { installShortcuts } from './modules/shortcuts/main.js'
 import { refreshShellMenu, wantsSettings } from './modules/shell/main.js'
 import { installSearch } from './modules/windows/search.js'
 import { installWindows, openSettingsWindow } from './modules/windows/index.js'
+import { installTray } from './modules/tray/main.js'
 
 registerPrivilegedScheme()
 
@@ -25,6 +26,7 @@ function boot(): void {
 
   app.whenReady().then(() => {
     restoreChrome()
+    installTray()
     installWindows()
     installSearch()
     registerSearchIpc()
@@ -46,8 +48,8 @@ function boot(): void {
   })
 
   app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin')
-      app.quit()
+    // Tray-resident app: closing every window keeps the process alive so the
+    // tray icon and global shortcuts stay usable. Quit lives in the tray menu.
   })
 }
 
