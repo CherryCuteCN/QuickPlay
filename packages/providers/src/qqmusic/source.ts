@@ -139,6 +139,7 @@ function mapSong(song: QQMusicSong): Song {
     artists: song.singers.map(mapArtistRef),
     album: song.album ? mapAlbumRef(song.album.mid, song.album.name) : null,
     duration: song.interval,
+    membership: song.membership,
   }
 }
 

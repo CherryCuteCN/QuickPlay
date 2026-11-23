@@ -1,3 +1,5 @@
+import type { Membership } from '../../music/membership'
+
 export interface QQMusicSinger {
   mid: string
   id?: number
@@ -22,7 +24,9 @@ export interface QQMusicSong {
   interval: number | null
   /** Media mid used to build vkey filenames, when available. */
   mediaMid: string | null
-  /** Raw pay flags, useful to detect VIP-only tracks. */
+  /** Shared membership gate. `required` means a paid membership is needed to play. */
+  membership: Membership
+  /** Raw pay flags the membership gate was read from. */
   pay?: Record<string, unknown>
 }
 

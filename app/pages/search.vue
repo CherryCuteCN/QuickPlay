@@ -692,7 +692,10 @@ onMounted(() => {
                     </span>
                   </span>
                   <span class="qp-search-copy">
-                    <span class="qp-search-title">{{ hit.title }}</span>
+                    <span class="qp-search-title-row">
+                      <span class="qp-search-title">{{ hit.title }}</span>
+                      <span v-if="hit.membership" class="qp-search-member">{{ t('search.membership') }}</span>
+                    </span>
                     <span class="qp-search-meta">
                       <span v-if="meta(hit)" class="qp-search-sub">{{ meta(hit) }}</span>
                       <span class="qp-search-source">

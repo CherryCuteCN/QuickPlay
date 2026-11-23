@@ -5,6 +5,8 @@
  * meaningful together with the source that issued it.
  */
 
+import type { Membership } from './membership'
+
 export const providerIds = ['qqmusic'] as const
 
 export type ProviderId = (typeof providerIds)[number]
@@ -41,6 +43,8 @@ export interface Song {
   album: AlbumRef | null
   /** Duration in seconds, when the provider reports one. */
   duration: number | null
+  /** Paid membership required to play. The same meaning for every provider. */
+  membership: Membership
 }
 
 export interface LyricLine {

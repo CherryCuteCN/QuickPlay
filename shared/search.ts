@@ -25,6 +25,11 @@ export interface SearchHit {
   albumCount: number | null
   /** Playlist play count, when the provider reports one. */
   playCount: number | null
+  /**
+   * True when this song needs a paid membership to play.
+   * Null for artists and playlists, which are not membership gates.
+   */
+  membership: boolean | null
   cover: string | null
   provider: SearchProvider
 }

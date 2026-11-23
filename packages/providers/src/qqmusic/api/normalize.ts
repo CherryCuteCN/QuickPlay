@@ -2,6 +2,7 @@
  * Normalize the inconsistent song / singer / album shapes returned upstream.
  */
 
+import {membershipFromPay} from '../membership'
 import type {QQMusicAlbum, QQMusicSinger, QQMusicSong} from '../types'
 import {asArray, asNumber, asObject, asString, type Json} from '../util'
 
@@ -32,6 +33,7 @@ export function normalizeSong(value: unknown): QQMusicSong | null {
   // depending on the endpoint (classic fcgi returns flat fields).
   const albumRecord = asObject(song.album)
   const album = normalizeAlbum(albumRecord.mid || albumRecord.name ? albumRecord : song)
+  const pay = asObject(song.pay)
   return {
     mid,
     id: asNumber(song.id) ?? asNumber(song.songid) ?? undefined,
@@ -40,6 +42,7 @@ export function normalizeSong(value: unknown): QQMusicSong | null {
     album,
     interval: asNumber(song.interval),
     mediaMid: asString(file.media_mid) ?? asString(song.media_mid),
-    pay: asObject(song.pay),
+    membership: membershipFromPay(pay),
+    pay,
   }
 }

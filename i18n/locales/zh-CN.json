@@ -85,6 +85,7 @@
     "more": "下一批",
     "hint": "Tab 切换分类",
     "progress": "{shown} / {total}",
+    "membership": "会员",
     "kindsLabel": "分类",
     "kinds": {
       "song": "歌曲",

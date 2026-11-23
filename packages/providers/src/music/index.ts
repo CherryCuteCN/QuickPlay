@@ -27,6 +27,8 @@ export type {
   Suggestions,
 } from './model'
 export { providerIds } from './model'
+export { requiresMembership } from './membership'
+export type { Membership } from './membership'
 export type { MusicSource } from './source'
 export { createMusicApi, MusicApiError } from './api'
 export type { MusicApi, MusicApiSources } from './api'

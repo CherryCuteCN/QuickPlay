@@ -1,6 +1,6 @@
 export type { Provider } from './provider'
 export { providers } from './catalog'
-export { createMusicApi, MusicApiError, providerIds } from './music'
+export { createMusicApi, MusicApiError, providerIds, requiresMembership } from './music'
 export type {
   AlbumHit,
   AlbumRef,
@@ -11,6 +11,7 @@ export type {
   ArtistSongsQuery,
   Lyric,
   LyricLine,
+  Membership,
   MusicApi,
   MusicApiSources,
   MusicRequest,

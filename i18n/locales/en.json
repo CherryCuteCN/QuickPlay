@@ -85,6 +85,7 @@
     "more": "Next batch",
     "hint": "Tab switches category",
     "progress": "{shown} / {total}",
+    "membership": "Member",
     "kindsLabel": "Categories",
     "kinds": {
       "song": "Songs",
