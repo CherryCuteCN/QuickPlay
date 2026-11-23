@@ -1,8 +1,8 @@
-import { app, BrowserWindow, net, protocol, session } from 'electron'
+import { app, net, protocol, session } from 'electron'
 import { pathToFileURL } from 'node:url'
 import { APP_HOST, APP_SCHEME, devServerUrl, resolvePublicFile } from './runtime.js'
 import { installShell, wantsSettings } from './shell.js'
-import { createMainWindow, installWindowChromeChannel, openSettingsWindow, restoreWindowChrome } from './windows.js'
+import { installWindowChromeChannel, openSettingsWindow, restoreWindowChrome } from './windows.js'
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -115,10 +115,10 @@ function boot(): void {
     app.setAppUserModelId('app.quickplay.desktop')
 
   app.on('second-instance', (_event, commandLine) => {
+    // No home page exists yet, so a plain second launch opens nothing; only
+    // the explicit settings request shows a window.
     if (wantsSettings(commandLine))
       openSettingsWindow()
-    else
-      createMainWindow()
   })
 
   app.whenReady().then(() => {
@@ -128,14 +128,13 @@ function boot(): void {
     registerAppProtocol()
     installShell()
 
+    // No home page yet — launch stays windowless unless settings are asked for.
     if (wantsSettings(process.argv))
       openSettingsWindow()
-    else
-      createMainWindow()
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0)
-        createMainWindow()
+      // Dock re-activation has nothing meaningful to show while the home page
+      // is absent; keep the app alive without summoning a blank window.
     })
   }).catch((error: unknown) => {
     console.error(error)
