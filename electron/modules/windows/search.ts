@@ -73,7 +73,12 @@ export function resizeSearchWindow(height: number): void {
   const area = win
     ? screen.getDisplayMatching(win.getContentBounds()).workArea
     : screen.getPrimaryDisplay().workArea
-  contentHeight = fitHeight(height, area.height)
+  // A hidden palette is only ever the bare field. Its renderer stops repainting
+  // once hidden, so a height reported from there is stale and would reopen the
+  // window at the size the previous search left behind.
+  contentHeight = win && !win.isVisible()
+    ? SEARCH_MIN_HEIGHT
+    : fitHeight(height, area.height)
   if (!win)
     return
   const current = win.getContentBounds()
@@ -250,7 +255,14 @@ function conceal(win: BrowserWindow): void {
   imeComposing = false
   if (!win.webContents.isDestroyed())
     win.webContents.send(SEARCH_RESET)
+  // Collapse to the bare field before hiding. The renderer stops painting once
+  // hidden, so the reset it just received cannot report a fresh height; leaving
+  // the window tall would make the next open start at the previous result size.
+  contentHeight = SEARCH_MIN_HEIGHT
   win.hide()
+  const bounds = win.getContentBounds()
+  if (bounds.height !== SEARCH_MIN_HEIGHT)
+    win.setContentBounds({ ...bounds, height: SEARCH_MIN_HEIGHT }, false)
   // A hidden topmost window can still cover the lock screen on macOS.
   win.setAlwaysOnTop(false)
 }

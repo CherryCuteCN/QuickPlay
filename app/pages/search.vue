@@ -193,6 +193,22 @@ function animatePanel(from: number): void {
   })
 }
 
+function collapsePanel(): void {
+  cancelAnimationFrame(heightFrame)
+  if (heightTimer !== undefined) {
+    clearTimeout(heightTimer)
+    heightTimer = undefined
+  }
+  const el = panel.value
+  if (!el)
+    return
+  // The palette is hidden right after a reset, and a hidden renderer stops
+  // running frames: a 260ms height transition would be cut off and the next
+  // open would start from whatever height it froze at. Snap it shut instead.
+  el.style.transition = 'none'
+  el.style.height = '0px'
+}
+
 function moveIndicator(animate: boolean): void {
   const marker = indicator.value
   const trackEl = track.value
@@ -236,6 +252,7 @@ function cancelPending(): void {
 function resetState(): void {
   ticket += 1
   cancelPending()
+  collapsePanel()
   paging.value = false
   pending.value = false
   query.value = ''
