@@ -1,0 +1,34 @@
+/**
+ * Capability surface every music provider implements.
+ *
+ * The public entry is `MusicApi.call`. A source is the per-provider adapter
+ * behind that call; it does not choose the provider itself.
+ */
+
+import type {
+  Artist,
+  ArtistSongsQuery,
+  Lyric,
+  PageQuery,
+  PlayQuality,
+  Playback,
+  Playlist,
+  ProviderId,
+  SearchQuery,
+  SearchResult,
+  Song,
+  SongPage,
+  Suggestions,
+} from './model'
+
+export interface MusicSource {
+  readonly provider: ProviderId
+  search(query: SearchQuery): Promise<SearchResult>
+  suggest(keyword: string): Promise<Suggestions>
+  song(id: string): Promise<Song | null>
+  lyric(id: string): Promise<Lyric>
+  playlist(id: string, page?: PageQuery): Promise<Playlist>
+  artist(id: string): Promise<Artist>
+  artistSongs(id: string, query?: ArtistSongsQuery): Promise<SongPage>
+  play(id: string, quality?: PlayQuality): Promise<Playback | null>
+}

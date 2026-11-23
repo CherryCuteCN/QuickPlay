@@ -1,7 +1,10 @@
 /**
- * Provider contract. A provider is a lightweight descriptor; the actual
- * client instance is created lazily by the host application so heavy
- * state (credentials, caches) stays under the app's control.
+ * Provider descriptor shown in settings.
+ *
+ * Catalog calls (search, playlist, song, artist, lyric, playback) go through
+ * `createMusicApi`. The provider id on that call selects the implementation.
+ * Login and other session work stay on that provider's own client, which the
+ * host passes in when opening the API.
  */
 export interface Provider {
   readonly id: string

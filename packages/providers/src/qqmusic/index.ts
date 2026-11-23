@@ -22,3 +22,4 @@ export {
   type QQMusicClientOptions,
 } from './client'
 export {createQQMusicProvider, type QQMusicProvider} from './provider'
+export {createQQMusicSource} from './source'
