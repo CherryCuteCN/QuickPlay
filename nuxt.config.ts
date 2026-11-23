@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { clientBundleIcons, settingsNav } from './app/utils/settings-nav'
-import { COLOR_MODE_STORAGE_KEY } from './app/utils/theme'
+import { COLOR_MODE_STORAGE_KEY, DEFAULT_THEME_PREFERENCE } from './app/utils/theme'
 
 const electronRendererTypes = fileURLToPath(new URL('./electron/renderer.d.ts', import.meta.url))
 
@@ -14,12 +14,16 @@ export default defineNuxtConfig({
     },
   },
   colorMode: {
-    preference: 'system',
+    preference: DEFAULT_THEME_PREFERENCE,
     fallback: 'light',
     storageKey: COLOR_MODE_STORAGE_KEY,
   },
   css: ['~/assets/css/font.css'],
   icon: {
+    // The packaged app serves a Content-Security-Policy with `connect-src 'self'`,
+    // so the runtime Iconify API is unreachable. Turn the fallback off instead of
+    // letting an unbundled icon fail silently in a packaged build.
+    fallbackToApi: false,
     clientBundle: {
       icons: clientBundleIcons(),
     },

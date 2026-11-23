@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { toThemePreference, type ThemePreference } from '~/utils/theme'
+import { DEFAULT_THEME_PREFERENCE, THEME_OPTIONS, toThemePreference, type ThemePreference } from '~/utils/theme'
 
 definePageMeta({ layout: 'settings' })
 
@@ -16,14 +16,22 @@ const preference = computed({
   },
 })
 
-const themes: { label: string, value: ThemePreference, icon: string }[] = [
-  { label: '浅色', value: 'light', icon: 'i-lucide-sun' },
-  { label: '深色', value: 'dark', icon: 'i-lucide-moon' },
-  { label: '跟随系统', value: 'system', icon: 'i-lucide-sun-moon' },
-]
-
-const order: ThemePreference[] = ['light', 'dark', 'system']
+const themes = THEME_OPTIONS
+const order: ThemePreference[] = THEME_OPTIONS.map(option => option.value)
 const group = ref<HTMLElement | null>(null)
+
+// The saved preference lives in localStorage, which the desktop shell seeds from
+// native chrome before the page boots. Prerendered HTML can never know it: the
+// server only has the configured default, so binding the selection straight to
+// `preference` makes hydration compare two different selections. Render that
+// default on the first pass — server and client agree — and apply the real one
+// after mount. A tab stop always exists, so the group stays keyboard reachable.
+const ready = ref(false)
+const selected = computed<ThemePreference>(() => (ready.value ? preference.value : DEFAULT_THEME_PREFERENCE))
+
+onMounted(() => {
+  ready.value = true
+})
 
 function previewSides(value: ThemePreference): PreviewSide[] {
   if (value === 'system')
@@ -70,8 +78,8 @@ function onThemeKey(event: KeyboardEvent) {
         class="qp-choice"
         role="radio"
         :data-theme="theme.value"
-        :aria-checked="preference === theme.value"
-        :tabindex="preference === theme.value ? 0 : -1"
+        :aria-checked="selected === theme.value"
+        :tabindex="selected === theme.value ? 0 : -1"
         @click="selectTheme(theme.value)"
       >
         <span class="qp-preview" aria-hidden="true">
