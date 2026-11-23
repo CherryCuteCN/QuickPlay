@@ -5,6 +5,7 @@ import { installProviders } from './modules/providers/index.js'
 import { registerSearchIpc } from './modules/search/main.js'
 import { installShortcuts } from './modules/shortcuts/main.js'
 import { refreshShellMenu, wantsSettings } from './modules/shell/main.js'
+import { startWithoutDockIcon } from './modules/windows/activation.js'
 import { installSearch } from './modules/windows/search.js'
 import { installWindows, openSettingsWindow } from './modules/windows/index.js'
 import { installTray } from './modules/tray/main.js'
@@ -13,6 +14,14 @@ registerPrivilegedScheme()
 
 function boot(): void {
   app.setName('QuickPlay')
+
+  // The packaged app already boots as an accessory process (LSUIElement), but
+  // `electron .` in development runs inside Electron.app, which owns a Dock
+  // icon. Dropping the policy before anything else keeps the dev start from
+  // painting one; the tray installation below re-applies the same state for the
+  // packaged case.
+  if (!app.isPackaged)
+    startWithoutDockIcon()
 
   if (process.platform === 'win32')
     app.setAppUserModelId('app.quickplay.desktop')

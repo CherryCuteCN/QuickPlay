@@ -14,6 +14,11 @@ asarUnpack:
 npmRebuild: false
 mac:
   category: public.app-category.utilities
+  # Menu-bar-only app: declaring the accessory role in Info.plist keeps macOS
+  # from ever creating a Dock icon, so a cold start no longer flashes one.
+  # `modules/windows/activation.ts` raises the policy while a real window is open.
+  extendInfo:
+    LSUIElement: true
   target:
     - dmg
 win:

@@ -229,8 +229,9 @@ function joinActiveSpace(win: BrowserWindow): void {
     return
   // Join every space long enough for AppKit to place the panel on the one
   // the user is in, including the current Stage Manager set and a fullscreen
-  // space. skipTransformProcessType keeps the app in the Dock: the default
-  // process-type flip hides that icon and Stage Manager then drops the panel.
+  // space. The default process-type flip would knock the app down to accessory
+  // behind our back and make Stage Manager drop the panel, so skip it and leave
+  // the activation policy to `modules/windows/activation.ts`.
   win.setVisibleOnAllWorkspaces(true, {
     visibleOnFullScreen: true,
     skipTransformProcessType: true,

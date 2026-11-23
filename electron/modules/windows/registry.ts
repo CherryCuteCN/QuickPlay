@@ -3,6 +3,7 @@ import { installChrome, syncSettingsMaterial } from '../chrome/main.js'
 import { attachNavigationGuards } from '../host/navigation.js'
 import { preloadPath } from '../host/paths.js'
 import { SEARCH_SHELL_ARGUMENT, SETTINGS_SHELL_ARGUMENT, type DesktopShell } from '../shell/contract.js'
+import { setRegularWindowOpen } from './activation.js'
 
 let mainWindow: BrowserWindow | null = null
 let settingsWindow: BrowserWindow | null = null
@@ -34,12 +35,22 @@ export function showWindow(win: BrowserWindow): void {
     win.restore()
   if (!win.isVisible())
     win.show()
-  // With the Dock icon hidden the app is an accessory process: show() alone
-  // raises the window but does not make the app frontmost, so it can land
-  // behind whatever the user was looking at.
+  // Under the accessory policy show() raises the window but does not make the
+  // app frontmost, so it can land behind whatever the user was looking at.
   if (process.platform === 'darwin')
     app.focus({ steal: true })
   win.focus()
+}
+
+// A regular window (settings) brings back the Dock icon and the app menu; the
+// search palette is a panel and stays invisible to the Dock, so it never counts.
+// A minimized window still counts: an accessory app has no Dock icon, so
+// dropping the policy then would strand the window with no way back.
+function syncDockPresence(): void {
+  const search = heldWindow('search')
+  const regular = BrowserWindow.getAllWindows().some(candidate =>
+    !candidate.isDestroyed() && candidate !== search)
+  setRegularWindowOpen(regular)
 }
 
 export function bindWindow(win: BrowserWindow, slot: DesktopShell): void {
@@ -51,9 +62,11 @@ export function bindWindow(win: BrowserWindow, slot: DesktopShell): void {
     if (slot === 'settings')
       syncSettingsMaterial(win)
     showWindow(win)
+    syncDockPresence()
   })
   win.on('closed', () => {
     forget(win, slot)
+    syncDockPresence()
   })
   attachNavigationGuards(win.webContents)
 }
