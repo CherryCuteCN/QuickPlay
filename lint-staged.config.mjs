@@ -6,5 +6,6 @@ export default {
     "tsc --noEmit",
     "tsc -p electron/tsconfig.json --noEmit",
     "tsc -p packages/providers/tsconfig.json --noEmit",
+    "tsc -p packages/player/tsconfig.json --noEmit",
   ],
 }
