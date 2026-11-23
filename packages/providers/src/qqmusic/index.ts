@@ -1,0 +1,24 @@
+/**
+ * QQ Music provider — QR login, search, playback URLs, singer and playlist
+ * endpoints, plus interval-based playlist watching.
+ *
+ * Reference for the upstream payload shapes:
+ * https://rain120.github.io/qq-music-api/#/?id=qqmusicapi (qq-music-api)
+ */
+
+export * from './types'
+export * from './credential'
+export * from './utils'
+export {CookieJar, createHttpAgent, musicuCall, musicuRequest, QQMusicApiError, MUSICU_URL} from './http'
+export type {CgiCall, HttpAgent, HttpAgentOptions, HttpRequestOptions} from './http'
+export {QQMusicQrLogin} from './auth'
+export type {QQMusicQrCode, QQMusicQrEvent, QQMusicQrResult, QrLoginWaitOptions} from './auth'
+export {
+  QQMusicClient,
+  batchMusicuCalls,
+  type PageOptions,
+  type PlaylistWatchOptions,
+  type PlaylistWatcherHandle,
+  type QQMusicClientOptions,
+} from './client'
+export {createQQMusicProvider, type QQMusicProvider} from './provider'
