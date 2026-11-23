@@ -9,6 +9,13 @@ export interface QuickPlayDesktop {
     node: string
   }
   setWindowChrome: (preference: 'system' | 'light' | 'dark') => void
+  qqmusic: {
+    status: () => Promise<{ signedIn: boolean, nickname: string | null }>
+    start: () => Promise<{ imageBase64: string, mimeType: 'image/png' }>
+    poll: () => Promise<{ event: 'waiting' | 'scanned' | 'done' | 'expired' | 'refused', nickname: string | null }>
+    cancel: () => Promise<void>
+    revoke: () => Promise<void>
+  }
 }
 
 declare global {

@@ -12,7 +12,7 @@
     "lint": "oxlint && tsc --noEmit && tsc -p electron/tsconfig.json --noEmit && tsc -p packages/providers/tsconfig.json --noEmit",
     "lint:fix": "oxlint --fix",
     "prepare": "husky",
-    "electron:compile": "tsc -p electron/tsconfig.json",
+    "electron:compile": "tsc -p electron/tsconfig.json && pnpm exec esbuild electron/main.ts --bundle --platform=node --format=esm --outfile=electron/dist/main.js --external:electron --sourcemap && pnpm exec esbuild electron/preload.cts --bundle --platform=node --format=cjs --outfile=electron/dist/preload.cjs --external:electron --sourcemap",
     "electron:dev": "pnpm electron:compile && ELECTRON_RENDERER_URL=http://localhost:3000 electron .",
     "electron:pack": "pnpm generate && pnpm electron:compile && electron-builder --config electron/builder.yml"
   },
@@ -34,6 +34,7 @@
     "@unocss/nuxt": "^66.13.0",
     "electron": "^45.4.1",
     "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.1",
     "oxlint": "^1.94.0",

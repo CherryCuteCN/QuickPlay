@@ -1,6 +1,7 @@
 import { app, net, protocol, session } from 'electron'
 import { pathToFileURL } from 'node:url'
 import { APP_HOST, APP_SCHEME, devServerUrl, resolvePublicFile } from './runtime.js'
+import { installQQMusicAuth } from './qqmusic.js'
 import { installShell, wantsSettings } from './shell.js'
 import { installWindowChromeChannel, openSettingsWindow, restoreWindowChrome } from './windows.js'
 
@@ -124,6 +125,7 @@ function boot(): void {
   app.whenReady().then(() => {
     restoreWindowChrome()
     installWindowChromeChannel()
+    installQQMusicAuth()
     installDevContentSecurityPolicy()
     registerAppProtocol()
     installShell()

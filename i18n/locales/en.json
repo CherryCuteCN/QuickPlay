@@ -25,7 +25,28 @@
     },
     "providers": {
       "title": "Providers",
-      "empty": "No providers yet"
+      "empty": "No providers yet",
+      "qqmusic": {
+        "name": "QQ Music",
+        "summary": "Sign in by scanning with QQ Music",
+        "signedIn": "Signed in",
+        "signedInAs": "{name}",
+        "login": "Sign in",
+        "revoke": "Revoke access",
+        "revokeConfirm": "Confirm revoke",
+        "dialogTitle": "Sign in to QQ Music",
+        "dialogHint": "In QQ Music, open Me, then More, and tap Scan at the top right",
+        "qrAlt": "QQ Music sign-in QR code",
+        "loading": "Getting a QR code",
+        "waiting": "Waiting for a scan",
+        "scanned": "Scanned. Tap Log in in QQ Music",
+        "expired": "QR code expired",
+        "refused": "Sign-in was declined",
+        "refresh": "Refresh QR code",
+        "close": "Close",
+        "error": "Sign-in failed. Try again",
+        "unavailable": "Sign-in is available in the desktop app"
+      }
     },
     "about": {
       "title": "About"

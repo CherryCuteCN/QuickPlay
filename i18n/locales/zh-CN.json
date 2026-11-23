@@ -25,7 +25,28 @@
     },
     "providers": {
       "title": "提供商",
-      "empty": "还没有提供商"
+      "empty": "还没有提供商",
+      "qqmusic": {
+        "name": "QQ音乐",
+        "summary": "使用QQ音乐扫码登录",
+        "signedIn": "已登录",
+        "signedInAs": "{name}",
+        "login": "登录",
+        "revoke": "撤销授权",
+        "revokeConfirm": "确认撤销",
+        "dialogTitle": "登录QQ音乐",
+        "dialogHint": "在QQ音乐里打开「我的」，点右上角「更多」里的扫一扫",
+        "qrAlt": "QQ音乐登录二维码",
+        "loading": "正在获取二维码",
+        "waiting": "等待扫码",
+        "scanned": "扫描成功，请在QQ音乐里点「登录」",
+        "expired": "二维码已过期",
+        "refused": "登录被拒绝",
+        "refresh": "刷新二维码",
+        "close": "关闭",
+        "error": "登录失败，请重试",
+        "unavailable": "请在桌面应用中登录"
+      }
     },
     "about": {
       "title": "关于"
