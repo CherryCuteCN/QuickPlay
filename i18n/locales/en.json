@@ -7,6 +7,7 @@
     "nav": {
       "appearance": "Appearance",
       "language": "Language",
+      "shortcuts": "Shortcuts",
       "providers": "Providers",
       "about": "About"
     },
@@ -22,6 +23,25 @@
     "language": {
       "title": "Language",
       "group": "Display language"
+    },
+    "shortcuts": {
+      "title": "Shortcuts",
+      "recording": "Press keys",
+      "unset": "Not set",
+      "reset": "Restore Default",
+      "resetAll": "Restore All Defaults",
+      "resetOne": "Restore the default shortcut for {name}",
+      "unregistered": "The system did not accept this shortcut",
+      "actions": {
+        "openSettings": "Open Settings"
+      },
+      "conflict": "{keys} is already used by {name}",
+      "reasons": {
+        "reserved": "{keys} conflicts with a system shortcut",
+        "taken": "{keys} is taken by the system or another app",
+        "invalid": "This shortcut can't be used",
+        "needsModifier": "Add ⌘, Ctrl, or Alt"
+      }
     },
     "providers": {
       "title": "Providers",

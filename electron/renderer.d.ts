@@ -1,6 +1,7 @@
 import type { ThemePreference } from './modules/chrome/contract.js'
 import type { QQMusicAuthStatus, QQMusicPollResult, QQMusicQrImage } from './modules/providers/qqmusic/contract.js'
 import type { DesktopShell } from './modules/shell/contract.js'
+import type { ShortcutId, ShortcutState, ShortcutWriteResult } from '../shared/shortcuts.js'
 
 export interface QuickPlayDesktop {
   shell: DesktopShell
@@ -21,6 +22,12 @@ export interface QuickPlayDesktop {
       cancel: () => Promise<void>
       revoke: () => Promise<void>
     }
+  }
+  shortcuts: {
+    list: () => Promise<ShortcutState>
+    set: (id: ShortcutId, accelerator: string | null) => Promise<ShortcutWriteResult>
+    reset: (id?: ShortcutId) => Promise<ShortcutState>
+    suspend: (paused: boolean) => Promise<void>
   }
 }
 

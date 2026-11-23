@@ -1,0 +1,256 @@
+import { BrowserWindow, globalShortcut, ipcMain } from 'electron'
+import {
+  canonicalAccelerator,
+  conflictingShortcut,
+  defaultCandidates,
+  defaultShortcutMap,
+  isCatalogDefault,
+  isReservedAccelerator,
+  isShortcutId,
+  SHORTCUT_CATALOG,
+  shortcutDefinition,
+  type ShortcutId,
+  type ShortcutMap,
+  type ShortcutState,
+  type ShortcutWriteResult,
+} from '../../../shared/shortcuts.js'
+import { SHORTCUTS_LIST, SHORTCUTS_RESET, SHORTCUTS_SET, SHORTCUTS_SUSPEND } from './contract.js'
+import { readClearedShortcuts, readShortcutMap, writeShortcutMap } from './store.js'
+import { openSettingsWindow } from '../windows/settings.js'
+
+type PublishOpenSettings = (accelerator: string | null) => void
+
+let installed = false
+let map: ShortcutMap = defaultShortcutMap()
+let restingDefaults: Record<ShortcutId, string> = Object.fromEntries(
+  SHORTCUT_CATALOG.map(item => [item.id, item.accelerator]),
+) as Record<ShortcutId, string>
+let suspended = false
+let holding: BrowserWindow | null = null
+let published: string | null | undefined
+let publishOpenSettings: PublishOpenSettings | null = null
+const registered = new Set<ShortcutId>()
+const active = new Set<string>()
+const failures = new Map<ShortcutId, 'invalid' | 'taken'>()
+
+function snapshot(): ShortcutState {
+  return {
+    bindings: SHORTCUT_CATALOG.map(item => ({
+      id: item.id,
+      accelerator: map[item.id],
+      registered: map[item.id] !== null && registered.has(item.id),
+      defaultAccelerator: restingDefaults[item.id],
+    })),
+  }
+}
+
+function acceleratorIsFree(accelerator: string, id: ShortcutId): boolean {
+  if (isReservedAccelerator(accelerator, process.platform))
+    return false
+  if (conflictingShortcut(map, id, accelerator, process.platform))
+    return false
+  // Already registered by this app, so the probe must not treat it as taken.
+  if (active.has(accelerator))
+    return true
+  try {
+    const ok = globalShortcut.register(accelerator, () => {})
+    if (ok)
+      globalShortcut.unregister(accelerator)
+    return ok
+  }
+  catch {
+    return false
+  }
+}
+
+function chooseDefault(id: ShortcutId): string {
+  for (const candidate of defaultCandidates(id)) {
+    if (acceleratorIsFree(candidate, id))
+      return candidate
+  }
+  return shortcutDefinition(id).accelerator
+}
+
+function adoptDefaults(cleared: readonly ShortcutId[]): void {
+  for (const item of SHORTCUT_CATALOG) {
+    const chosen = chooseDefault(item.id)
+    restingDefaults[item.id] = chosen
+    const current = map[item.id]
+    if (cleared.includes(item.id))
+      continue
+    if (current && !isCatalogDefault(item.id, current))
+      continue
+    map[item.id] = chosen
+  }
+}
+
+function dispatch(id: ShortcutId): void {
+  if (id === 'openSettings')
+    openSettingsWindow()
+}
+
+function syncMenu(): void {
+  // Leave the menu accelerator in place while a capture is suspended. Rebuilding
+  // the menu can blur the settings window and cancel the keystroke we just asked for.
+  const accelerator = map.openSettings
+  if (published === accelerator)
+    return
+  published = accelerator
+  publishOpenSettings?.(accelerator)
+}
+
+function registerBinding(id: ShortcutId, accelerator: string): boolean {
+  try {
+    const ok = globalShortcut.register(accelerator, () => {
+      dispatch(id)
+    })
+    if (!ok) {
+      failures.set(id, 'taken')
+      return false
+    }
+    failures.delete(id)
+    active.add(accelerator)
+    registered.add(id)
+    return true
+  }
+  catch {
+    // Electron throws when the accelerator string is not one it accepts.
+    failures.set(id, 'invalid')
+    return false
+  }
+}
+
+function apply(): void {
+  for (const accelerator of active)
+    globalShortcut.unregister(accelerator)
+  active.clear()
+  registered.clear()
+  failures.clear()
+  if (!suspended) {
+    for (const item of SHORTCUT_CATALOG) {
+      const accelerator = map[item.id]
+      if (!accelerator)
+        continue
+      registerBinding(item.id, accelerator)
+    }
+  }
+  syncMenu()
+}
+
+function detachHold(): void {
+  if (!holding)
+    return
+  holding.removeListener('closed', releaseFromWindow)
+  if (!holding.webContents.isDestroyed())
+    holding.webContents.removeListener('destroyed', releaseFromWindow)
+  holding = null
+}
+
+function releaseFromWindow(): void {
+  detachHold()
+  if (!suspended)
+    return
+  suspended = false
+  apply()
+}
+
+function hold(win: BrowserWindow | null): void {
+  suspended = true
+  apply()
+  if (!win || holding === win)
+    return
+  detachHold()
+  holding = win
+  win.on('closed', releaseFromWindow)
+  win.webContents.on('destroyed', releaseFromWindow)
+}
+
+function release(): void {
+  detachHold()
+  if (!suspended)
+    return
+  suspended = false
+  apply()
+}
+
+function assign(id: ShortcutId, raw: string | null): ShortcutWriteResult {
+  if (raw === null) {
+    map[id] = null
+    suspended = false
+    detachHold()
+    writeShortcutMap(map)
+    apply()
+    return { ok: true, state: snapshot() }
+  }
+  const accelerator = canonicalAccelerator(raw)
+  if (!accelerator)
+    return { ok: false, reason: 'invalid' }
+  if (isReservedAccelerator(accelerator, process.platform))
+    return { ok: false, reason: 'reserved' }
+  const other = conflictingShortcut(map, id, accelerator, process.platform)
+  if (other)
+    return { ok: false, reason: 'conflict', otherId: other }
+
+  const previous = map[id]
+  map[id] = accelerator
+  suspended = false
+  detachHold()
+  writeShortcutMap(map)
+  apply()
+  if (!registered.has(id)) {
+    const reason = failures.get(id) ?? 'taken'
+    map[id] = previous
+    writeShortcutMap(map)
+    apply()
+    return { ok: false, reason }
+  }
+  return { ok: true, state: snapshot() }
+}
+
+function reset(only?: ShortcutId): ShortcutState {
+  suspended = false
+  detachHold()
+  const ids = only ? [only] : SHORTCUT_CATALOG.map(item => item.id)
+  for (const id of ids)
+    map[id] = null
+  for (const id of ids) {
+    const chosen = chooseDefault(id)
+    restingDefaults[id] = chosen
+    map[id] = chosen
+  }
+  apply()
+  writeShortcutMap(map)
+  return snapshot()
+}
+
+export function installShortcuts(publish: PublishOpenSettings): void {
+  if (installed)
+    return
+  installed = true
+  publishOpenSettings = publish
+  map = readShortcutMap(process.platform)
+  adoptDefaults(readClearedShortcuts())
+
+  ipcMain.handle(SHORTCUTS_LIST, () => snapshot())
+  ipcMain.handle(SHORTCUTS_SET, (_event, id: unknown, accelerator: unknown) => {
+    if (!isShortcutId(id) || (accelerator !== null && typeof accelerator !== 'string'))
+      return { ok: false, reason: 'invalid' } satisfies ShortcutWriteResult
+    return assign(id, accelerator)
+  })
+  ipcMain.handle(SHORTCUTS_RESET, (_event, id: unknown) => {
+    if (id !== undefined && !isShortcutId(id))
+      return snapshot()
+    return reset(isShortcutId(id) ? id : undefined)
+  })
+  ipcMain.handle(SHORTCUTS_SUSPEND, (event, paused: unknown) => {
+    if (paused !== true && paused !== false)
+      return
+    if (paused)
+      hold(BrowserWindow.fromWebContents(event.sender))
+    else
+      release()
+  })
+
+  apply()
+  writeShortcutMap(map)
+}

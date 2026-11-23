@@ -2,7 +2,8 @@ import { app } from 'electron'
 import { restoreChrome } from './modules/chrome/main.js'
 import { installHost, registerPrivilegedScheme } from './modules/host/index.js'
 import { installProviders } from './modules/providers/index.js'
-import { installShell, wantsSettings } from './modules/shell/main.js'
+import { installShortcuts } from './modules/shortcuts/main.js'
+import { refreshShellMenu, wantsSettings } from './modules/shell/main.js'
 import { installWindows, openSettingsWindow } from './modules/windows/index.js'
 
 registerPrivilegedScheme()
@@ -25,7 +26,7 @@ function boot(): void {
     installWindows()
     installProviders()
     installHost()
-    installShell()
+    installShortcuts(refreshShellMenu)
 
     // No home page yet — launch stays windowless unless settings are asked for.
     if (wantsSettings(process.argv))

@@ -2,6 +2,7 @@ import { contextBridge } from 'electron'
 import { installChromePreload } from './modules/chrome/preload.js'
 import { installProvidersPreload } from './modules/providers/preload.js'
 import { installShellPreload } from './modules/shell/preload.js'
+import { installShortcutsPreload } from './modules/shortcuts/preload.js'
 import type { QuickPlayDesktop } from './renderer.js'
 
 // Sandboxed preload scripts run as CommonJS. esbuild compiles this file to preload.cjs.
@@ -18,6 +19,7 @@ const api = {
   },
   setWindowChrome: chrome.setWindowChrome,
   providers: installProvidersPreload(),
+  shortcuts: installShortcutsPreload(),
 } satisfies QuickPlayDesktop
 
 contextBridge.exposeInMainWorld('quickplay', api)

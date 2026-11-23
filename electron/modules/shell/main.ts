@@ -19,20 +19,24 @@ function windowsTaskArguments(): string {
   return `${quoteArg(app.getAppPath())} ${OPEN_SETTINGS_ARGUMENT}`
 }
 
-function installMacMenu(): void {
+function openSettingsItem(accelerator: string | null): Electron.MenuItemConstructorOptions {
+  return {
+    label: '设置…',
+    ...(accelerator ? { accelerator } : {}),
+    click: () => {
+      openSettingsWindow()
+    },
+  }
+}
+
+function installMacMenu(accelerator: string | null): void {
   const menu = Menu.buildFromTemplate([
     {
       label: app.name,
       submenu: [
         { role: 'about' },
         { type: 'separator' },
-        {
-          label: '设置…',
-          accelerator: 'CmdOrCtrl+,',
-          click: () => {
-            openSettingsWindow()
-          },
-        },
+        openSettingsItem(accelerator),
         { type: 'separator' },
         { role: 'services' },
         { type: 'separator' },
@@ -64,18 +68,12 @@ function installWindowsTaskbar(): void {
   ])
 }
 
-function installFallbackMenu(): void {
+function installFallbackMenu(accelerator: string | null): void {
   const menu = Menu.buildFromTemplate([
     {
       label: 'QuickPlay',
       submenu: [
-        {
-          label: '设置…',
-          accelerator: 'CmdOrCtrl+,',
-          click: () => {
-            openSettingsWindow()
-          },
-        },
+        openSettingsItem(accelerator),
         { type: 'separator' },
         { role: 'quit' },
       ],
@@ -86,14 +84,19 @@ function installFallbackMenu(): void {
   Menu.setApplicationMenu(menu)
 }
 
-export function installShell(): void {
+let windowsReady = false
+
+export function refreshShellMenu(openSettings: string | null): void {
   if (process.platform === 'darwin') {
-    installMacMenu()
+    installMacMenu(openSettings)
     return
   }
   if (process.platform === 'win32') {
+    if (windowsReady)
+      return
+    windowsReady = true
     installWindowsTaskbar()
     return
   }
-  installFallbackMenu()
+  installFallbackMenu(openSettings)
 }
