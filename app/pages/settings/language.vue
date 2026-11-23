@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DEFAULT_LOCALE, LANGUAGE_OPTIONS } from '~/utils/i18n'
+import { DEFAULT_LOCALE, LANGUAGE_OPTIONS, rememberLocaleChoice, type LocaleCode } from '~/utils/i18n'
 
 definePageMeta({ layout: 'settings' })
 
@@ -22,16 +22,17 @@ onMounted(() => {
   ready.value = true
 })
 
-async function selectLanguage(code: string, focus = false) {
+async function selectLanguage(code: LocaleCode, focus = false) {
   if (locale.value !== code)
     await setLocale(code)
+  rememberLocaleChoice(code)
   if (focus)
     group.value?.querySelector<HTMLElement>(`[data-locale="${code}"]`)?.focus()
 }
 
 function onLanguageKey(event: KeyboardEvent) {
   const index = order.indexOf(locale.value)
-  let next: string | undefined
+  let next: LocaleCode | undefined
   if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
     event.preventDefault()
     next = order[(index + 1) % order.length]

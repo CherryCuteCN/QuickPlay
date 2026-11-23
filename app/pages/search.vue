@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import gsap from 'gsap'
 import type { SearchHit, SearchKind } from '#shared/search'
+import { readLocaleChoice } from '~/utils/i18n'
 import { searchKindTabs } from '~/utils/search-icons'
 import { motionReduced } from '~/utils/motion'
 
 definePageMeta({ layout: 'search' })
 
-const { t, locale } = useI18n()
+const { t, locale, setLocale } = useI18n()
+
+async function applyLocale(): Promise<void> {
+  const next = readLocaleChoice()
+  if (!next || next === locale.value)
+    return
+  await setLocale(next)
+}
 
 type Status = 'idle' | 'loading' | 'ready' | 'empty' | 'error'
 
@@ -544,6 +552,7 @@ watch(active, () => {
 
 const offShown = import.meta.client
   ? window.quickplay?.search.onShown(() => {
+      void applyLocale()
       reveal()
     })
   : undefined
