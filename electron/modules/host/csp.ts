@@ -2,13 +2,28 @@ import { session } from 'electron'
 import { devServerUrl } from './url.js'
 
 // The static Nuxt output inlines its hydration payload, the color-mode script
-// and a style tag, so inline script/style have to stay allowed. Remote image
-// hosts are limited to album art. Everything else stays on the app scheme:
-// no remote scripts, no plugins, no framing.
+// and a style tag, so inline script/style have to stay allowed. Remote hosts are
+// limited to the ones artwork, playback, and stream fetching genuinely need.
+// Everything else stays on the app scheme: no remote scripts, no plugins, no
+// framing.
 // `unsafe-eval` is deliberately absent — nothing in `.output/public` uses it, and
 // allowing it would re-trigger Electron's insecure-CSP warning.
-// Search covers are loaded straight from QQ Music's image CDN.
-const ARTWORK_ORIGINS = 'https://y.gtimg.cn https://y.qq.com'
+//
+// Playback hosts: a signed stream url can point at any of the provider's CDN
+// mirrors (`ws.stream.qqmusic.qq.com`, `aqqmusic.tc.qq.com`,
+// `isure.stream.qqmusic.qq.com`, ...) and `vkey` may move a listener to another
+// one at any time, so the policy allows the provider's domains wholesale instead
+// of pinning one host and breaking the day a mirror rotates. Adding a provider
+// means adding its domains here — never widening this to bare `https:`.
+const QQ_ARTWORK = ['https://y.gtimg.cn', 'https://y.qq.com']
+const QQ_MEDIA = [
+  'https://qqmusic.qq.com',
+  'https://*.qqmusic.qq.com',
+  'https://*.tc.qq.com',
+]
+
+const ARTWORK_ORIGINS = QQ_ARTWORK.join(' ')
+const MEDIA_ORIGINS = QQ_MEDIA.join(' ')
 
 export const CONTENT_SECURITY_POLICY = [
   'default-src \'self\'',
@@ -16,8 +31,11 @@ export const CONTENT_SECURITY_POLICY = [
   'style-src \'self\' \'unsafe-inline\'',
   'font-src \'self\' data:',
   `img-src 'self' data: blob: ${ARTWORK_ORIGINS}`,
-  'media-src \'self\'',
-  'connect-src \'self\'',
+  // `blob:` carries the MediaSource object url the MSE path attaches.
+  `media-src 'self' blob: ${MEDIA_ORIGINS}`,
+  // hls.js fetches playlists and segments with fetch/XHR, not through the media
+  // element, so the adaptive path needs `connect-src` as well.
+  `connect-src 'self' ${MEDIA_ORIGINS}`,
   'object-src \'none\'',
   'base-uri \'self\'',
   'form-action \'none\'',
@@ -37,8 +55,8 @@ function devContentSecurityPolicy(): string {
     `style-src 'self' 'unsafe-inline' ${local.join(' ')}`,
     'font-src \'self\' data:',
     `img-src 'self' data: blob: ${ARTWORK_ORIGINS} ${local.join(' ')}`,
-    'media-src \'self\'',
-    `connect-src 'self' ${local.join(' ')} ${sockets.join(' ')}`,
+    `media-src 'self' blob: ${MEDIA_ORIGINS}`,
+    `connect-src 'self' ${MEDIA_ORIGINS} ${local.join(' ')} ${sockets.join(' ')}`,
     'object-src \'none\'',
     'base-uri \'self\'',
     'form-action \'none\'',

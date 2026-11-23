@@ -1,5 +1,6 @@
 import type { ThemePreference } from './modules/chrome/contract.js'
-import type { QQMusicAuthStatus, QQMusicPollResult, QQMusicQrImage } from './modules/providers/qqmusic/contract.js'
+import type { MediaCommandEvent, MediaState } from './modules/media/contract.js'
+import type { QQMusicAuthStatus, QQMusicPlayQuality, QQMusicPlayback, QQMusicPollResult, QQMusicQrImage } from './modules/providers/qqmusic/contract.js'
 import type { DesktopShell } from './modules/shell/contract.js'
 import type { SearchPage, SearchRequest } from '../shared/search.js'
 import type { ShortcutId, ShortcutState, ShortcutWriteResult } from '../shared/shortcuts.js'
@@ -16,6 +17,12 @@ export interface QuickPlayDesktop {
   }
   setWindowChrome: (preference: ThemePreference) => void
   onThemeChanged: (listener: (preference: ThemePreference) => void) => () => void
+  media: {
+    /** Publishes playback state to the OS (Linux MPRIS). */
+    sync: (state: MediaState) => void
+    /** Controls coming back from the OS media panel. */
+    onCommand: (listener: (event: MediaCommandEvent) => void) => () => void
+  }
   providers: {
     qqmusic: {
       status: () => Promise<QQMusicAuthStatus>
@@ -23,6 +30,8 @@ export interface QuickPlayDesktop {
       poll: () => Promise<QQMusicPollResult>
       cancel: () => Promise<void>
       revoke: () => Promise<void>
+      /** Resolves a time-limited stream url plus the cover the OS panel needs. */
+      play: (songId: string, quality?: QQMusicPlayQuality) => Promise<QQMusicPlayback | null>
     }
   }
   shortcuts: {

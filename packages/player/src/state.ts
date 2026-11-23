@@ -15,10 +15,18 @@ export interface PlayerTrack {
   name: string
   /** Joined artist names, empty when unknown. */
   artist: string
+  /** Album name, empty when unknown. */
+  album: string
   /** Duration in seconds, null when the provider did not report one. */
   duration: number | null
   /** Direct media url resolved by the provider. */
   url: string
+  /**
+   * Cover image the OS media panel can show, null when the provider has none.
+   * Only absolute `https:` urls survive, because system surfaces fetch them
+   * outside the renderer's CSP.
+   */
+  artwork: string | null
 }
 
 export type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error'

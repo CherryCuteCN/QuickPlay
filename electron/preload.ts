@@ -1,5 +1,6 @@
 import { contextBridge } from 'electron'
 import { installChromePreload } from './modules/chrome/preload.js'
+import { installMediaPreload } from './modules/media/preload.js'
 import { installProvidersPreload } from './modules/providers/preload.js'
 import { installShellPreload } from './modules/shell/preload.js'
 import { installSearchPreload } from './modules/search/preload.js'
@@ -20,6 +21,7 @@ const api = {
   },
   setWindowChrome: chrome.setWindowChrome,
   onThemeChanged: chrome.onThemeChanged,
+  media: installMediaPreload(),
   providers: installProvidersPreload(),
   shortcuts: installShortcutsPreload(),
   search: installSearchPreload(),

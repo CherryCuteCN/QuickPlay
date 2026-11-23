@@ -17,6 +17,7 @@
     "electron:pack": "pnpm generate && pnpm electron:compile && electron-builder --config electron/builder.yml"
   },
   "dependencies": {
+    "@jellybrick/mpris-service": "^2.2.4",
     "@nuxt/icon": "2.6.3",
     "@nuxt/ui": "4.13.0",
     "@nuxtjs/i18n": "^10.6.0",

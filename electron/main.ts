@@ -1,6 +1,7 @@
 import { app } from 'electron'
 import { restoreChrome } from './modules/chrome/main.js'
 import { installHost, registerPrivilegedScheme } from './modules/host/index.js'
+import { installMedia } from './modules/media/index.js'
 import { installProviders } from './modules/providers/index.js'
 import { registerSearchIpc } from './modules/search/main.js'
 import { installShortcuts } from './modules/shortcuts/main.js'
@@ -14,6 +15,14 @@ registerPrivilegedScheme()
 
 function boot(): void {
   app.setName('QuickPlay')
+
+  // Linux gets its own MPRIS service from the main process (see
+  // modules/media/mpris.ts) so panels show a real app identity. Chromium's
+  // built-in bridge would register a second, per-instance player name that
+  // fights ours, so it is turned off there. macOS and Windows keep it: that is
+  // exactly what maps `navigator.mediaSession` onto Now Playing and SMTC.
+  if (process.platform === 'linux')
+    app.commandLine.appendSwitch('disable-features', 'MediaSessionService')
 
   // The packaged app already boots as an accessory process (LSUIElement), but
   // `electron .` in development runs inside Electron.app, which owns a Dock
@@ -40,6 +49,7 @@ function boot(): void {
     installSearch()
     registerSearchIpc()
     installProviders()
+    installMedia()
     installHost()
     installShortcuts(refreshShellMenu)
 

@@ -8,7 +8,8 @@
  */
 
 import { ipcMain } from 'electron'
-import { QQMUSIC_CANCEL, QQMUSIC_POLL, QQMUSIC_REVOKE, QQMUSIC_START, QQMUSIC_STATUS } from './contract.js'
+import { QQMUSIC_CANCEL, QQMUSIC_PLAY, QQMUSIC_POLL, QQMUSIC_REVOKE, QQMUSIC_START, QQMUSIC_STATUS, type QQMusicPlayQuality } from './contract.js'
+import { resolvePlayback } from './play.js'
 import { cancelLogin, pollLogin, startLogin } from './session.js'
 import { clearSaved, publicStatus } from './store.js'
 
@@ -33,4 +34,14 @@ export function installQQMusic(): void {
   ipcMain.handle(QQMUSIC_REVOKE, () => {
     revokeLogin()
   })
+  ipcMain.handle(QQMUSIC_PLAY, async (_event, rawId: unknown, rawQuality: unknown) => {
+    if (typeof rawId !== 'string' || rawId.length === 0 || rawId.length > 128)
+      return null
+    const quality = isPlayQuality(rawQuality) ? rawQuality : 'standard'
+    return resolvePlayback(rawId, quality)
+  })
+}
+
+function isPlayQuality(value: unknown): value is QQMusicPlayQuality {
+  return value === 'low' || value === 'standard' || value === 'high' || value === 'lossless'
 }

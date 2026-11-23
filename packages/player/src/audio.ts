@@ -10,6 +10,8 @@ export interface AudioElementLike {
   muted: boolean
   currentTime: number
   readonly duration: number
+  /** Optional so a stub does not have to model preloading. */
+  preload?: string
   play(): Promise<void>
   pause(): void
   load(): void

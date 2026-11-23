@@ -8,7 +8,14 @@
 
 import type { AudioElementLike } from './audio'
 import { createQueue, type PlayerQueue, type QueueOptions, type RepeatMode } from './queue'
+import {
+  createMediaSession,
+  type MediaSession,
+  type SystemMediaBridge,
+  type SystemMediaStatus,
+} from './session'
 import type { PlayerListener, PlayerSnapshot, PlayerStatus, PlayerTrack } from './state'
+import { openStream, type StreamHandle } from './stream'
 
 export interface PlayerOptions extends QueueOptions {
   /** Builds the audio element. Defaults to `new Audio()` when a DOM exists. */
@@ -17,6 +24,16 @@ export interface PlayerOptions extends QueueOptions {
   volume?: number
   /** Called when a track finishes and the queue has no next track. */
   onEnded?: (track: PlayerTrack) => void
+  /**
+   * Re-resolves a track's media url. Provider urls are signed and expire, so a
+   * long pause or a network drop needs a fresh one before retrying.
+   */
+  resolveUrl?: (track: PlayerTrack) => Promise<string | null>
+  /**
+   * OS media integration for hosts Chromium does not publish to (Linux MPRIS).
+   * The renderer passes `window.quickplay.media`; omit it on other platforms.
+   */
+  systemMedia?: SystemMediaBridge
 }
 
 export interface Player {
@@ -48,6 +65,17 @@ export interface Player {
   destroy(): void
 }
 
+/** How many times a freshly signed url may be tried before giving up on a track. */
+const MAX_RETRIES = 1
+/**
+ * How long a track has to keep playing before its retry budget refills.
+ *
+ * Provider urls expire on a fixed clock, so a long session hits one expiry per
+ * track even when nothing is wrong. Without a refill the first expired signature
+ * would exhaust the budget for the rest of the session.
+ */
+const RETRY_COOLDOWN_MS = 10_000
+
 export function createPlayer(options: PlayerOptions = {}): Player {
   const audio = options.createAudio
     ? options.createAudio()
@@ -64,10 +92,41 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   let muted = false
   let error: string | null = null
   let destroyed = false
+  let retries = 0
+  let stream: StreamHandle | null = null
+  /** Set while the element is being detached, so its own error event is not read as a stream failure. */
+  let detaching = false
+  /** Guards against several failure reports racing into one retry. */
+  let recovering = false
+  /** Guards against a slow `openStream` overwriting a newer track. */
+  let generation = 0
+  /** Refills the retry budget once the current track has played for a while. */
+  let retryRefill: ReturnType<typeof setTimeout> | null = null
   let snapshot: PlayerSnapshot = build()
 
   audio.volume = volume
   audio.muted = muted
+  audio.preload = 'auto'
+
+  const session: MediaSession = createMediaSession({
+    system: options.systemMedia,
+    handlers: {
+      play: () => {
+        void resume()
+      },
+      pause,
+      next: () => {
+        void nextTrack()
+      },
+      previous: () => {
+        void previousTrack()
+      },
+      stop,
+      seek: (positionMs) => {
+        seek(positionMs / 1000)
+      },
+    },
+  })
 
   function build(): PlayerSnapshot {
     return {
@@ -85,6 +144,49 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   function emit() {
     snapshot = build()
     for (const listener of listeners) listener(snapshot)
+    publish()
+  }
+
+  /** Mirrors the snapshot onto the OS media panel. */
+  function publish() {
+    if (destroyed)
+      return
+    session.sync({
+      status: sessionStatus(),
+      positionMs: Math.max(0, Math.round(position * 1000)),
+      volume,
+      muted,
+      shuffle: queue.shuffle,
+      repeat: queue.repeat,
+      canNext: hasNext(),
+      canPrevious: queue.index > 0 || queue.repeat === 'all',
+      track: track
+        ? {
+            id: track.id,
+            title: track.name,
+            artist: track.artist,
+            album: track.album,
+            artwork: track.artwork,
+            durationMs: Math.max(0, Math.round((duration || track.duration || 0) * 1000)),
+          }
+        : null,
+    })
+  }
+
+  function sessionStatus(): SystemMediaStatus {
+    if (status === 'playing')
+      return 'playing'
+    if (status === 'paused' || status === 'loading')
+      return 'paused'
+    return 'stopped'
+  }
+
+  function hasNext(): boolean {
+    if (queue.tracks.length === 0 || !track)
+      return false
+    if (queue.repeat !== 'off')
+      return true
+    return queue.index < queue.tracks.length - 1
   }
 
   function setStatus(next: PlayerStatus) {
@@ -99,41 +201,167 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   }
 
   async function start(next: PlayerTrack) {
+    generation += 1
+    const current = generation
     error = null
+    retries = 0
+    cancelRefill()
     track = next
     position = 0
     duration = next.duration ?? 0
     setStatus('loading')
-    audio.src = next.url
-    audio.load()
+    releaseStream()
+    await attach(next.url, current)
+    if (current !== generation)
+      return
     try {
       await audio.play()
       if (status === 'loading') setStatus('playing')
+      scheduleRefill()
+    }
+    catch (reason) {
+      // A rejected play is usually an expired signature rather than a broken
+      // element, so give the host one chance to resolve a fresh url.
+      if (options.resolveUrl)
+        await recover()
+      else
+        fail(reason)
+    }
+  }
+
+  function cancelRefill() {
+    if (retryRefill !== null) {
+      clearTimeout(retryRefill)
+      retryRefill = null
+    }
+  }
+
+  /** Restores the retry budget after sustained playback, not on the first success. */
+  function scheduleRefill() {
+    cancelRefill()
+    retryRefill = setTimeout(() => {
+      retryRefill = null
+      retries = 0
+    }, RETRY_COOLDOWN_MS)
+  }
+
+  /** Opens `url` and starts reading it, tolerating a stream swap mid-flight. */
+  async function attach(url: string, current: number): Promise<void> {
+    const handle = await openStream(audio, url, {
+      onFatal: () => {
+        void recover()
+      },
+    })
+    if (current !== generation) {
+      handle.destroy()
+      return
+    }
+    stream = handle
+  }
+
+  function releaseStream(): void {
+    // Clearing `src` makes the element fire `error`; without this flag the
+    // handler below would treat a deliberate teardown as a dead stream and
+    // start a retry for the track we are about to replace.
+    detaching = true
+    stream?.destroy()
+    stream = null
+    audio.src = ''
+    detaching = false
+  }
+
+  /**
+   * Retries the current track with a newly signed url.
+   *
+   * Provider urls are short-lived, so a failure part-way through a long queue is
+   * usually an expired signature rather than a dead track: resolve again and
+   * resume at the position the listener had reached.
+   */
+  async function recover(): Promise<void> {
+    if (destroyed || !track || !options.resolveUrl || recovering)
+      return
+    if (retries >= MAX_RETRIES) {
+      fail('stream failed')
+      return
+    }
+    recovering = true
+    retries += 1
+    generation += 1
+    const current = generation
+    const resumeAt = position
+    try {
+      const fresh = await options.resolveUrl(track)
+      if (current !== generation || destroyed)
+        return
+      if (!fresh) {
+        fail('stream url unavailable')
+        return
+      }
+      releaseStream()
+      const handle = await openStream(audio, fresh, { onFatal: () => void recover() })
+      if (current !== generation) {
+        handle.destroy()
+        return
+      }
+      stream = handle
+      if (resumeAt > 0)
+        audio.currentTime = resumeAt
+      await audio.play()
+      if (status === 'loading') setStatus('playing')
+      scheduleRefill()
     }
     catch (reason) {
       fail(reason)
+    }
+    finally {
+      recovering = false
     }
   }
 
   function pause() {
     audio.pause()
-    if (status === 'playing') setStatus('paused')
+    if (status === 'playing' || status === 'loading') setStatus('paused')
   }
 
   async function resume() {
     if (!track) return
-    await audio.play().catch(fail)
+    // The url may have expired while paused; a failing play is the signal.
+    await audio.play().then(() => {
+      if (status === 'paused') setStatus('playing')
+    }).catch(() => {
+      void recover()
+    })
   }
 
   function stop() {
-    audio.pause()
-    audio.src = ''
+    generation += 1
+    cancelRefill()
+    releaseStream()
     queue.clear()
     track = null
     position = 0
     duration = 0
     error = null
     setStatus('idle')
+    emit()
+  }
+
+  async function nextTrack() {
+    const upcoming = queue.next()
+    if (upcoming) await start(upcoming)
+    else setStatus('ended')
+  }
+
+  async function previousTrack() {
+    const upcoming = queue.previous()
+    if (upcoming) await start(upcoming)
+    else audio.currentTime = 0
+  }
+
+  function seek(target: number) {
+    const limit = duration || track?.duration || 0
+    position = limit > 0 ? clamp(target, 0, limit) : Math.max(target, 0)
+    audio.currentTime = position
     emit()
   }
 
@@ -154,7 +382,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   }
 
   const onPause = () => {
-    if (!destroyed && status === 'playing') setStatus('paused')
+    if (!destroyed && (status === 'playing' || status === 'loading')) setStatus('paused')
   }
 
   const onEnded = () => {
@@ -175,7 +403,8 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   }
 
   const onError = () => {
-    if (!destroyed) fail('audio failed to load')
+    if (destroyed || detaching) return
+    void recover()
   }
 
   audio.addEventListener('timeupdate', onTimeUpdate)
@@ -208,22 +437,9 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       if (status === 'playing') pause()
       else await resume()
     },
-    async next() {
-      const upcoming = queue.next()
-      if (upcoming) await start(upcoming)
-      else stop()
-    },
-    async previous() {
-      const upcoming = queue.previous()
-      if (upcoming) await start(upcoming)
-      else audio.currentTime = 0
-    },
-    seek(target) {
-      const limit = duration || track?.duration || 0
-      position = limit > 0 ? clamp(target, 0, limit) : Math.max(target, 0)
-      audio.currentTime = position
-      emit()
-    },
+    next: nextTrack,
+    previous: previousTrack,
+    seek,
     setVolume(next) {
       volume = clamp(next)
       audio.volume = volume
@@ -245,14 +461,16 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     stop,
     destroy() {
       destroyed = true
+      generation += 1
+      cancelRefill()
       audio.removeEventListener('timeupdate', onTimeUpdate)
       audio.removeEventListener('loadedmetadata', onLoadedMetadata)
       audio.removeEventListener('playing', onPlaying)
       audio.removeEventListener('pause', onPause)
       audio.removeEventListener('ended', onEnded)
       audio.removeEventListener('error', onError)
-      audio.pause()
-      audio.src = ''
+      session.destroy()
+      releaseStream()
       listeners.clear()
     },
   }

@@ -134,3 +134,8 @@ export async function publicStatus(): Promise<QQMusicAuthStatus> {
     writeSaved(login.credential, nickname)
   return { signedIn: true, nickname }
 }
+
+/** The saved credential, for host code that has to call upstream itself. */
+export function savedCredential(): QQMusicCredential | null {
+  return readSaved()?.credential ?? null
+}
