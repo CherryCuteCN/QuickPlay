@@ -3,11 +3,100 @@
  *
  * Standard quality works without login; higher qualities may require a
  * logged-in VIP account. URLs expire, so resolve them again before playing.
+ *
+ * The endpoint accepts several filenames in one call, which is what makes
+ * {@link getPlayOptions} cheap: probing all four tiers for one song costs a
+ * single request, so the caller learns exactly what the account can reach
+ * instead of discovering it by failing.
  */
 
 import {cgi, type QQRequestContext} from '../http'
-import {QUALITY_FILE_FORMAT, type QQMusicPlayInfo, type QQMusicPlayQuality} from '../types'
+import {
+  QUALITY_FILE_FORMAT,
+  QUALITY_ORDER,
+  QUALITY_SPEC,
+  type QQMusicPlayInfo,
+  type QQMusicPlayOption,
+  type QQMusicPlayQuality,
+} from '../types'
 import {asArray, asNumber, asObject, asString, createGuid} from '../util'
+
+/**
+ * Resolves one tier for many songs in a single request.
+ *
+ * `qualities` may hold several tiers for the same song: the endpoint returns
+ * one `midurlinfo` entry per requested filename, so a caller can probe the
+ * whole ladder at once. Entries come back in request order.
+ */
+export async function getQualities(
+  ctx: QQRequestContext,
+  songmids: string[],
+  qualities: readonly QQMusicPlayQuality[],
+  /** Optional media_mid per songmid, used to build vkey filenames. */
+  mediaMids?: Record<string, string>,
+): Promise<QQMusicPlayInfo[]> {
+  if (songmids.length === 0 || qualities.length === 0) return []
+  const guid = createGuid()
+  const uin = ctx.credential?.uin ?? '0'
+
+  // One filename per (song, tier) pair, in the order the response follows.
+  const requests: {mid: string; quality: QQMusicPlayQuality; filename: string}[] = []
+  for (const mid of songmids) {
+    for (const quality of qualities) {
+      const spec = QUALITY_SPEC[quality]
+      requests.push({
+        mid,
+        quality,
+        filename: `${spec.prefix}${mediaMids?.[mid] ?? mid}${spec.ext}`,
+      })
+    }
+  }
+
+  const data = asObject(
+    await cgi(ctx, {
+      module: 'vkey.GetVkeyServer',
+      method: 'CgiGetVkey',
+      param: {
+        guid,
+        songmid: requests.map(entry => entry.mid),
+        songtype: requests.map(() => 0),
+        uin,
+        loginflag: 1,
+        platform: '20',
+        filename: requests.map(entry => entry.filename),
+      },
+    }),
+  )
+
+  const sip = asArray(data.sip)
+    .map(entry => asString(entry))
+    .filter((entry): entry is string => entry !== null)
+  const fallbackPrefix = sip[0] ?? 'http://ws.stream.qqmusic.qq.com/'
+
+  // Match entries back by filename when the response echoes it, and only fall
+  // back to position otherwise. Pairing blindly by index would hand back the
+  // wrong tier — a lossless url for a standard request — the moment upstream
+  // reorders or skips an entry.
+  const entries = asArray(data.midurlinfo).map(entry => asObject(entry))
+  const byFilename = new Map<string, Record<string, unknown>>()
+  for (const record of entries) {
+    const filename = asString(record.filename)
+    if (filename)
+      byFilename.set(filename, record)
+  }
+
+  return requests.map((request, index) => {
+    const record = byFilename.get(request.filename) ?? entries[index] ?? {}
+    const purl = asString(record.purl)
+    const spec = QUALITY_SPEC[request.quality]
+    return {
+      songmid: request.mid,
+      url: purl ? (purl.startsWith('http') ? purl : `${fallbackPrefix}${purl}`) : null,
+      quality: request.quality,
+      size: spec.sizeKey ? asNumber(record[spec.sizeKey]) : null,
+    }
+  })
+}
 
 export async function getPlayInfos(
   ctx: QQRequestContext,
@@ -16,46 +105,28 @@ export async function getPlayInfos(
   /** Optional media_mid per songmid, used to build vkey filenames. */
   mediaMids?: Record<string, string>,
 ): Promise<QQMusicPlayInfo[]> {
-  if (songmids.length === 0) return []
-  const guid = createGuid()
-  const uin = ctx.credential?.uin ?? '0'
-  const format = QUALITY_FILE_FORMAT[quality]
-  const filename = songmids.map((mid) => `${format.prefix}${mediaMids?.[mid] ?? mid}${format.ext}`)
-  const data = asObject(
-    await cgi(ctx, {
-      module: 'vkey.GetVkeyServer',
-      method: 'CgiGetVkey',
-      param: {
-        guid,
-        songmid: songmids,
-        songtype: songmids.map(() => 0),
-        uin,
-        loginflag: 1,
-        platform: '20',
-        filename,
-      },
-    }),
+  return getQualities(ctx, songmids, [quality], mediaMids)
+}
+
+/**
+ * Probes every tier for one song, best first.
+ *
+ * This is how the host learns whether an account may stream lossless: a tier
+ * the account cannot reach comes back with a null url, and the caller plans
+ * its attempts from the result instead of guessing.
+ */
+export async function getPlayOptions(
+  ctx: QQRequestContext,
+  songmid: string,
+  mediaMid?: string,
+): Promise<QQMusicPlayOption[]> {
+  const infos = await getQualities(
+    ctx,
+    [songmid],
+    QUALITY_ORDER,
+    mediaMid ? {[songmid]: mediaMid} : undefined,
   )
-  const sip = asArray(data.sip).map((entry) => asString(entry)).filter((entry): entry is string => entry !== null)
-  const fallbackPrefix = sip[0] ?? 'http://ws.stream.qqmusic.qq.com/'
-  const infos = new Map<string, QQMusicPlayInfo>()
-  for (const entry of asArray(data.midurlinfo)) {
-    const record = asObject(entry)
-    const mid = asString(record.songmid)
-    if (!mid) continue
-    const purl = asString(record.purl)
-    const sizeKey = sizeKeyForQuality(quality)
-    infos.set(mid, {
-      songmid: mid,
-      url: purl ? (purl.startsWith('http') ? purl : `${fallbackPrefix}${purl}`) : null,
-      quality,
-      size: sizeKey ? asNumber(record[sizeKey]) : null,
-    })
-  }
-  // Songs missing from the response get an explicit null entry.
-  return songmids.map(
-    (mid) => infos.get(mid) ?? {songmid: mid, url: null, quality, size: null},
-  )
+  return infos.map(info => ({quality: info.quality, url: info.url, size: info.size}))
 }
 
 /** Resolve a single play URL (null when unavailable). */
@@ -68,17 +139,4 @@ export async function getPlayUrl(
   return info.url
 }
 
-function sizeKeyForQuality(quality: QQMusicPlayQuality): string | null {
-  switch (quality) {
-    case 'm4a':
-      return 'size_96aac'
-    case '128':
-      return 'size_128mp3'
-    case '320':
-      return 'size_320mp3'
-    case 'flac':
-      return 'size_flac'
-    default:
-      return null
-  }
-}
+export {QUALITY_FILE_FORMAT}

@@ -8,7 +8,22 @@
 export type { AudioElementLike } from './audio'
 export { mseAvailable, MSE_AUDIO_TYPES, streamableAudioTypes, supportsMseType } from './mse'
 export { createPlayer } from './player'
-export type { Player, PlayerOptions } from './player'
+export type { Player, PlayerOptions, ResolvedStream, StreamResolver } from './player'
+export {
+  createQualityPreference,
+  preferredQuality,
+  QUALITY_STORAGE_KEY,
+  qualityLabel,
+  readSavedQuality,
+  toAudioQuality,
+} from './quality'
+export type {
+  QualityOutcome,
+  QualityPreference,
+  QualityPreferenceOptions,
+  QualityStorage,
+  ResolveQuality,
+} from './quality'
 export { createQueue } from './queue'
 export type { PlayerQueue, QueueOptions, RepeatMode } from './queue'
 export { createMediaSession } from './session'

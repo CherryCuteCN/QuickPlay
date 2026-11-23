@@ -1,6 +1,21 @@
 export type { Provider } from './provider'
 export { providers } from './catalog'
-export { createMusicApi, MusicApiError, providerIds, requiresMembership } from './music'
+export {
+  audioQualities,
+  audioQualityInfo,
+  bestAudioQuality,
+  compareAudioQuality,
+  createMusicApi,
+  DEFAULT_AUDIO_QUALITY,
+  MusicApiError,
+  isAudioQuality,
+  normalizeAudioQuality,
+  planAudioQuality,
+  providerIds,
+  qualityFromBitrate,
+  qualityRank,
+  requiresMembership,
+} from './music'
 export type {
   AlbumHit,
   AlbumRef,
@@ -9,6 +24,8 @@ export type {
   ArtistRef,
   ArtistSongOrder,
   ArtistSongsQuery,
+  AudioQuality,
+  AudioQualityInfo,
   Lyric,
   LyricLine,
   Membership,
@@ -20,7 +37,6 @@ export type {
   MusicSource,
   MvHit,
   PageQuery,
-  PlayQuality,
   Playback,
   Playlist,
   PlaylistHit,

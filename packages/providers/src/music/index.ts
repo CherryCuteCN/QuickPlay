@@ -13,7 +13,6 @@ export type {
   MusicResultMap,
   MvHit,
   PageQuery,
-  PlayQuality,
   Playback,
   Playlist,
   PlaylistHit,
@@ -26,6 +25,19 @@ export type {
   SongPage,
   Suggestions,
 } from './model'
+export type { AudioQuality, AudioQualityInfo } from './quality'
+export {
+  audioQualities,
+  audioQualityInfo,
+  bestAudioQuality,
+  compareAudioQuality,
+  DEFAULT_AUDIO_QUALITY,
+  isAudioQuality,
+  normalizeAudioQuality,
+  planAudioQuality,
+  qualityFromBitrate,
+  qualityRank,
+} from './quality'
 export { providerIds } from './model'
 export { requiresMembership } from './membership'
 export type { Membership } from './membership'

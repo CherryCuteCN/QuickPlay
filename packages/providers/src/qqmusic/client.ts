@@ -19,6 +19,7 @@ import type {QQRequestContext} from './http'
 import type {
   QQMusicLyric,
   QQMusicPlayInfo,
+  QQMusicPlayOption,
   QQMusicPlayQuality,
   QQMusicPlaylistDetail,
   QQMusicSearchResult,
@@ -130,6 +131,17 @@ export class QQMusicClient {
   /** Resolve a single play URL (null when unavailable). */
   async getPlayUrl(songmid: string, quality: QQMusicPlayQuality = '128'): Promise<string | null> {
     return play.getPlayUrl(this.context(), songmid, quality)
+  }
+
+  /**
+   * Probe every tier for one song in a single request, best first.
+   *
+   * A tier the account cannot reach comes back with a null url, which is how
+   * callers learn what is actually available instead of guessing from the
+   * membership flag.
+   */
+  async getPlayOptions(songmid: string, mediaMid?: string): Promise<QQMusicPlayOption[]> {
+    return play.getPlayOptions(this.context(), songmid, mediaMid)
   }
 
   async getSongInfo(songmid: string): Promise<QQMusicSong | null> {

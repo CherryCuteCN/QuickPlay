@@ -5,21 +5,35 @@
  * provider bridge in the main process, and hands the OS media panel either the
  * Chromium MediaSession API (macOS / Windows) or the Linux MPRIS bridge.
  *
- * Everything the UI needs is reactive: `state` mirrors the engine snapshot, and
- * `play` accepts a catalog song from anywhere in the app.
+ * Quality lives here too: the selected level is shared across windows through
+ * `localStorage`, the engine re-resolves through it on every start and retry,
+ * and the snapshot reports what the provider actually delivered.
  */
 
-import { createPlayer, type Player, type PlayerSnapshot, type PlayerTrack, type SystemMediaBridge, toTrack } from '@quickplay/player'
-import type { Song } from '@quickplay/providers'
+import {
+  createPlayer,
+  createQualityPreference,
+  type Player,
+  type PlayerSnapshot,
+  type PlayerTrack,
+  type ResolvedStream,
+  type SystemMediaBridge,
+  toTrack,
+} from '@quickplay/player'
+import type { AudioQuality, Song } from '@quickplay/providers'
 
 export interface PlayRequest {
   song: Song
   /** Cover from the catalog hit; QQ's song payload does not carry one. */
   artwork?: string | null
-  quality?: 'low' | 'standard' | 'high' | 'lossless'
+  /** Overrides the saved level for this one request. */
+  quality?: AudioQuality
 }
 
 let player: Player | null = null
+
+/** One preference instance, so the settings page and the engine never diverge. */
+const qualityPreference = createQualityPreference()
 
 /** The desktop bridge, present in Electron and absent in a plain browser tab. */
 function systemMediaBridge(): SystemMediaBridge | undefined {
@@ -37,22 +51,32 @@ function systemMediaBridge(): SystemMediaBridge | undefined {
 }
 
 /**
- * Re-resolves a track's stream.
+ * Resolves a stream for a track at the selected level.
  *
- * Signed urls expire, so a long pause or a network drop needs a fresh one. The
- * engine calls this before retrying and resumes where the listener had reached.
+ * The engine calls this on every start, retry, and quality change, because
+ * signed urls expire. The main process owns the credential and the provider's
+ * quality ladder; this only adapts the reply to the engine's shape.
  */
-async function resolveUrl(track: PlayerTrack): Promise<string | null> {
+async function resolveStream(track: PlayerTrack, quality: AudioQuality): Promise<ResolvedStream | null> {
   if (track.provider !== 'qqmusic')
     return null
-  const playback = await window.quickplay?.providers.qqmusic.play(track.id)
-  return playback?.url ?? null
+  const playback = await window.quickplay?.providers.qqmusic.play(track.id, quality)
+  if (!playback)
+    return null
+  return {
+    url: playback.url,
+    delivered: playback.delivered,
+    bitrateKbps: playback.bitrateKbps,
+    format: playback.format,
+    available: playback.available,
+  }
 }
 
 export function engine(): Player {
   player ??= createPlayer({
     volume: 1,
-    resolveUrl,
+    resolve: resolveStream,
+    quality: qualityPreference,
     systemMedia: systemMediaBridge(),
   })
   return player
@@ -68,11 +92,20 @@ export async function playSong(request: PlayRequest): Promise<boolean> {
   const bridge = window.quickplay
   if (!bridge)
     return false
-  const playback = await bridge.providers.qqmusic.play(request.song.id, request.quality ?? 'standard')
+  const quality = request.quality ?? qualityPreference.get()
+  const playback = await bridge.providers.qqmusic.play(request.song.id, quality)
   if (!playback)
     return false
-  const track = toTrack({ ...request.song, artwork: request.artwork ?? playback.artwork }, playback.url)
-  await engine().play(track)
+  const instance = engine()
+  // Keep the engine's preference in step with a per-request override, so a retry
+  // re-resolves at the level that actually started playing.
+  if (request.quality && request.quality !== qualityPreference.get())
+    instance.quality.set(request.quality)
+  const track = toTrack(
+    { ...request.song, artwork: request.artwork ?? playback.artwork },
+    playback.url,
+  )
+  await instance.play(track)
   return true
 }
 
@@ -88,7 +121,10 @@ export function usePlayer() {
 
   return {
     state: readonly(state),
+    /** Selected level; changes take effect on the next track or immediately mid-stream. */
+    quality: qualityPreference,
     play: playSong,
+    setQuality: (quality: AudioQuality) => instance.setQuality(quality),
     toggle: () => instance.toggle(),
     pause: () => instance.pause(),
     resume: () => instance.resume(),

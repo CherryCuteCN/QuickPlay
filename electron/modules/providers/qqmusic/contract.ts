@@ -7,8 +7,20 @@ export const QQMUSIC_CANCEL = 'quickplay:qqmusic:cancel'
 export const QQMUSIC_REVOKE = 'quickplay:qqmusic:revoke'
 export const QQMUSIC_PLAY = 'quickplay:qqmusic:play'
 
-/** Mirrors the provider-neutral quality ladder. */
-export type QQMusicPlayQuality = 'low' | 'standard' | 'high' | 'lossless'
+/**
+ * Shared quality ladder, re-exported here so this contract file stays free of
+ * package imports (it is bundled into the sandboxed preload).
+ *
+ * Keep in sync with `packages/providers/src/music/quality.ts`; the two are the
+ * same four rungs, and `main.ts` validates against it on every IPC call.
+ */
+export const audioQualities = ['low', 'standard', 'high', 'lossless'] as const
+
+export type AudioQuality = (typeof audioQualities)[number]
+
+export function isAudioQuality(value: unknown): value is AudioQuality {
+  return typeof value === 'string' && (audioQualities as readonly string[]).includes(value)
+}
 
 /**
  * A resolved, time-limited stream.
@@ -18,7 +30,16 @@ export type QQMusicPlayQuality = 'low' | 'standard' | 'high' | 'lossless'
  */
 export interface QQMusicPlayback {
   url: string
-  quality: QQMusicPlayQuality
+  /** Level that was asked for. */
+  requested: AudioQuality
+  /** Level actually served. Differs when the account cannot reach `requested`. */
+  delivered: AudioQuality
+  /** Nominal bitrate of the delivered stream, null when unknown. */
+  bitrateKbps: number | null
+  /** Container of the delivered stream, e.g. `mp3`, `flac`. */
+  format: string | null
+  /** Levels reachable for this song, best first. */
+  available: AudioQuality[]
   /** Cover the OS media panel and the queue can show, null when unknown. */
   artwork: string | null
 }

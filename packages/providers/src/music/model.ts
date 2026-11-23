@@ -6,6 +6,7 @@
  */
 
 import type { Membership } from './membership'
+import type { AudioQuality } from './quality'
 
 export const providerIds = ['qqmusic'] as const
 
@@ -18,8 +19,13 @@ export interface PageQuery {
 
 export type SearchType = 'song' | 'artist' | 'album' | 'playlist' | 'mv'
 
-/** Shared quality ladder. Each provider maps this onto its own file formats. */
-export type PlayQuality = 'low' | 'standard' | 'high' | 'lossless'
+/**
+ * Shared quality ladder, re-exported under its historical name.
+ *
+ * Every provider maps this onto its own file formats and tier names; the
+ * vocabulary and the alias table live in `./quality`.
+ */
+export type PlayQuality = AudioQuality
 
 export type ArtistSongOrder = 'hot' | 'latest'
 
@@ -152,11 +158,31 @@ export interface Suggestions {
   artists: string[]
 }
 
+/**
+ * A resolved stream, together with the level actually obtained.
+ *
+ * `quality` is what the caller asked for; `delivered` is what the provider
+ * actually served after its own constraints (no membership, no such master).
+ * They differ whenever a request degraded, and the UI should show `delivered`.
+ */
 export interface Playback {
   provider: ProviderId
   songId: string
   url: string
-  quality: PlayQuality
+  quality: AudioQuality
+  /** Level of the returned stream. Never better than `quality`. */
+  delivered: AudioQuality
+  /** Nominal bitrate of the returned stream in kbps, null when unknown. */
+  bitrateKbps: number | null
+  /** Container the url serves, e.g. `mp3`, `m4a`, `flac`. Null when unknown. */
+  format: string | null
+  /**
+   * Levels this song can actually be served at, best first.
+   *
+   * Lets a settings screen show what is really available for a track instead of
+   * offering a tier the account can never reach.
+   */
+  available: AudioQuality[]
 }
 
 export interface ArtistSongsQuery extends PageQuery {

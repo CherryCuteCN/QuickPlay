@@ -8,6 +8,7 @@
   },
   "types": "./src/index.ts",
   "dependencies": {
+    "@quickplay/providers": "workspace:*",
     "hls.js": "^1.7.4"
   }
 }

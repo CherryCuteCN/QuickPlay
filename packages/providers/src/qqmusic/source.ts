@@ -12,7 +12,6 @@ import type {
   Lyric,
   MvHit,
   PageQuery,
-  PlayQuality,
   Playback,
   Playlist,
   PlaylistHit,
@@ -24,7 +23,9 @@ import type {
   SongPage,
   Suggestions,
 } from '../music/model'
+import { audioQualities, DEFAULT_AUDIO_QUALITY, planAudioQuality, type AudioQuality } from '../music/quality'
 import type { MusicSource } from '../music/source'
+import { QUALITY_OF, QUALITY_SPEC } from './types'
 import type { QQMusicClient } from './client'
 import type {
   QQMusicAlbumHit,
@@ -32,7 +33,6 @@ import type {
   QQMusicMvHit,
   QQMusicPlaylistDetail,
   QQMusicPlaylistHit,
-  QQMusicPlayQuality,
   QQMusicSearchResult,
   QQMusicSearchType,
   QQMusicSinger,
@@ -42,13 +42,6 @@ import type {
 } from './types'
 
 const PROVIDER = 'qqmusic' as const
-
-const PLAY_QUALITY: Record<PlayQuality, QQMusicPlayQuality> = {
-  low: 'm4a',
-  standard: '128',
-  high: '320',
-  lossless: 'flac',
-}
 
 export function createQQMusicSource(client: QQMusicClient): MusicSource {
   return {
@@ -117,10 +110,37 @@ async function artistSongs(client: QQMusicClient, id: string, query?: ArtistSong
   }
 }
 
-async function play(client: QQMusicClient, id: string, quality: PlayQuality = 'standard'): Promise<Playback | null> {
-  const url = await client.getPlayUrl(id, PLAY_QUALITY[quality])
-  if (!url) return null
-  return { provider: PROVIDER, songId: id, url, quality }
+async function play(client: QQMusicClient, id: string, quality: AudioQuality = DEFAULT_AUDIO_QUALITY): Promise<Playback | null> {
+  const song = await client.getSongInfo(id).catch(() => null)
+  const options = await client.getPlayOptions(id, song?.mediaMid ?? undefined)
+  const playable = new Set(
+    options.filter(option => option.url !== null).map(option => QUALITY_SPEC[option.quality].quality),
+  )
+  if (playable.size === 0) return null
+
+  // Walk the ladder from the requested rung outward: a free account asking for
+  // lossless lands on high/standard, a low request on a lossless-only master
+  // still gets audio, and the answer reports what was actually served.
+  const available = (audioQualities as readonly AudioQuality[]).filter(rung => playable.has(rung))
+  const plan = planAudioQuality(quality, available)
+  for (const rung of plan) {
+    const native = QUALITY_OF[rung]
+    const option = options.find(entry => entry.quality === native)
+    if (!option?.url) continue
+    const spec = QUALITY_SPEC[native]
+    return {
+      provider: PROVIDER,
+      songId: id,
+      url: option.url,
+      quality,
+      delivered: rung,
+      bitrateKbps: spec.bitrateKbps,
+      format: spec.format,
+      // Best first, which is the order the probe returned.
+      available: available.slice().reverse(),
+    }
+  }
+  return null
 }
 
 function pageOf(query: PageQuery | undefined): { page?: number, limit?: number } {

@@ -6,6 +6,8 @@
  * holding their own audio state.
  */
 
+import type { QualityOutcome } from './quality'
+
 /** One playable item. UI maps provider catalog models onto this shape. */
 export interface PlayerTrack {
   /** Stable id, unique inside a single queue. */
@@ -46,6 +48,13 @@ export interface PlayerSnapshot {
   activeId: string | null
   /** Set when `status` is `error`. */
   error: string | null
+  /**
+   * Quality of the current stream, null before the first resolution.
+   *
+   * `requested` and `delivered` differ whenever a provider could not honour the
+   * selection, which is the normal case for a free account asking for lossless.
+   */
+  quality: QualityOutcome | null
 }
 
 export type PlayerListener = (snapshot: PlayerSnapshot) => void

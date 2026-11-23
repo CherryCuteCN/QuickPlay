@@ -81,6 +81,9 @@ importers:
 
   packages/player:
     dependencies:
+      '@quickplay/providers':
+        specifier: workspace:*
+        version: link:../providers
       hls.js:
         specifier: ^1.7.4
         version: 1.7.4

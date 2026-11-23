@@ -6,7 +6,9 @@
  * (usually `() => new Audio()`), so the same code runs in tests with a stub.
  */
 
+import type { AudioQuality } from '@quickplay/providers/quality'
 import type { AudioElementLike } from './audio'
+import { createQualityPreference, type QualityOutcome, type QualityPreference } from './quality'
 import { createQueue, type PlayerQueue, type QueueOptions, type RepeatMode } from './queue'
 import {
   createMediaSession,
@@ -17,6 +19,25 @@ import {
 import type { PlayerListener, PlayerSnapshot, PlayerStatus, PlayerTrack } from './state'
 import { openStream, type StreamHandle } from './stream'
 
+/** A resolved stream plus what the provider actually served. */
+export interface ResolvedStream {
+  url: string
+  /** Level actually delivered. Defaults to the requested level. */
+  delivered?: AudioQuality
+  bitrateKbps?: number | null
+  format?: string | null
+  /** Levels reachable for this track, best first. */
+  available?: AudioQuality[]
+}
+
+/**
+ * Resolves a stream for a track at a level.
+ *
+ * Lives in the host because the credential does: the renderer only ever holds a
+ * signed url. Called on every start, every retry, and every quality change.
+ */
+export type StreamResolver = (track: PlayerTrack, quality: AudioQuality) => Promise<ResolvedStream | null>
+
 export interface PlayerOptions extends QueueOptions {
   /** Builds the audio element. Defaults to `new Audio()` when a DOM exists. */
   createAudio?: () => AudioElementLike
@@ -25,10 +46,15 @@ export interface PlayerOptions extends QueueOptions {
   /** Called when a track finishes and the queue has no next track. */
   onEnded?: (track: PlayerTrack) => void
   /**
-   * Re-resolves a track's media url. Provider urls are signed and expire, so a
-   * long pause or a network drop needs a fresh one before retrying.
+   * Re-resolves a track's media url at the selected level. Provider urls are
+   * signed and expire, so a long pause or a network drop needs a fresh one.
    */
-  resolveUrl?: (track: PlayerTrack) => Promise<string | null>
+  resolve?: StreamResolver
+  /**
+   * The listener's chosen level. Pass a shared `QualityPreference` to keep one
+   * setting across surfaces, or a bare level to start from.
+   */
+  quality?: QualityPreference | AudioQuality
   /**
    * OS media integration for hosts Chromium does not publish to (Linux MPRIS).
    * The renderer passes `window.quickplay.media`; omit it on other platforms.
@@ -59,6 +85,15 @@ export interface Player {
   setMuted(muted: boolean): void
   setRepeat(mode: RepeatMode): void
   setShuffle(enabled: boolean): void
+  /** The listener's selected level, and what the current stream actually is. */
+  getQuality(): QualityOutcome | null
+  /** The level preference object shared with the settings surface. */
+  readonly quality: QualityPreference
+  /**
+   * Changes the selected level. The current track is re-resolved at the new
+   * level and playback continues from the same position.
+   */
+  setQuality(quality: AudioQuality): Promise<void>
   /** Stops playback and clears the queue. */
   stop(): void
   /** Releases the audio element. The player is unusable afterwards. */
@@ -83,6 +118,9 @@ export function createPlayer(options: PlayerOptions = {}): Player {
 
   const queue = createQueue(options)
   const listeners = new Set<PlayerListener>()
+  const quality = typeof options.quality === 'object' && options.quality !== null
+    ? options.quality
+    : createQualityPreference({ initial: options.quality })
 
   let status: PlayerStatus = 'idle'
   let track: PlayerTrack | null = null
@@ -91,6 +129,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   let volume = clamp(options.volume ?? 1)
   let muted = false
   let error: string | null = null
+  let outcome: QualityOutcome | null = null
   let destroyed = false
   let retries = 0
   let stream: StreamHandle | null = null
@@ -138,6 +177,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       muted,
       activeId: track?.id ?? null,
       error,
+      quality: outcome,
     }
   }
 
@@ -209,9 +249,22 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     track = next
     position = 0
     duration = next.duration ?? 0
+    outcome = null
     setStatus('loading')
+
+    // Everything goes through the resolver: it is the only thing that knows the
+    // selected level, and it also hands back what the provider really served.
+    const resolved = options.resolve
+      ? await resolveTrack(next, quality.get())
+      : { url: next.url }
+    if (current !== generation)
+      return
+    if (!resolved?.url) {
+      fail('stream url unavailable')
+      return
+    }
     releaseStream()
-    await attach(next.url, current)
+    await attach(resolved.url, current)
     if (current !== generation)
       return
     try {
@@ -222,11 +275,36 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     catch (reason) {
       // A rejected play is usually an expired signature rather than a broken
       // element, so give the host one chance to resolve a fresh url.
-      if (options.resolveUrl)
+      if (options.resolve)
         await recover()
       else
         fail(reason)
     }
+  }
+
+  /**
+   * Resolves a stream and records the outcome.
+   *
+   * The snapshot must carry both the requested and delivered levels: a provider
+   * that silently capped the request is exactly the case a quality badge exists
+   * to show, so this never assumes they match.
+   */
+  async function resolveTrack(target: PlayerTrack, requested: AudioQuality): Promise<ResolvedStream | null> {
+    if (!options.resolve)
+      return { url: target.url }
+    const resolved = await options.resolve(target, requested).catch(() => null)
+    if (!resolved?.url) {
+      outcome = null
+      return null
+    }
+    outcome = {
+      requested,
+      delivered: resolved.delivered ?? requested,
+      bitrateKbps: resolved.bitrateKbps ?? null,
+      format: resolved.format ?? null,
+      available: resolved.available ?? [],
+    }
+    return resolved
   }
 
   function cancelRefill() {
@@ -278,7 +356,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
    * resume at the position the listener had reached.
    */
   async function recover(): Promise<void> {
-    if (destroyed || !track || !options.resolveUrl || recovering)
+    if (destroyed || !track || !options.resolve || recovering)
       return
     if (retries >= MAX_RETRIES) {
       fail('stream failed')
@@ -289,16 +367,17 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     generation += 1
     const current = generation
     const resumeAt = position
+    const target = track
     try {
-      const fresh = await options.resolveUrl(track)
+      const fresh = await resolveTrack(target, quality.get())
       if (current !== generation || destroyed)
         return
-      if (!fresh) {
+      if (!fresh?.url) {
         fail('stream url unavailable')
         return
       }
       releaseStream()
-      const handle = await openStream(audio, fresh, { onFatal: () => void recover() })
+      const handle = await openStream(audio, fresh.url, { onFatal: () => void recover() })
       if (current !== generation) {
         handle.destroy()
         return
@@ -315,6 +394,60 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     }
     finally {
       recovering = false
+    }
+  }
+
+  /**
+   * Switches level mid-track.
+   *
+   * The stream is re-resolved rather than re-buffered at the same url, because
+   * a different level is a different file on the provider's side. Playback
+   * resumes at the same position and the paused/playing state is preserved, so
+   * a listener switching quality does not lose their place or their pause.
+   */
+  async function changeQuality(next: AudioQuality): Promise<void> {
+    const before = quality.get()
+    quality.set(next)
+    if (quality.get() === before)
+      return
+    emit()
+    if (!track || !options.resolve)
+      return
+    const resumeAt = position
+    const wasPlaying = status === 'playing' || status === 'loading'
+    generation += 1
+    const current = generation
+    cancelRefill()
+    error = null
+    setStatus('loading')
+    const resolved = await resolveTrack(track, quality.get())
+    if (current !== generation || destroyed)
+      return
+    if (!resolved?.url) {
+      // Keeping the previous stream would mean silently ignoring the request,
+      // so this surfaces as an error the caller can react to.
+      fail('quality unavailable')
+      return
+    }
+    releaseStream()
+    await attach(resolved.url, current)
+    if (current !== generation)
+      return
+    if (resumeAt > 0)
+      audio.currentTime = resumeAt
+    position = resumeAt
+    if (!wasPlaying) {
+      setStatus('paused')
+      emit()
+      return
+    }
+    try {
+      await audio.play()
+      if (status === 'loading') setStatus('playing')
+      scheduleRefill()
+    }
+    catch (reason) {
+      fail(reason)
     }
   }
 
@@ -342,6 +475,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     position = 0
     duration = 0
     error = null
+    outcome = null
     setStatus('idle')
     emit()
   }
@@ -458,6 +592,9 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       queue.setShuffle(enabled)
       emit()
     },
+    getQuality: () => outcome,
+    quality,
+    setQuality: changeQuality,
     stop,
     destroy() {
       destroyed = true
