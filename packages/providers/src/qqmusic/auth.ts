@@ -1,22 +1,22 @@
 /**
- * QQ QR code login flow.
+ * QQ Music app QR login.
  *
- * The flow talks directly to QQ's identity endpoints (ptlogin2) and then
- * exchanges the OAuth code for a QQ Music session through
- * `QQConnectLogin.LoginServer.QQLogin`. It mirrors the reference
- * implementation used by the community qq-music libraries:
+ * The code is created for the QQ Music app (not the QQ messenger ptlogin
+ * page). Status is pushed over MQTT, then exchanged for a session:
  *
- * 1. GET ssl.ptlogin2.qq.com/ptqrshow           -> QR image + `qrsig` cookie
- * 2. poll ssl.ptlogin2.qq.com/ptqrlogin          -> ptuiCB status codes
- *    (66 waiting, 67 scanned, 65 expired, 68 refused, 0 done)
- * 3. GET ssl.ptlogin2.graph.qq.com/check_sig     -> `p_skey` cookie
- * 4. POST graph.qq.com/oauth2.0/authorize        -> OAuth `code` in Location
- * 5. musicu.fcg QQConnectLogin.LoginServer/QQLogin -> QQ Music credential
+ * 1. POST music.login.LoginServer.CreateQRCode as the PC client
+ *    (ct 19 / cv 2201) -> PNG + qrcodeID. Other client types scan as a
+ *    plain link and never open the in-app login confirm.
+ * 2. MQTT subscribe management.qrcode_login/{qrcodeID}
+ *    scanned / canceled / timeout / cookies
+ * 3. POST music.login.LoginServer.Login (tmeLoginType 6) with the
+ *    qqmusic_uin / qqmusic_key cookies from the push
  */
 
+import { credentialToCookieHeader, type QQMusicCredential } from './credential'
 import { CookieJar, createHttpAgent, musicuCall, QQMusicApiError } from './http'
-import type { QQMusicCredential } from './credential'
-import { asObject, asString, bytesToBase64, hash33 } from './utils'
+import { openQrMqtt, type QrMqttSession } from './mqtt'
+import { asNumber, asObject, asString, decodeBase64Utf8, hash33, type Json } from './utils'
 
 export type QQMusicQrEvent = 'waiting' | 'scanned' | 'done' | 'expired' | 'refused'
 
@@ -42,118 +42,250 @@ export interface QrLoginWaitOptions {
   timeoutMs?: number
 }
 
-const QR_SHOW_URL = 'https://ssl.ptlogin2.qq.com/ptqrshow'
-const QR_LOGIN_URL = 'https://ssl.ptlogin2.qq.com/ptqrlogin'
-const CHECK_SIG_URL = 'https://ssl.ptlogin2.graph.qq.com/check_sig'
-const OAUTH_AUTHORIZE_URL = 'https://graph.qq.com/oauth2.0/authorize'
-const PTLOGIN_REFERER = 'https://xui.ptlogin2.qq.com/'
+interface LoginOptions {
+  timeoutMs?: number
+  fetchImpl?: typeof fetch
+}
 
-/** ptuiCB status code -> login event. */
-function mapStatusCode(code: number): QQMusicQrEvent {
-  switch (code) {
-    case 0:
-      return 'done'
-    case 67:
-      return 'scanned'
-    case 65:
-      return 'expired'
-    case 68:
-      return 'refused'
-    default:
-      return 'waiting'
+function cookieValue(cookies: Json, name: string): string | null {
+  return asString(asObject(cookies[name]).value)
+}
+
+/** QQ Music often stores the display name as base64 UTF-8. */
+function displayName(value: unknown): string | undefined {
+  const text = asString(value)?.trim()
+  if (!text) return undefined
+  if (/^[A-Za-z0-9+/]+={0,2}$/.test(text) && text.length % 4 === 0) {
+    const decoded = decodeBase64Utf8(text)?.replace(/\u0000/g, '').trim()
+    if (
+      decoded &&
+      !decoded.includes('\uFFFD') &&
+      /^[\p{L}\p{N}\p{P}\p{Zs}\p{M}\p{Extended_Pictographic}]+$/u.test(decoded)
+    ) {
+      return decoded.slice(0, 64)
+    }
+  }
+  return text.slice(0, 64)
+}
+
+function pickNick(record: Json): string | undefined {
+  const info = asObject(record.info)
+  const user = asObject(record.user)
+  const creator = asObject(record.creator)
+  const candidates = [
+    record.nick,
+    record.nickname,
+    record.nickName,
+    info.nick,
+    info.nickname,
+    user.nick,
+    user.nickname,
+    creator.nick,
+  ]
+  for (const candidate of candidates) {
+    const name = displayName(candidate)
+    if (name) return name
+  }
+  return undefined
+}
+
+function nicknameFrom(payload: Json): string | undefined {
+  const direct = pickNick(payload)
+  if (direct) return direct
+  const cookies = asObject(payload.cookies)
+  for (const key of ['nick', 'nickname', 'qm_nick', 'qqmusic_nick']) {
+    const name = displayName(cookieValue(cookies, key))
+    if (name) return name
+  }
+  return undefined
+}
+
+/**
+ * Read the account display name for a saved session. Login's own payload
+ * often leaves `nick` empty; the profile call is what actually carries it.
+ */
+export async function fetchQQMusicNickname(
+  credential: QQMusicCredential,
+  options: LoginOptions = {},
+): Promise<string | undefined> {
+  const timeoutMs = options.timeoutMs ?? 15000
+  try {
+    const data = asObject(
+      await musicuCall(
+        {module: 'music.UserInfo.userInfoServer', method: 'GetLoginUserInfo', param: {}},
+        {
+          credential,
+          commOverride: {tmeLoginType: credential.loginType ?? 6},
+          timeoutMs,
+          fetchImpl: options.fetchImpl,
+        },
+      ),
+    )
+    const nick = pickNick(data)
+    if (nick) return nick
+  } catch {
+    // The profile page is the fallback.
+  }
+
+  try {
+    const http = createHttpAgent(new CookieJar(), {fetchImpl: options.fetchImpl, timeoutMs})
+    const response = await http.get(
+      'https://c6.y.qq.com/rsc/fcgi-bin/fcg_get_profile_homepage.fcg',
+      {
+        g_tk: hash33(credential.musickey, 5381),
+        format: 'json',
+        inCharset: 'utf-8',
+        outCharset: 'utf-8',
+        notice: 0,
+        cid: 205360838,
+        needNewCode: 0,
+        loginUin: credential.uin,
+        hostUin: 0,
+        userid: credential.uin,
+        reqfrom: 1,
+      },
+      {cookie: credentialToCookieHeader(credential), headers: {Referer: 'https://y.qq.com/'}},
+    )
+    if (!response.ok) return undefined
+    const payload = asObject(await response.json())
+    return pickNick(asObject(payload.data)) ?? pickNick(payload)
+  } catch {
+    return undefined
   }
 }
 
+/** QQ sometimes prefixes the account id cookie with `o`. */
+function accountId(uin: string): string {
+  if (uin.startsWith('o') && /^\d+$/.test(uin.slice(1))) return uin.slice(1)
+  return uin
+}
+
+function musicidParam(uin: string): number | string {
+  if (/^\d+$/.test(uin) && Number.isSafeInteger(Number(uin))) return Number(uin)
+  return uin
+}
+
+function credentialFromLogin(data: Json, uin: string): QQMusicCredential {
+  const nested = asObject(data.data)
+  const source = asString(data.musickey) ? data : nested
+  const musicid = asString(source.musicid) ?? asString(source.str_musicid) ?? uin
+  const musickey = asString(source.musickey)
+  if (!musickey) throw new QQMusicApiError(-1, 'Login response is missing musickey')
+  const credential: QQMusicCredential = {
+    uin: musicid,
+    musickey,
+    loginType: asNumber(source.loginType) ?? 6,
+    createdAt: Date.now(),
+  }
+  const openid = asString(source.openid)
+  const unionid = asString(source.unionid)
+  const refreshKey = asString(source.refresh_key)
+  const accessToken = asString(source.access_token)
+  const expiredIn = asNumber(source.keyExpiresIn) ?? asNumber(source.expired_in)
+  if (openid) credential.openid = openid
+  if (unionid) credential.unionid = unionid
+  if (refreshKey) credential.refreshKey = refreshKey
+  if (accessToken) credential.accessToken = accessToken
+  if (expiredIn !== null) credential.expiredIn = expiredIn
+  return credential
+}
+
+function pngBase64(qrcode: string): string {
+  const comma = qrcode.indexOf(',')
+  return comma >= 0 ? qrcode.slice(comma + 1) : qrcode
+}
+
 export class QQMusicQrLogin {
-  private readonly jar = new CookieJar()
-  private readonly http
   private readonly timeoutMs: number
-  private qrsig: string | null = null
+  private readonly fetchImpl: typeof fetch | undefined
+  private generation = 0
+  private qrcodeId: string | null = null
+  private session: QrMqttSession | null = null
+  private latest: QQMusicQrResult = {event: 'waiting'}
+  private failure: Error | null = null
+  private expiresAt = 0
+  private loginTask: Promise<void> | null = null
 
-  constructor(options: {timeoutMs?: number; fetchImpl?: typeof fetch} = {}) {
-    this.http = createHttpAgent(this.jar, {fetchImpl: options.fetchImpl})
+  constructor(options: LoginOptions = {}) {
     this.timeoutMs = options.timeoutMs ?? 15000
+    this.fetchImpl = options.fetchImpl
   }
 
-  /** Fetch a fresh QR code; discards any previous session. */
+  /** Stop the QR channel. Safe to call more than once. */
+  close(): void {
+    this.generation += 1
+    this.stopSocket()
+  }
+
+  /** Fetch a fresh QQ Music QR code and start watching it. */
   async getQrCode(): Promise<QQMusicQrCode> {
-    this.jar.clear()
-    this.qrsig = null
-    const response = await this.http.get(
-      QR_SHOW_URL,
-      {
-        appid: 716027609,
-        e: 2,
-        l: 'M',
-        s: 3,
-        d: 72,
-        v: 4,
-        t: Math.random(),
-        daid: 383,
-        pt_3rd_aid: 100497308,
-      },
-      {headers: {Referer: PTLOGIN_REFERER}, timeoutMs: this.timeoutMs},
+    this.close()
+    const generation = this.generation
+    this.failure = null
+    this.latest = {event: 'waiting'}
+    this.loginTask = null
+    this.qrcodeId = null
+
+    const data = asObject(
+      await musicuCall(
+        {
+          module: 'music.login.LoginServer',
+          method: 'CreateQRCode',
+          param: {tmeAppID: 'qqmusic', ct: 19, cv: 2201},
+        },
+        {
+          commOverride: {ct: 19, cv: 2201},
+          timeoutMs: this.timeoutMs,
+          fetchImpl: this.fetchImpl,
+        },
+      ),
     )
-    if (!response.ok) {
-      throw new QQMusicApiError(response.status, `ptqrshow HTTP ${response.status}`)
-    }
-    const qrsig = this.jar.get('qrsig')
-    if (!qrsig) {
-      throw new QQMusicApiError(-1, 'ptqrshow did not return a qrsig cookie')
-    }
-    this.qrsig = qrsig
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    return {imageBase64: bytesToBase64(bytes), mimeType: 'image/png'}
+    if (generation !== this.generation) throw new QQMusicApiError(-1, 'QQ Music login was cancelled')
+
+    const qrcode = asString(data.qrcode)
+    const qrcodeId = asString(data.qrcodeID)
+    if (!qrcode || !qrcodeId) throw new QQMusicApiError(-1, 'CreateQRCode did not return a QR code')
+
+    this.qrcodeId = qrcodeId
+    const expiresIn = asNumber(data.expiresIn) ?? 900
+    this.expiresAt = Date.now() + expiresIn * 1000
+    this.session = openQrMqtt(qrcodeId, {
+      onPush: (push) => {
+        if (generation !== this.generation) return
+        this.handlePush(push.type, asObject(push.payload))
+      },
+      onError: (error) => {
+        if (generation !== this.generation || this.failure) return
+        this.failure = error
+      },
+      onClose: () => {
+        if (generation !== this.generation || this.failure) return
+        const event = this.latest.event
+        if (event === 'done' || event === 'expired' || event === 'refused' || this.loginTask) return
+        this.failure = new QQMusicApiError(-1, 'QQ Music QR channel closed')
+      },
+    })
+    return {imageBase64: pngBase64(qrcode), mimeType: 'image/png'}
   }
 
-  /** Poll the QR status once. Must be called after `getQrCode`. */
+  /**
+   * Read the latest QR status. The channel pushes updates; this does not
+   * send another request. Must be called after `getQrCode`.
+   */
   async check(): Promise<QQMusicQrResult> {
-    if (!this.qrsig) {
+    if (!this.qrcodeId) {
       throw new QQMusicApiError(-1, 'QR code has not been requested yet; call getQrCode() first')
     }
-    const response = await this.http.get(
-      QR_LOGIN_URL,
-      {
-        u1: 'https://graph.qq.com/oauth2.0/login_jump',
-        ptqrtoken: hash33(this.qrsig),
-        ptredirect: 0,
-        h: 1,
-        t: 1,
-        g: 1,
-        from_ui: 1,
-        ptlang: 2052,
-        action: `0-0-${Date.now()}`,
-        js_ver: 20102616,
-        js_type: 1,
-        pt_uistyle: 40,
-        aid: 716027609,
-        daid: 383,
-        pt_3rd_aid: 100497308,
-        has_onekey: 1,
-      },
-      {headers: {Referer: PTLOGIN_REFERER}, timeoutMs: this.timeoutMs},
-    )
-    if (!response.ok) {
-      throw new QQMusicApiError(response.status, `ptqrlogin HTTP ${response.status}`)
+    if (this.failure) throw this.failure
+    if (
+      (this.latest.event === 'waiting' || this.latest.event === 'scanned') &&
+      this.expiresAt > 0 &&
+      Date.now() > this.expiresAt
+    ) {
+      this.latest = {event: 'expired'}
+      this.stopSocket()
     }
-    const text = await response.text()
-    const statusMatch = /ptuiCB\((.+?)\)/.exec(text)
-    if (!statusMatch) {
-      throw new QQMusicApiError(-1, 'ptqrlogin response could not be parsed')
-    }
-    const args = [...statusMatch[1].matchAll(/'((?:\\.|[^'])*)'/g)].map((match) => match[1])
-    const code = Number.parseInt(args[0] ?? '', 10)
-    if (!Number.isFinite(code)) {
-      throw new QQMusicApiError(-1, 'ptqrlogin returned an invalid status code')
-    }
-    const event = mapStatusCode(code)
-    const result: QQMusicQrResult = {event}
-    if (args[4]) result.nickname = args[4]
-    if (event !== 'done') return result
-
-    const redirectUrl = args[2] ?? ''
-    result.credential = await this.authorizeWithSigx(redirectUrl)
-    return result
+    return this.latest
   }
 
   /**
@@ -178,98 +310,87 @@ export class QQMusicQrLogin {
     throw new QQMusicApiError(-1, 'QR login timed out')
   }
 
-  /** Complete the authorization chain using the ptsigx redirect URL. */
-  private async authorizeWithSigx(redirectUrl: string): Promise<QQMusicCredential> {
-    const ptsigx = /(?:\?|&)ptsigx=([^&]+)/.exec(redirectUrl)?.[1]
-    const uin = /(?:\?|&)uin=([^&]+)/.exec(redirectUrl)?.[1]
-    if (!ptsigx || !uin) {
-      throw new QQMusicApiError(-1, 'ptqrlogin response is missing ptsigx/uin')
-    }
+  private stopSocket(): void {
+    this.session?.close()
+    this.session = null
+  }
 
-    // Exchange the one-time signature for the ptlogin session cookies (p_skey).
-    const checkSigResponse = await this.http.get(
-      CHECK_SIG_URL,
-      {
-        uin,
-        pttype: 1,
-        service: 'ptqrlogin',
-        nodirect: 0,
-        ptsigx,
-        s_url: 'https://graph.qq.com/oauth2.0/login_jump',
-        ptlang: 2052,
-        ptredirect: 100,
-        aid: 716027609,
-        daid: 383,
-        j_later: 0,
-        low_login_hour: 0,
-        regmaster: 0,
-        pt_login_type: 3,
-        pt_aid: 0,
-        pt_aaid: 16,
-        pt_light: 0,
-        pt_3rd_aid: 100497308,
-      },
-      {headers: {Referer: PTLOGIN_REFERER}, redirect: 'manual', timeoutMs: this.timeoutMs},
-    )
-    await checkSigResponse.arrayBuffer().catch(() => null)
-    const pSkey = this.jar.get('p_skey')
-    if (!pSkey) {
-      throw new QQMusicApiError(-1, 'check_sig did not return a p_skey cookie')
+  private handlePush(type: string, payload: Json): void {
+    if (type === 'scanned') {
+      if (this.latest.event === 'waiting') {
+        const nickname = nicknameFrom(payload)
+        this.latest = nickname ? {event: 'scanned', nickname} : {event: 'scanned'}
+      }
+      return
     }
-
-    // Ask QQ Connect for an OAuth code scoped to QQ Music (appid 100497308).
-    const authorizeResponse = await this.http.postForm(
-      OAUTH_AUTHORIZE_URL,
-      {
-        response_type: 'code',
-        client_id: 100497308,
-        redirect_uri: 'https://y.qq.com/portal/wx_redirect.html?login_type=1&surl=https://y.qq.com/',
-        scope: 'get_user_info,get_app_friends',
-        state: 'state',
-        switch: '',
-        from_ptlogin: 1,
-        src: 1,
-        update_auth: 1,
-        openapi: '1010_1030',
-        g_tk: hash33(pSkey, 5381),
-        auth_time: Date.now(),
-        ui: crypto.randomUUID(),
-      },
-      {redirect: 'manual', timeoutMs: this.timeoutMs},
-    )
-    const location = authorizeResponse.headers.get('Location') ?? ''
-    const code = /(?:\?|&)code=([^&]+)/.exec(location)?.[1]
-    if (!code) {
-      throw new QQMusicApiError(-1, 'oauth authorize response is missing the code parameter')
+    if (type === 'canceled') {
+      this.latest = {event: 'refused'}
+      this.stopSocket()
+      return
     }
+    if (type === 'timeout') {
+      this.latest = {event: 'expired'}
+      this.stopSocket()
+      return
+    }
+    if (type === 'loginFailed') {
+      this.failure = new QQMusicApiError(-1, 'QQ Music login failed')
+      this.stopSocket()
+      return
+    }
+    if (type === 'cookies' && !this.loginTask) {
+      this.loginTask = this.exchange(payload)
+    }
+  }
 
-    // Exchange the OAuth code for the QQ Music session credential.
+  private async exchange(payload: Json): Promise<void> {
+    const generation = this.generation
+    try {
+      const signedIn = await this.loginWithCookies(payload)
+      if (generation !== this.generation) return
+      const nickname = signedIn.nickname ?? nicknameFrom(payload)
+      this.latest = nickname
+        ? {event: 'done', credential: signedIn.credential, nickname}
+        : {event: 'done', credential: signedIn.credential}
+      this.stopSocket()
+    } catch (error) {
+      if (generation !== this.generation) return
+      this.failure = error instanceof Error ? error : new QQMusicApiError(-1, 'QQ Music login failed')
+      this.stopSocket()
+    }
+  }
+
+  private async loginWithCookies(payload: Json): Promise<{credential: QQMusicCredential; nickname?: string}> {
+    const cookies = asObject(payload.cookies)
+    const rawUin = cookieValue(cookies, 'qqmusic_uin')
+    const token = cookieValue(cookies, 'qqmusic_key')
+    if (!rawUin || !token || !this.qrcodeId) {
+      throw new QQMusicApiError(-1, 'QQ Music login is missing account cookies')
+    }
+    const uin = accountId(rawUin)
+    // The ticket was issued for the PC client (ct 19). g_tk has to be hashed
+    // from that same ticket, otherwise Login answers 1000 and the session
+    // never lands.
     const data = asObject(
       await musicuCall(
-        {module: 'QQConnectLogin.LoginServer', method: 'QQLogin', param: {code}},
-        {commOverride: {tmeLoginType: 2}, timeoutMs: this.timeoutMs},
+        {
+          module: 'music.login.LoginServer',
+          method: 'Login',
+          param: {musicid: musicidParam(uin), qrCodeID: this.qrcodeId, token},
+        },
+        {
+          credential: {uin, musickey: token, loginType: 6},
+          commOverride: {ct: 19, cv: 2201, tmeLoginType: 6},
+          timeoutMs: this.timeoutMs,
+          fetchImpl: this.fetchImpl,
+        },
       ),
     )
-    const dataCode = typeof data.code === 'number' ? data.code : -1
-    if (dataCode !== 0) {
-      throw new QQMusicApiError(dataCode, 'QQLogin failed')
-    }
-    const musicid = asString(data.musicid)
-    const musickey = asString(data.musickey)
-    if (!musicid || !musickey) {
-      throw new QQMusicApiError(dataCode, 'QQLogin response is missing musicid/musickey')
-    }
-    const credential: QQMusicCredential = {
-      uin: musicid,
-      musickey,
-      loginType: 2,
-      createdAt: Date.now(),
-    }
-    if (typeof data.openid === 'string') credential.openid = data.openid
-    if (typeof data.unionid === 'string') credential.unionid = data.unionid
-    if (typeof data.refresh_key === 'string') credential.refreshKey = data.refresh_key
-    if (typeof data.access_token === 'string') credential.accessToken = data.access_token
-    if (typeof data.expired_in === 'number') credential.expiredIn = data.expired_in
-    return credential
+    const credential = credentialFromLogin(data, uin)
+    const nickname = pickNick(data) ?? nicknameFrom(payload) ?? await fetchQQMusicNickname(credential, {
+      timeoutMs: this.timeoutMs,
+      fetchImpl: this.fetchImpl,
+    })
+    return {credential, nickname}
   }
 }

@@ -4,11 +4,11 @@
  * Two request flavors live here:
  * - `musicuRequest`: POST to `u.y.qq.com/cgi-bin/musicu.fcg` with the web
  *   `comm` envelope (no zzc signature needed on the web platform).
- * - plain GET/POST helpers used by the QR login flow and fcgi endpoints.
+ * - plain GET/POST helpers used by fcgi endpoints.
  */
 
 import { credentialToCookieHeader, type QQMusicCredential } from './credential'
-import { asNumber, asObject, DEFAULT_USER_AGENT, hash33, type Json } from './utils'
+import { asNumber, asObject, asString, DEFAULT_USER_AGENT, hash33, type Json } from './utils'
 
 export const MUSICU_URL = 'https://u.y.qq.com/cgi-bin/musicu.fcg'
 
@@ -207,7 +207,11 @@ export async function musicuRequest(
       const entry = asObject(payload[`req_${index}`])
       const code = asNumber(entry.code) ?? -1
       if (code !== 0) {
-        throw new QQMusicApiError(code, typeof entry.message === 'string' ? entry.message : 'request failed')
+        const data = asObject(entry.data)
+        const detail = [entry.message, data.errMsg, data.errtip, data.errTip2]
+          .map((value) => asString(value)?.trim() ?? '')
+          .find((value) => value.length > 0)
+        throw new QQMusicApiError(code, detail || 'request failed')
       }
       return entry.data
     })

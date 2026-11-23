@@ -11,7 +11,7 @@ export * from './credential'
 export * from './utils'
 export {CookieJar, createHttpAgent, musicuCall, musicuRequest, QQMusicApiError, MUSICU_URL} from './http'
 export type {CgiCall, HttpAgent, HttpAgentOptions, HttpRequestOptions} from './http'
-export {QQMusicQrLogin} from './auth'
+export {fetchQQMusicNickname, QQMusicQrLogin} from './auth'
 export type {QQMusicQrCode, QQMusicQrEvent, QQMusicQrResult, QrLoginWaitOptions} from './auth'
 export {
   QQMusicClient,
