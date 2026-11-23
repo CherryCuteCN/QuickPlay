@@ -85,7 +85,7 @@
     "more": "Next batch",
     "hint": "Tab switches category",
     "progress": "{shown} / {total}",
-    "membership": "VIP",
+    "membership": "Premium",
     "kindsLabel": "Categories",
     "kinds": {
       "song": "Songs",
