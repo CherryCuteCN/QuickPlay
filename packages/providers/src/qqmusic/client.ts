@@ -136,6 +136,10 @@ export class QQMusicClient {
     return songApi.getSongInfo(this.context(), songmid)
   }
 
+  /**
+   * Lyric for a song. `lines` are the original text plus the translation
+   * (when QQ has a second language) aligned on the same timestamp, in seconds.
+   */
   async getLyric(songmid: string): Promise<QQMusicLyric> {
     return songApi.getLyric(this.context(), songmid)
   }
