@@ -41,18 +41,27 @@ export function canvasColor(): string {
   return nativeTheme.shouldUseDarkColors ? '#09090b' : '#ffffff'
 }
 
-export function syncSettingsMaterial(win: BrowserWindow): void {
+export interface GlassWindows {
+  settings: BrowserWindow | null
+  search: BrowserWindow | null
+}
+
+export function syncGlass(win: BrowserWindow): void {
   if (win.isDestroyed())
     return
-  const dark = nativeTheme.shouldUseDarkColors
   // An appearance change drops the vibrancy / acrylic layer. Set it again or
   // the dark wash paints on an opaque window.
   if (process.platform === 'darwin')
     win.setVibrancy(MAC_VIBRANCY)
   if (process.platform === 'win32')
     win.setBackgroundMaterial('acrylic')
-  if (process.platform !== 'darwin')
-    win.setTitleBarOverlay(titleBarOverlay(dark))
+}
+
+export function syncSettingsMaterial(win: BrowserWindow): void {
+  syncGlass(win)
+  if (win.isDestroyed() || process.platform === 'darwin')
+    return
+  win.setTitleBarOverlay(titleBarOverlay(nativeTheme.shouldUseDarkColors))
 }
 
 export function restoreChrome(): void {
@@ -68,7 +77,7 @@ export function titleBarOverlay(dark: boolean): Electron.TitleBarOverlay {
   }
 }
 
-export function installChrome(settingsWindow: () => BrowserWindow | null): void {
+export function installChrome(glassWindows: () => GlassWindows): void {
   if (chromeChannelReady)
     return
   chromeChannelReady = true
@@ -89,9 +98,10 @@ export function installChrome(settingsWindow: () => BrowserWindow | null): void 
   })
 
   nativeTheme.on('updated', () => {
-    const win = settingsWindow()
-    if (!win || win.isDestroyed())
-      return
-    syncSettingsMaterial(win)
+    const { settings, search } = glassWindows()
+    if (settings && !settings.isDestroyed())
+      syncSettingsMaterial(settings)
+    if (search && !search.isDestroyed())
+      syncGlass(search)
   })
 }

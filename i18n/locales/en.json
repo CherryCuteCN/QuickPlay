@@ -33,7 +33,8 @@
       "resetOne": "Restore the default shortcut for {name}",
       "unregistered": "The system did not accept this shortcut",
       "actions": {
-        "openSettings": "Open Settings"
+        "openSettings": "Open Settings",
+        "openSearch": "Open Search"
       },
       "conflict": "{keys} is already used by {name}",
       "reasons": {
@@ -70,6 +71,16 @@
     },
     "about": {
       "title": "About"
+    }
+  },
+  "search": {
+    "title": "Search",
+    "label": "Search",
+    "placeholder": "Search songs, artists, or albums",
+    "empty": "No matching songs",
+    "failed": "Search is unavailable right now",
+    "providers": {
+      "qqmusic": "QQ Music"
     }
   }
 }

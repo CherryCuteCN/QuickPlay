@@ -33,7 +33,8 @@
       "resetOne": "恢复{name}的默认快捷键",
       "unregistered": "系统没有接受这个快捷键",
       "actions": {
-        "openSettings": "打开设置"
+        "openSettings": "打开设置",
+        "openSearch": "打开搜索"
       },
       "conflict": "{keys} 与「{name}」冲突",
       "reasons": {
@@ -70,6 +71,16 @@
     },
     "about": {
       "title": "关于"
+    }
+  },
+  "search": {
+    "title": "搜索",
+    "label": "搜索",
+    "placeholder": "搜索歌曲、歌手或专辑",
+    "empty": "没有找到相关歌曲",
+    "failed": "暂时无法搜索",
+    "providers": {
+      "qqmusic": "QQ音乐"
     }
   }
 }

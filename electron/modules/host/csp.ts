@@ -2,16 +2,20 @@ import { session } from 'electron'
 import { devServerUrl } from './url.js'
 
 // The static Nuxt output inlines its hydration payload, the color-mode script
-// and a style tag, so inline script/style have to stay allowed. Everything else
-// is locked to the app scheme: no remote origins, no plugins, no framing.
+// and a style tag, so inline script/style have to stay allowed. Remote image
+// hosts are limited to album art. Everything else stays on the app scheme:
+// no remote scripts, no plugins, no framing.
 // `unsafe-eval` is deliberately absent — nothing in `.output/public` uses it, and
 // allowing it would re-trigger Electron's insecure-CSP warning.
+// Search covers are loaded straight from QQ Music's image CDN.
+const ARTWORK_ORIGINS = 'https://y.gtimg.cn https://y.qq.com'
+
 export const CONTENT_SECURITY_POLICY = [
   'default-src \'self\'',
   'script-src \'self\' \'unsafe-inline\'',
   'style-src \'self\' \'unsafe-inline\'',
   'font-src \'self\' data:',
-  'img-src \'self\' data: blob:',
+  `img-src 'self' data: blob: ${ARTWORK_ORIGINS}`,
   'media-src \'self\'',
   'connect-src \'self\'',
   'object-src \'none\'',
@@ -32,7 +36,7 @@ function devContentSecurityPolicy(): string {
     `script-src 'self' 'unsafe-inline' ${local.join(' ')}`,
     `style-src 'self' 'unsafe-inline' ${local.join(' ')}`,
     'font-src \'self\' data:',
-    `img-src 'self' data: blob: ${local.join(' ')}`,
+    `img-src 'self' data: blob: ${ARTWORK_ORIGINS} ${local.join(' ')}`,
     'media-src \'self\'',
     `connect-src 'self' ${local.join(' ')} ${sockets.join(' ')}`,
     'object-src \'none\'',

@@ -4,6 +4,9 @@
 export const SHORTCUT_CATALOG = [
   // Two modifiers, and S is on the home row. O is the same shape if S is taken.
   { id: 'openSettings', accelerator: 'CommandOrControl+Alt+S', fallback: 'CommandOrControl+Alt+O' },
+  // Shift+Space stays clear of Spotlight (Command+Space) and the Windows
+  // window menu (Alt+Space). K is the same shape if Space is taken.
+  { id: 'openSearch', accelerator: 'CommandOrControl+Shift+Space', fallback: 'CommandOrControl+Alt+K' },
 ] as const satisfies readonly { id: string, accelerator: string, fallback: string }[]
 
 export type ShortcutId = (typeof SHORTCUT_CATALOG)[number]['id']

@@ -31,6 +31,10 @@ export function clientBundleIcons(): string[] {
     ...THEME_OPTIONS.map(option => option.icon),
     // Rendered by the language settings page for the selected row.
     'i-lucide-check',
+    // Search palette. The packaged CSP blocks the Iconify API, so these
+    // have to ship in the client bundle too.
+    'i-lucide-search',
+    'i-lucide-music',
   ]
   return [...new Set(names.map(toIconifyName))]
 }

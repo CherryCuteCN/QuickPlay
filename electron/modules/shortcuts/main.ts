@@ -16,6 +16,7 @@ import {
 } from '../../../shared/shortcuts.js'
 import { SHORTCUTS_LIST, SHORTCUTS_RESET, SHORTCUTS_SET, SHORTCUTS_SUSPEND } from './contract.js'
 import { readClearedShortcuts, readShortcutMap, writeShortcutMap } from './store.js'
+import { toggleSearchWindow } from '../windows/search.js'
 import { openSettingsWindow } from '../windows/settings.js'
 
 type PublishOpenSettings = (accelerator: string | null) => void
@@ -87,6 +88,8 @@ function adoptDefaults(cleared: readonly ShortcutId[]): void {
 function dispatch(id: ShortcutId): void {
   if (id === 'openSettings')
     openSettingsWindow()
+  if (id === 'openSearch')
+    toggleSearchWindow()
 }
 
 function syncMenu(): void {

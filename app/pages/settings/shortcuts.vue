@@ -58,6 +58,12 @@ function actionName(id: ShortcutId): string {
   switch (id) {
     case 'openSettings':
       return t('settings.shortcuts.actions.openSettings')
+    case 'openSearch':
+      return t('settings.shortcuts.actions.openSearch')
+    default: {
+      const unknown: never = id
+      return unknown
+    }
   }
 }
 

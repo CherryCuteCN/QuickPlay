@@ -2,6 +2,7 @@ import { contextBridge } from 'electron'
 import { installChromePreload } from './modules/chrome/preload.js'
 import { installProvidersPreload } from './modules/providers/preload.js'
 import { installShellPreload } from './modules/shell/preload.js'
+import { installSearchPreload } from './modules/search/preload.js'
 import { installShortcutsPreload } from './modules/shortcuts/preload.js'
 import type { QuickPlayDesktop } from './renderer.js'
 
@@ -20,6 +21,7 @@ const api = {
   setWindowChrome: chrome.setWindowChrome,
   providers: installProvidersPreload(),
   shortcuts: installShortcutsPreload(),
+  search: installSearchPreload(),
 } satisfies QuickPlayDesktop
 
 contextBridge.exposeInMainWorld('quickplay', api)

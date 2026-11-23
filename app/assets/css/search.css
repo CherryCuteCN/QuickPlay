@@ -1,0 +1,335 @@
+/* The palette window is the glass. macOS vibrancy and Windows acrylic sit
+   behind a transparent document. Dark mode adds the same ink wash as settings
+   so type stays readable. Light mode stays clear. */
+html.qp-glass,
+html.qp-glass body,
+html.qp-glass #__nuxt {
+  height: auto;
+  overflow: hidden;
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+html.dark.qp-glass {
+  color-scheme: dark;
+  --ui-bg: transparent;
+  --ui-bg-muted: rgb(255 255 255 / 4%);
+  --ui-bg-elevated: rgb(255 255 255 / 7%);
+  --ui-bg-accented: rgb(255 255 255 / 11%);
+  --ui-border: rgb(255 255 255 / 12%);
+  --ui-border-muted: rgb(255 255 255 / 8%);
+  --ui-text: rgb(236 237 242 / 88%);
+  --ui-text-muted: rgb(188 190 200 / 68%);
+  --ui-text-toned: rgb(214 216 224 / 76%);
+  --ui-text-dimmed: rgb(164 166 176 / 58%);
+  --ui-text-highlighted: #f6f6f8;
+  --ui-primary: #f4f4f5;
+}
+
+.qp-search,
+.qp-search-body,
+.qp-search-field,
+.qp-search-input {
+  /* Keep the hidden macOS title bar from swallowing clicks on the field. */
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.qp-search {
+  background: transparent;
+  color: var(--ui-text-highlighted, #1c1c1e);
+}
+
+html.dark.qp-glass .qp-search {
+  background: linear-gradient(180deg, rgb(8 10 16 / 30%), rgb(6 7 12 / 48%));
+}
+
+.qp-search[data-platform='other'] {
+  background: #f4f4f5;
+}
+
+html.dark.qp-glass .qp-search[data-platform='other'] {
+  background: linear-gradient(180deg, #1c1e28 0%, #111218 100%);
+}
+
+.qp-search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  margin: 10px 12px;
+  padding: 0 8px 0 16px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 58%);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 8%);
+}
+
+html.dark.qp-glass .qp-search-field {
+  background: rgb(255 255 255 / 8%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 14%);
+}
+
+.qp-search-field.is-busy::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  background: linear-gradient(100deg, transparent 32%, rgb(255 255 255 / 42%) 50%, transparent 68%);
+  background-size: 220% 100%;
+  animation: qp-search-sheen 1.05s ease-in-out infinite;
+}
+
+html.dark.qp-glass .qp-search-field.is-busy::after {
+  background: linear-gradient(100deg, transparent 32%, rgb(255 255 255 / 16%) 50%, transparent 68%);
+  background-size: 220% 100%;
+}
+
+.qp-search-field > * {
+  position: relative;
+  z-index: 1;
+}
+
+.qp-search-glyph {
+  position: relative;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  place-items: center;
+  color: var(--ui-text-muted);
+}
+
+.qp-search-glyph-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.qp-search-glyph-icon.is-hidden {
+  opacity: 0;
+}
+
+.qp-search-spin {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid rgb(0 0 0 / 16%);
+  border-top-color: rgb(0 0 0 / 62%);
+  border-radius: 50%;
+  animation: qp-search-spin 0.7s linear infinite;
+}
+
+html.dark.qp-glass .qp-search-spin {
+  border-color: rgb(255 255 255 / 18%);
+  border-top-color: rgb(255 255 255 / 82%);
+}
+
+.qp-search-input {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  flex: 1;
+  height: 48px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.011em;
+  line-height: 1.2;
+  outline: none;
+  appearance: none;
+}
+
+.qp-search-input::placeholder {
+  color: var(--ui-text-muted);
+  font-weight: 400;
+}
+
+.qp-search-panel {
+  overflow: hidden;
+  transition: height 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.qp-search-results {
+  border-top: 1px solid rgb(0 0 0 / 8%);
+  padding: 4px 0 6px;
+  animation: qp-search-reveal 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.dark.qp-glass .qp-search-results {
+  border-top-color: rgb(255 255 255 / 10%);
+}
+
+.qp-search-note {
+  margin: 0;
+  padding: 12px 18px 14px;
+  color: var(--ui-text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.qp-search-list {
+  max-height: 384px;
+  margin: 0;
+  padding: 2px 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(120 120 130 / 40%) transparent;
+}
+
+.qp-search-hit {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: default;
+}
+
+.qp-search-hit.is-active {
+  background: rgb(0 0 0 / 5%);
+}
+
+html.dark.qp-glass .qp-search-hit.is-active {
+  background: rgb(255 255 255 / 8%);
+}
+
+.qp-search-cover {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 5%);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 6%);
+}
+
+html.dark.qp-glass .qp-search-cover {
+  background: rgb(255 255 255 / 6%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%);
+}
+
+.qp-search-cover img {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+}
+
+.qp-search-copy {
+  min-width: 0;
+}
+
+.qp-search-title {
+  display: block;
+  overflow: hidden;
+  color: var(--ui-text-highlighted, #1c1c1e);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qp-search-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 2px;
+  color: var(--ui-text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.qp-search-sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qp-search-source {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--ui-text-dimmed, var(--ui-text-muted));
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.qp-search-mark {
+  display: grid;
+  width: 13px;
+  height: 13px;
+  flex: none;
+  place-items: center;
+}
+
+.qp-search-mark svg {
+  display: block;
+  width: 13px;
+  height: 13px;
+}
+
+.qp-search-time {
+  color: var(--ui-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+}
+
+@keyframes qp-search-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes qp-search-sheen {
+  from {
+    background-position: 120% 0;
+  }
+
+  to {
+    background-position: -120% 0;
+  }
+}
+
+@keyframes qp-search-reveal {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qp-search-panel,
+  .qp-search-results,
+  .qp-search-spin,
+  .qp-search-field.is-busy::after {
+    animation: none;
+    transition: none;
+  }
+}
