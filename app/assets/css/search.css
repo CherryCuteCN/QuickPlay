@@ -1,6 +1,6 @@
 /* The palette window is the glass. macOS vibrancy and Windows acrylic sit
-   behind a transparent document. Dark mode adds the same ink wash as settings
-   so type stays readable. Light mode stays clear. */
+   behind a transparent document. Light mode lays a white frost on top, dark
+   mode the same ink wash as settings, so type stays readable on either. */
 html.qp-glass,
 html.qp-glass body,
 html.qp-glass #__nuxt {
@@ -8,6 +8,22 @@ html.qp-glass #__nuxt {
   overflow: hidden;
   background: transparent !important;
   background-color: transparent !important;
+}
+
+html.qp-glass {
+  color-scheme: light;
+  --ui-bg: transparent;
+  --ui-bg-muted: rgb(22 22 28 / 4%);
+  --ui-bg-elevated: rgb(22 22 28 / 6%);
+  --ui-bg-accented: rgb(22 22 28 / 9%);
+  --ui-border: rgb(22 22 28 / 10%);
+  --ui-border-muted: rgb(22 22 28 / 6%);
+  --ui-text: rgb(28 28 32 / 82%);
+  --ui-text-muted: rgb(60 62 72 / 64%);
+  --ui-text-toned: rgb(40 42 50 / 76%);
+  --ui-text-dimmed: rgb(82 84 94 / 54%);
+  --ui-text-highlighted: #1c1c1e;
+  --ui-primary: #18181b;
 }
 
 html.dark.qp-glass {
@@ -40,12 +56,30 @@ html.dark.qp-glass {
 }
 
 .qp-search {
-  background: transparent;
+  --qp-ink: 22 22 28;
+  --qp-line: rgb(22 22 28 / 8%);
+  --qp-chip: rgb(22 22 28 / 6%);
+  --qp-chip-hover: rgb(22 22 28 / 10%);
+  --qp-select: rgb(22 22 28 / 7%);
+  --qp-select-line: rgb(22 22 28 / 6%);
+  --qp-indicator: rgb(22 22 28 / 8%);
+  --qp-cover: rgb(22 22 28 / 5%);
+  --qp-scroll: rgb(22 22 28 / 22%);
+  background: linear-gradient(180deg, rgb(255 255 255 / 32%), rgb(255 255 255 / 46%));
   color: var(--ui-text-highlighted, #1c1c1e);
   font-weight: 500;
 }
 
 html.dark.qp-glass .qp-search {
+  --qp-ink: 255 255 255;
+  --qp-line: rgb(255 255 255 / 10%);
+  --qp-chip: rgb(255 255 255 / 10%);
+  --qp-chip-hover: rgb(255 255 255 / 16%);
+  --qp-select: rgb(255 255 255 / 10%);
+  --qp-select-line: rgb(255 255 255 / 8%);
+  --qp-indicator: rgb(255 255 255 / 14%);
+  --qp-cover: rgb(255 255 255 / 6%);
+  --qp-scroll: rgb(255 255 255 / 24%);
   background: linear-gradient(180deg, rgb(8 10 16 / 30%), rgb(6 7 12 / 48%));
 }
 
@@ -57,33 +91,11 @@ html.dark.qp-glass .qp-search[data-platform='other'] {
   background: linear-gradient(180deg, #1c1e28 0%, #111218 100%);
 }
 
+/* The card is the window. Vibrancy and the ink wash live on .qp-search,
+   the same surface as the settings shell, so this layer stays clear. */
 .qp-search-card {
-  margin: 8px;
   overflow: hidden;
-  border-radius: 22px;
-  background: rgb(255 255 255 / 66%);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 8%);
-}
-
-html.dark.qp-glass .qp-search-card {
-  background: rgb(255 255 255 / 8%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 14%);
-}
-
-.qp-search[data-platform='other'] .qp-search-card {
-  background: rgb(255 255 255 / 94%);
-}
-
-html.dark.qp-glass .qp-search[data-platform='other'] .qp-search-card {
-  background: rgb(24 26 34 / 94%);
-}
-
-.qp-search-card:focus-within {
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 16%);
-}
-
-html.dark.qp-glass .qp-search-card:focus-within {
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 28%);
+  background: transparent;
 }
 
 .qp-search-field {
@@ -116,7 +128,7 @@ html.dark.qp-glass .qp-search-card:focus-within {
 .qp-search-glyph-icon {
   width: 18px;
   height: 18px;
-  transition: opacity 160ms ease;
+  transition: opacity 140ms ease;
 }
 
 .qp-search-glyph-icon.is-hidden {
@@ -127,8 +139,8 @@ html.dark.qp-glass .qp-search-card:focus-within {
   width: 15px;
   height: 15px;
   flex: none;
-  border: 1.5px solid rgb(0 0 0 / 16%);
-  border-top-color: rgb(0 0 0 / 62%);
+  border: 1.5px solid rgb(var(--qp-ink) / 18%);
+  border-top-color: rgb(var(--qp-ink) / 72%);
   border-radius: 50%;
   animation: qp-search-spin 0.7s linear infinite;
 }
@@ -140,11 +152,6 @@ html.dark.qp-glass .qp-search-card:focus-within {
 .qp-search-spin-lg {
   width: 18px;
   height: 18px;
-}
-
-html.dark.qp-glass .qp-search-spin {
-  border-color: rgb(255 255 255 / 18%);
-  border-top-color: rgb(255 255 255 / 82%);
 }
 
 .qp-search-input {
@@ -177,22 +184,15 @@ html.dark.qp-glass .qp-search-spin {
   place-items: center;
   border: 0;
   border-radius: 999px;
-  background: rgb(0 0 0 / 6%);
+  background: var(--qp-chip);
   color: var(--ui-text-muted);
   cursor: default;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
 .qp-search-clear:hover {
-  background: rgb(0 0 0 / 10%);
+  background: var(--qp-chip-hover);
   color: var(--ui-text-highlighted, #1c1c1e);
-}
-
-html.dark.qp-glass .qp-search-clear {
-  background: rgb(255 255 255 / 10%);
-}
-
-html.dark.qp-glass .qp-search-clear:hover {
-  background: rgb(255 255 255 / 16%);
 }
 
 .qp-search-clear-icon {
@@ -221,26 +221,18 @@ html.dark.qp-glass .qp-search-clear:hover {
   width: 38%;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, transparent, rgb(20 20 24 / 72%), transparent);
-  animation: qp-search-progress 1.05s ease-in-out infinite;
-}
-
-html.dark.qp-glass .qp-search-progress > span {
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 82%), transparent);
+  background: linear-gradient(90deg, transparent, rgb(var(--qp-ink) / 70%), transparent);
+  animation: qp-search-progress 0.9s ease-in-out infinite;
 }
 
 .qp-search-panel {
   overflow: hidden;
-  transition: height 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: height 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .qp-search-sheet {
-  border-top: 1px solid rgb(0 0 0 / 7%);
-  animation: qp-search-reveal 320ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-html.dark.qp-glass .qp-search-sheet {
-  border-top-color: rgb(255 255 255 / 10%);
+  border-top: 1px solid var(--qp-line);
+  animation: qp-search-reveal 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .qp-search-rail {
@@ -268,16 +260,14 @@ html.dark.qp-glass .qp-search-sheet {
   left: 0;
   z-index: 0;
   border-radius: 999px;
-  background: rgb(255 255 255 / 82%);
-  box-shadow:
-    inset 0 0 0 1px rgb(0 0 0 / 6%),
-    0 1px 2px rgb(0 0 0 / 5%);
+  background: var(--qp-indicator);
+  box-shadow: inset 0 0 0 1px var(--qp-select-line);
   pointer-events: none;
   opacity: 0;
 }
 
 html.dark.qp-glass .qp-search-rail-indicator {
-  background: rgb(255 255 255 / 14%);
+  background: linear-gradient(180deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 9%));
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
 }
 
@@ -299,7 +289,7 @@ html.dark.qp-glass .qp-search-rail-indicator {
   letter-spacing: -0.01em;
   white-space: nowrap;
   cursor: default;
-  transition: color 160ms ease;
+  transition: color 140ms ease;
 }
 
 .qp-search-kind:hover:not(.is-current) {
@@ -320,16 +310,12 @@ html.dark.qp-glass .qp-search-rail-indicator {
   min-width: 1.25rem;
   padding: 0 5px;
   border-radius: 999px;
-  background: rgb(0 0 0 / 6%);
+  background: var(--qp-chip);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
   font-weight: 650;
   line-height: 16px;
   text-align: center;
-}
-
-html.dark.qp-glass .qp-search-kind-count {
-  background: rgb(255 255 255 / 12%);
 }
 
 .qp-search-well {
@@ -363,9 +349,9 @@ html.dark.qp-glass .qp-search-kind-count {
 }
 
 .qp-search-list.is-pending {
-  opacity: 0.46;
+  opacity: 0.42;
   pointer-events: none;
-  transition: opacity 160ms ease;
+  transition: opacity 140ms ease;
 }
 
 .qp-search-list {
@@ -377,12 +363,12 @@ html.dark.qp-glass .qp-search-kind-count {
   overscroll-behavior: contain;
   list-style: none;
   scrollbar-width: thin;
-  scrollbar-color: rgb(120 120 130 / 45%) transparent;
+  scrollbar-color: var(--qp-scroll) transparent;
 }
 
 .qp-search-row {
-  animation: qp-search-row 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--i, 0) * 28ms);
+  animation: qp-search-row 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 16ms);
 }
 
 .qp-search-hit {
@@ -401,20 +387,16 @@ html.dark.qp-glass .qp-search-kind-count {
   font: inherit;
   text-align: start;
   cursor: default;
-  transition: background-color 160ms ease;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
 }
 
 .qp-search-hit.is-active {
-  background: rgb(255 255 255 / 72%);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 5%);
-}
-
-html.dark.qp-glass .qp-search-hit.is-active {
-  background: rgb(255 255 255 / 10%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%);
+  background: var(--qp-select);
+  box-shadow: inset 0 0 0 1px var(--qp-select-line);
 }
 
 .qp-search-cover {
+  position: relative;
   display: grid;
   width: 40px;
   height: 40px;
@@ -422,19 +404,14 @@ html.dark.qp-glass .qp-search-hit.is-active {
   place-items: center;
   overflow: hidden;
   border-radius: 11px;
-  background: rgb(0 0 0 / 5%);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 6%);
+  background: var(--qp-cover);
+  box-shadow: inset 0 0 0 1px var(--qp-line);
   color: var(--ui-text-muted);
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-html.dark.qp-glass .qp-search-cover {
-  background: rgb(255 255 255 / 6%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .qp-search-hit.is-active .qp-search-cover {
-  transform: scale(1.045);
+  transform: scale(1.03);
 }
 
 .qp-search-cover.is-round {
@@ -445,12 +422,41 @@ html.dark.qp-glass .qp-search-cover {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  animation: qp-search-reveal 280ms ease;
+  animation: qp-search-reveal 200ms ease;
 }
 
 .qp-search-cover-icon {
   width: 16px;
   height: 16px;
+}
+
+.qp-search-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: rgb(0 0 0 / 42%);
+  color: #fff;
+  opacity: 0;
+  transform: scale(0.92);
+  pointer-events: none;
+  transition:
+    opacity 140ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.qp-search-hit:hover .qp-search-play {
+  opacity: 1;
+  transform: none;
+}
+
+.qp-search-play-icon {
+  display: block;
+  width: 13px;
+  height: 13px;
+  margin-inline-start: 1px;
+  fill: currentColor;
 }
 
 .qp-search-copy {
@@ -556,8 +562,9 @@ html.dark.qp-glass .qp-search-cover {
   padding: 0 10px;
   border: 0;
   border-radius: 999px;
-  background: rgb(0 0 0 / 6%);
+  background: var(--qp-chip);
   color: var(--ui-text-highlighted, #1c1c1e);
+  transition: background-color 140ms ease;
   font: inherit;
   font-size: 12px;
   font-weight: 650;
@@ -568,8 +575,8 @@ html.dark.qp-glass .qp-search-cover {
   opacity: 0.55;
 }
 
-html.dark.qp-glass .qp-search-more {
-  background: rgb(255 255 255 / 10%);
+.qp-search-more:hover:not(:disabled) {
+  background: var(--qp-chip-hover);
 }
 
 .qp-search-more .qp-search-spin {
@@ -607,7 +614,7 @@ html.dark.qp-glass .qp-search-more {
 @keyframes qp-search-row {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(4px);
   }
 
   to {
@@ -625,6 +632,7 @@ html.dark.qp-glass .qp-search-more {
   .qp-search-progress > span,
   .qp-search-cover,
   .qp-search-cover img,
+  .qp-search-play,
   .qp-search-glyph-icon,
   .qp-search-hit {
     animation: none;

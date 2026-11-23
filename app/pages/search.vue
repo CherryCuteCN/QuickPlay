@@ -12,7 +12,7 @@ type Status = 'idle' | 'loading' | 'ready' | 'empty' | 'error'
 
 const kindOrder: SearchKind[] = searchKindTabs.map(tab => tab.id)
 const PAGE_STEP = 7
-const PANEL_MS = 320
+const PANEL_MS = 260
 
 const query = ref('')
 const kind = ref<SearchKind>('song')
@@ -212,8 +212,8 @@ function moveIndicator(animate: boolean): void {
   gsap.to(marker, {
     ...next,
     autoAlpha: 1,
-    duration: 0.38,
-    ease: 'power3.inOut',
+    duration: 0.32,
+    ease: 'power3.out',
     overwrite: 'auto',
     force3D: false,
   })
@@ -685,6 +685,11 @@ onMounted(() => {
                       @error="onCoverError(hit.id)"
                     >
                     <UIcon v-else :name="coverIcon(hit)" class="qp-search-cover-icon" />
+                    <span class="qp-search-play" aria-hidden="true">
+                      <svg class="qp-search-play-icon" viewBox="0 0 12 12">
+                        <path d="M3.2 1.6v8.8l7.2-4.4-7.2-4.4z" />
+                      </svg>
+                    </span>
                   </span>
                   <span class="qp-search-copy">
                     <span class="qp-search-title">{{ hit.title }}</span>

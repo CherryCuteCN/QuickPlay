@@ -5,7 +5,7 @@ import { SEARCH_RESET, SEARCH_SHOWN } from '../search/contract.js'
 import { attachSearchWindow, heldWindow, webPreferences } from './registry.js'
 
 const SEARCH_WIDTH = 720
-const SEARCH_MIN_HEIGHT = 64
+const SEARCH_MIN_HEIGHT = 54
 const SEARCH_MAX_HEIGHT = 760
 
 let contentHeight = SEARCH_MIN_HEIGHT
