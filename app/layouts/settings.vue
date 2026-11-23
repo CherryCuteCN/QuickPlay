@@ -137,7 +137,7 @@ onBeforeUnmount(() => {
       class="qp-drag qp-topbar flex h-16 shrink-0 items-center justify-end pe-(--qp-gutter)"
       :class="platform === 'mac' ? 'ps-[76px]' : 'ps-4'"
     >
-      <span class="text-[15px] font-semibold text-highlighted">QuickPlay Setting</span>
+      <span class="text-[15px] font-semibold text-highlighted">{{ t('settings.shell.title') }}</span>
     </header>
 
     <div class="flex min-h-0 flex-1">
