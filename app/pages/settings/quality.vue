@@ -6,6 +6,7 @@ import {
   providerQualityTiers,
   type AudioQuality,
   type Membership,
+  type QualityTier,
 } from '@quickplay/providers'
 import { membershipWeight } from '~/utils/membership'
 import { qualityPreference } from '~/utils/quality-preference'
@@ -45,6 +46,21 @@ const tiers = [...(providerQualityTiers.qqmusic ?? [])]
   })
 
 const canStream = (needed: Membership) => membershipWeight(membership.value) >= membershipWeight(needed)
+
+/**
+ * The spec line under a platform tier.
+ *
+ * For the paid masters the sample rate and bit depth are the whole point — two
+ * FLAC rows differing only by plan look identical otherwise, and "为什么超级会员
+ * 听起来一样" is exactly the confusion that creates.
+ */
+function tierSpec(tier: QualityTier): string {
+  const container = tier.format?.toUpperCase() ?? ''
+  const depth = tier.bitDepth ? `${tier.bitDepth}bit` : ''
+  const rate = tier.sampleRateHz ? `${Math.round(tier.sampleRateHz / 100) / 10} kHz` : ''
+  const bitrate = tier.bitrateKbps ? `${tier.bitrateKbps} kbps` : ''
+  return [container, [depth, rate].filter(Boolean).join('/'), bitrate].filter(Boolean).join(' · ')
+}
 
 onMounted(async () => {
   // The client-side preference instance reads `localStorage` when it is first
@@ -154,7 +170,7 @@ function onKey(event: KeyboardEvent) {
           <span class="qp-tier-copy">
             <span class="qp-tier-name">{{ tier.label }}</span>
             <span class="qp-tier-detail">
-              {{ [tier.format?.toUpperCase(), tier.bitrateKbps ? `${tier.bitrateKbps} kbps` : null].filter(Boolean).join(' · ') }}
+              {{ tierSpec(tier) }}
             </span>
           </span>
           <span v-if="tier.membership !== 'free'" class="qp-tier-plan" :data-plan="tier.membership">

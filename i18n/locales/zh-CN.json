@@ -36,13 +36,19 @@
         "low": "流畅",
         "standard": "标准",
         "high": "高品质",
-        "lossless": "无损"
+        "lossless": "无损",
+        "hires": "Hi-Res",
+        "master": "臻品母带",
+        "atmos": "臻品全景声"
       },
       "rungs": {
         "low": "96 kbps AAC",
         "standard": "128 kbps MP3",
         "high": "320 kbps MP3",
-        "lossless": "CD 级 FLAC"
+        "lossless": "CD 级 FLAC",
+        "hires": "24bit 高解析 FLAC",
+        "master": "24bit/192kHz 母带",
+        "atmos": "空间音频混音"
       },
       "plans": {
         "free": "免费",
@@ -179,7 +185,10 @@
         "low": "流畅",
         "standard": "标准",
         "high": "高品质",
-        "lossless": "无损"
+        "lossless": "无损",
+        "hires": "Hi-Res",
+        "master": "臻品母带",
+        "atmos": "臻品全景声"
       },
       "close": "关闭"
     }

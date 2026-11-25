@@ -33,8 +33,7 @@ import {
 } from '../music/quality'
 import { DEFAULT_MEMBERSHIP } from '../music/membership'
 import type { MusicSource } from '../music/source'
-import { qualityOffers } from './api/play'
-import { QUALITY_OF, QUALITY_SPEC } from './types'
+import { mergeDeclaredSizes, qualityOffers } from './api/play'
 import type { QQMusicClient } from './client'
 import type {
   QQMusicAlbumHit,
@@ -128,9 +127,14 @@ async function artistSongs(client: QQMusicClient, id: string, query?: ArtistSong
  * account's plan is still reported, because a refused tier's badge names it.
  */
 async function qualities(client: QQMusicClient, id: string): Promise<QualityOffers> {
-  const detail = await client.getSongInfo(id).catch(() => null)
-  const options = await client.getPlayOptions(id, detail?.mediaMid ?? undefined).catch(() => [])
-  const offers = qualityOffers(options, sizesOf(detail))
+  const [detail, file] = await Promise.all([
+    client.getSongInfo(id).catch(() => null),
+    client.getTrackFile(id).catch(() => null),
+  ])
+  const options = await client.getPlayOptions(id, detail?.mediaMid ?? file?.mediaMid ?? undefined).catch(() => [])
+  // Song detail omits the modern-quality slots; the file table is the source
+  // that reports them, so its sizes win where both speak.
+  const offers = qualityOffers(options, mergeDeclaredSizes(sizesOf(detail), file?.sizes))
   return {
     provider: PROVIDER,
     songId: id,
@@ -142,9 +146,12 @@ async function qualities(client: QQMusicClient, id: string): Promise<QualityOffe
 }
 
 async function play(client: QQMusicClient, id: string, quality: AudioQuality = DEFAULT_AUDIO_QUALITY): Promise<Playback | null> {
-  const detail = await client.getSongInfo(id).catch(() => null)
-  const options = await client.getPlayOptions(id, detail?.mediaMid ?? undefined)
-  const offers = qualityOffers(options, sizesOf(detail))
+  const [detail, file] = await Promise.all([
+    client.getSongInfo(id).catch(() => null),
+    client.getTrackFile(id).catch(() => null),
+  ])
+  const options = await client.getPlayOptions(id, detail?.mediaMid ?? file?.mediaMid ?? undefined)
+  const offers = qualityOffers(options, mergeDeclaredSizes(sizesOf(detail), file?.sizes))
   const reachable = reachableOffers(offers)
   const playable = new Set(reachable.map(offer => offer.quality))
   if (playable.size === 0) return null
@@ -155,21 +162,22 @@ async function play(client: QQMusicClient, id: string, quality: AudioQuality = D
   const available = audioQualities.filter(rung => playable.has(rung))
   const attempts = planAudioQuality(quality, available)
   for (const rung of attempts) {
-    // A rung can carry several masters on QQ; take the best one that streams.
+    // Each rung maps onto exactly one native tier now, so the offer's own id is
+    // the filename to play — SQ, Hi-Res, the master and the spatial mix each
+    // have their own, and a second lookup could disagree with the menu.
     const offer = reachable.find(entry => entry.quality === rung)
     if (!offer) continue
-    const native = QUALITY_OF[offer.quality]
-    const option = options.find(entry => entry.quality === native)
+    const option = options.find(entry => entry.quality === offer.id)
     if (!option?.url) continue
-    const spec = QUALITY_SPEC[native]
     return {
       provider: PROVIDER,
       songId: id,
       url: option.url,
       quality,
       delivered: rung,
-      bitrateKbps: spec.bitrateKbps,
-      format: spec.format,
+      deliveredTierId: offer.id,
+      bitrateKbps: offer.bitrateKbps,
+      format: offer.format,
       // Best first, which is the order the probe returned.
       available: reachable.map(entry => entry.quality),
       tiers: offers,

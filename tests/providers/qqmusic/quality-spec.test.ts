@@ -16,7 +16,7 @@ import {
 } from '../../../packages/providers/src/qqmusic/types/play'
 import { normalizeAudioQuality } from '../../../packages/providers/src/music/quality'
 
-const NATIVE: QQMusicPlayQuality[] = ['m4a', '128', '320', 'flac']
+const NATIVE: QQMusicPlayQuality[] = ['m4a', '128', '320', 'flac', 'hires', 'master', 'atmos']
 
 describe('QUALITY_SPEC', () => {
   it('covers every native tier exactly once', () => {
@@ -33,6 +33,11 @@ describe('QUALITY_SPEC', () => {
     expect(QUALITY_SPEC['128'].prefix).toBe('M500')
     expect(QUALITY_SPEC['320'].prefix).toBe('M800')
     expect(QUALITY_SPEC.flac.prefix).toBe('F000')
+    // The super-member tiers ride their own prefixes; a wrong one silently
+    // returns another tier's file.
+    expect(QUALITY_SPEC.hires.prefix).toBe('RS01')
+    expect(QUALITY_SPEC.master.prefix).toBe('AI00')
+    expect(QUALITY_SPEC.atmos.prefix).toBe('Q000')
   })
 
   it('pairs each prefix with its real container', () => {
@@ -40,6 +45,21 @@ describe('QUALITY_SPEC', () => {
     expect(QUALITY_SPEC['128'].ext).toBe('.mp3')
     expect(QUALITY_SPEC['320'].ext).toBe('.mp3')
     expect(QUALITY_SPEC.flac.ext).toBe('.flac')
+    expect(QUALITY_SPEC.hires.ext).toBe('.flac')
+    expect(QUALITY_SPEC.master.ext).toBe('.flac')
+    expect(QUALITY_SPEC.atmos.ext).toBe('.flac')
+  })
+
+  it('reads the master and spatial sizes out of the modern array', () => {
+    expect(QUALITY_SPEC.master.sizeKey).toBe('size_new[0]')
+    expect(QUALITY_SPEC.atmos.sizeKey).toBe('size_new[1]')
+    expect(QUALITY_SPEC.hires.sizeKey).toBe('size_hires')
+  })
+
+  it('gates the top of the ladder behind the super-member plan', () => {
+    expect(QUALITY_SPEC.hires.membership).toBe('svip')
+    expect(QUALITY_SPEC.master.membership).toBe('svip')
+    expect(QUALITY_SPEC.atmos.membership).toBe('svip')
   })
 
   it('reports the nominal bitrate of each lossy tier', () => {
@@ -61,7 +81,7 @@ describe('QUALITY_SPEC', () => {
 
 describe('QUALITY_OF', () => {
   it('maps each rung onto exactly one native tier', () => {
-    const rungs = ['low', 'standard', 'high', 'lossless'] as const
+    const rungs = ['low', 'standard', 'high', 'lossless', 'hires', 'atmos', 'master'] as const
     expect(Object.keys(QUALITY_OF).sort()).toEqual([...rungs].sort())
     expect(new Set(Object.values(QUALITY_OF)).size).toBe(rungs.length)
   })
@@ -74,7 +94,7 @@ describe('QUALITY_OF', () => {
 
 describe('QUALITY_ORDER', () => {
   it('probes best first', () => {
-    expect(QUALITY_ORDER).toEqual(['flac', '320', '128', 'm4a'])
+    expect(QUALITY_ORDER).toEqual(['master', 'atmos', 'hires', 'flac', '320', '128', 'm4a'])
   })
 
   it('lists every native tier', () => {

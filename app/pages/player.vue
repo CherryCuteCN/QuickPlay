@@ -195,6 +195,20 @@ function planText(entry: Parameters<typeof sortTiers>[0][number]): string | null
   return entry.membership === 'free' ? null : t(`player.quality.plans.${entry.membership}`)
 }
 
+/**
+ * Whether a row is the stream that is playing right now.
+ *
+ * Compares the platform tier id, not the shared rung: QQ ships several masters
+ * on one rung (SQ and Hi-Res both read as lossless-ish), and matching by rung
+ * would light up two rows at once.
+ */
+function isCurrent(entry: Parameters<typeof sortTiers>[0][number]): boolean {
+  const delivered = outcome.value?.deliveredTierId
+  if (delivered)
+    return entry.id === delivered
+  return entry.quality === outcome.value?.delivered
+}
+
 /* ---- playback ----------------------------------------------------------- */
 
 function formatTime(seconds: number): string {
@@ -550,8 +564,8 @@ onScopeDispose(() => {
               type="button"
               role="option"
               class="qp-capsule-tier"
-              :class="[entry.reachable ? '' : 'is-locked', entry.quality === outcome?.delivered ? 'is-current' : '']"
-              :aria-selected="entry.quality === outcome?.delivered"
+              :class="[entry.reachable ? '' : 'is-locked', isCurrent(entry) ? 'is-current' : '']"
+              :aria-selected="isCurrent(entry)"
               :aria-disabled="entry.reachable ? undefined : 'true'"
               @click="pick(entry)"
             >
@@ -577,7 +591,7 @@ onScopeDispose(() => {
                 {{ planText(entry) }}
               </span>
               <UIcon
-                v-else-if="entry.quality === outcome?.delivered"
+                v-else-if="isCurrent(entry)"
                 name="i-lucide-check"
                 class="qp-capsule-tier-check"
                 aria-hidden="true"

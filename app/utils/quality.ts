@@ -8,14 +8,23 @@
 import { audioQualityInfo, type Membership, type QualityOffer } from '@quickplay/providers'
 import { membershipWeight, tierUnlocked } from './membership'
 
-/** A tier's own line in a picker: its container and, when known, its bitrate. */
+/** A tier's own line in a picker: its container and, when known, what it delivers. */
 export function tierDetail(tier: QualityOffer): string {
   const container = tier.format ? tier.format.toUpperCase() : ''
-  const rate = tier.bitrateKbps !== null ? `${tier.bitrateKbps} kbps` : ''
-  // Lossless tiers report no nominal bitrate (it depends on the master), so the
-  // container alone is the honest detail — claiming "24bit" would be a guess,
-  // and QQ's SQ files are CD quality.
-  return [container, rate].filter(part => part.length > 0).join(' · ')
+  // Lossless and above report no nominal bitrate (it depends on the master), so
+  // the sample rate and bit depth are the honest detail — that is also the only
+  // thing that tells Hi-Res and the tape master apart from CD-quality SQ.
+  const depth = tier.bitDepth ? `${tier.bitDepth}bit` : ''
+  const rate = tier.sampleRateHz ? `${formatRate(tier.sampleRateHz)} kHz` : ''
+  const bitrate = tier.bitrateKbps !== null ? `${tier.bitrateKbps} kbps` : ''
+  return [container, [depth, rate].filter(part => part.length > 0).join('/'), bitrate]
+    .filter(part => part.length > 0)
+    .join(' · ')
+}
+
+/** kHz as a trimmed decimal, so 44100 reads "44.1" and 48000 reads "48". */
+function formatRate(hz: number): string {
+  return String(Math.round(hz / 100) / 10)
 }
 
 /**

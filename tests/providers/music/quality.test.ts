@@ -36,7 +36,20 @@ describe('normalizeAudioQuality', () => {
   it('maps NetEase tier names', () => {
     expect(normalizeAudioQuality('exhigh')).toBe('high')
     expect(normalizeAudioQuality('higher')).toBe('high')
-    expect(normalizeAudioQuality('jymaster')).toBe('lossless')
+    // NetEase's master tier is a master, not merely CD-quality lossless.
+    expect(normalizeAudioQuality('jymaster')).toBe('master')
+    expect(normalizeAudioQuality('sky')).toBe('atmos')
+  })
+
+  it('keeps the paid masters on their own rungs', () => {
+    // Collapsing these onto `lossless` is what hid every super-member tier.
+    expect(normalizeAudioQuality('hires')).toBe('hires')
+    expect(normalizeAudioQuality('rs01')).toBe('hires')
+    expect(normalizeAudioQuality('ai00')).toBe('master')
+    expect(normalizeAudioQuality('臻品母带')).toBe('master')
+    expect(normalizeAudioQuality('q000')).toBe('atmos')
+    expect(normalizeAudioQuality('臻品全景声')).toBe('atmos')
+    expect(normalizeAudioQuality('dsd')).toBe('master')
   })
 
   it('is insensitive to case, spaces, dashes and underscores', () => {

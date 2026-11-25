@@ -75,6 +75,7 @@ async function resolveStream(track: PlayerTrack, quality: AudioQuality): Promise
   return {
     url: playback.url,
     delivered: playback.delivered,
+    deliveredTierId: playback.deliveredTierId ?? null,
     bitrateKbps: playback.bitrateKbps,
     format: playback.format,
     available: playback.available,

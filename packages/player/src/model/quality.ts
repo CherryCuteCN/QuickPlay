@@ -34,6 +34,14 @@ export interface QualityOutcome {
   requested: AudioQuality
   /** Level of the stream that actually arrived. */
   delivered: AudioQuality
+  /**
+   * Platform tier id of the delivered stream, e.g. `hires`.
+   *
+   * The shared rung is too coarse to identify a row: a platform can ship several
+   * masters that all read as lossless-ish, and a picker matching by rung would
+   * light up more than one. Null when the provider did not say.
+   */
+  deliveredTierId: string | null
   /** Nominal bitrate of the delivered stream in kbps, null when unknown. */
   bitrateKbps: number | null
   /** Container of the delivered stream, e.g. `mp3`, `flac`. */
@@ -63,6 +71,8 @@ export type ResolveQuality = (
 ) => Promise<{
   url: string
   delivered: AudioQuality
+  /** Platform tier id of the delivered stream, when the provider names one. */
+  deliveredTierId?: string | null
   bitrateKbps: number | null
   format: string | null
   available: AudioQuality[]
@@ -167,11 +177,17 @@ export function createQualityPreference(options: QualityPreferenceOptions = {}):
  * Picks the best level to ask for when the listener has no preference.
  *
  * Preferring the highest level a track can reach means a premium account simply
- * gets the best master, while a free account degrades through the provider's own
+ * gets the best file, while a free account degrades through the provider's own
  * ladder instead of requesting something it can never stream.
+ *
+ * The spatial mix is skipped here on purpose: it is a *different mix*, not just
+ * a better file, and it plays wrong (or silently downsamples) on equipment
+ * without a surround path. It stays a deliberate choice in the picker, not the
+ * default.
  */
 export function preferredQuality(available: readonly AudioQuality[]): AudioQuality {
-  for (const quality of [...audioQualities].reverse()) {
+  const ladder = [...audioQualities].reverse().filter(quality => quality !== 'atmos')
+  for (const quality of ladder) {
     if (available.includes(quality))
       return quality
   }
@@ -224,7 +240,7 @@ export function deliveredLabel(outcome: QualityOutcome | null): string | null {
  * Steps to the next playable rung for the current track.
  *
  * Wraps at both ends, so a compact control can walk 流畅 → 标准 → 高品质 →
- * 无损 → 流畅 with one button instead of opening a menu.
+ * 无损 → Hi-Res → 臻品母带 → 流畅 with one button instead of opening a menu.
  */
 export function nextQuality(
   tiers: readonly QualityOffer[],

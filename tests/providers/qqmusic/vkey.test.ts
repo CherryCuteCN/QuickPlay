@@ -20,11 +20,16 @@ interface Captured {
   }
 }
 
-function context(response: unknown, credential: QQRequestContext['credential'] = null) {
+function context(
+  response: unknown | ((body: Captured['body']) => unknown),
+  credential: QQRequestContext['credential'] = null,
+) {
   const captured: Captured[] = []
   const fetchImpl = (async (url: string, init: RequestInit) => {
-    captured.push({ url, body: JSON.parse(String(init.body)) })
-    return new Response(JSON.stringify(response), { status: 200 })
+    const body = JSON.parse(String(init.body)) as Captured['body']
+    captured.push({ url, body })
+    const payload = typeof response === 'function' ? response(body) : response
+    return new Response(JSON.stringify(payload), { status: 200 })
   }) as unknown as typeof fetch
 
   return {
@@ -33,7 +38,23 @@ function context(response: unknown, credential: QQRequestContext['credential'] =
   }
 }
 
-function musicu(entries: Array<{ filename?: string, purl?: string }>): unknown {
+/**
+ * A response that echoes whatever filenames were asked for.
+ *
+ * The two channels build filenames differently, so a fixed fixture would only
+ * ever match one of them — and a fixture that matches the *fallback* channel
+ * makes a passing test look like the primary channel worked.
+ */
+function echoMusicu(signed: (filename: string) => boolean): (body: Captured['body']) => unknown {
+  return body => musicu(
+    (body.req_0.param.filename as string[]).map(filename => ({
+      filename,
+      purl: signed(filename) ? filename : '',
+    })),
+  )
+}
+
+function musicu(entries: Array<{ filename?: string, purl?: string, result?: number, size?: number }>): unknown {
   return {
     req_0: {
       code: 0,
@@ -46,16 +67,18 @@ function musicu(entries: Array<{ filename?: string, purl?: string }>): unknown {
 }
 
 describe('getQualities', () => {
-  it('builds one filename per tier from the media mid', async () => {
+  it('repeats the media mid the way QQ filenames are built', async () => {
     const { captured, ctx } = context(musicu([]))
     await getQualities(ctx, ['songmid1'], ['flac', '320', '128', 'm4a'], { songmid1: 'mediamid1' })
 
     const filenames = captured[0]!.body.req_0.param.filename as string[]
+    // `<prefix><media mid><media mid><ext>` is the documented formula; a single
+    // mid silently comes back unsigned, which reads as "your plan can't".
     expect(filenames).toEqual([
-      'F000mediamid1.flac',
-      'M800mediamid1.mp3',
-      'M500mediamid1.mp3',
-      'C400mediamid1.m4a',
+      'F000mediamid1mediamid1.flac',
+      'M800mediamid1mediamid1.mp3',
+      'M500mediamid1mediamid1.mp3',
+      'C400mediamid1mediamid1.m4a',
     ])
   })
 
@@ -63,17 +86,37 @@ describe('getQualities', () => {
     const { captured, ctx } = context(musicu([]))
     await getQualities(ctx, ['songmid1'], ['128'])
 
-    expect(captured[0]!.body.req_0.param.filename).toEqual(['M500songmid1.mp3'])
+    expect(captured[0]!.body.req_0.param.filename).toEqual(['M500songmid1songmid1.mp3'])
   })
 
-  it('posts to the musicu endpoint with a per-song guid', async () => {
+  it('posts to the musicu endpoint through the client channel first', async () => {
     const { captured, ctx } = context(musicu([]))
     await getQualities(ctx, ['a', 'b'], ['128'])
 
     expect(captured[0]!.url).toBe('https://u.y.qq.com/cgi-bin/musicu.fcg')
-    expect(captured[0]!.body.req_0.module).toBe('vkey.GetVkeyServer')
-    expect(captured[0]!.body.req_0.method).toBe('CgiGetVkey')
-    expect(captured[0]!.body.req_0.param.songmid).toEqual(['a', 'b', 'a', 'b'].slice(0, 2))
+    // The client channel is the only one that signs the super-member tiers.
+    expect(captured[0]!.body.req_0.module).toBe('music.vkey.GetVkey')
+    expect(captured[0]!.body.req_0.method).toBe('UrlGetVkey')
+    expect(captured[0]!.body.req_0.param.songmid).toEqual(['a', 'b'])
+    // `ctx=0` is required or the extended tiers come back unsigned.
+    expect(captured[0]!.body.req_0.param.ctx).toBe(0)
+  })
+
+  it('falls back to the legacy channel when the client one is rejected', async () => {
+    const modules: string[] = []
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as { req_0: { module: string } }
+      modules.push(body.req_0.module)
+      if (body.req_0.module === 'music.vkey.GetVkey')
+        return new Response(JSON.stringify({ req_0: { code: 1000, message: 'not login' } }), { status: 200 })
+      return new Response(JSON.stringify(musicu([{ filename: 'M500a.mp3', purl: 'M500a.mp3' }])), { status: 200 })
+    }) as unknown as typeof fetch
+    const ctx: QQRequestContext = { credential: null, timeoutMs: 5000, fetchImpl }
+
+    const [info] = await getQualities(ctx, ['a'], ['128'])
+
+    expect(modules).toEqual(['music.vkey.GetVkey', 'vkey.GetVkeyServer'])
+    expect(info?.url).toContain('M500a.mp3')
   })
 
   it('prefixes a bare purl with the advertised sip host', async () => {
@@ -134,20 +177,37 @@ describe('getQualities', () => {
 })
 
 describe('getPlayOptions', () => {
-  it('probes all four tiers in one request, best first', async () => {
-    const { captured, ctx } = context(musicu([
-      { filename: 'F000m.flac', purl: '' },
-      { filename: 'M800m.mp3', purl: 'M800m.mp3' },
-      { filename: 'M500m.mp3', purl: 'M500m.mp3' },
-      { filename: 'C400m.m4a', purl: 'C400m.m4a' },
-    ]))
+  it('probes the whole ladder in one request, best first', async () => {
+    // Only the lossy rungs are signed here: the account has no paid plan, which
+    // is exactly the case the extended tiers used to vanish in.
+    const { captured, ctx } = context(echoMusicu(name => /^[MC]/.test(name)))
 
     const options = await getPlayOptions(ctx, 'a', 'm')
 
     expect(captured).toHaveLength(1)
-    expect(options.map(option => option.quality)).toEqual(['flac', '320', '128', 'm4a'])
+    expect(captured[0]!.body.req_0.module).toBe('music.vkey.GetVkey')
+    expect(options.map(option => option.quality))
+      .toEqual(['master', 'atmos', 'hires', 'flac', '320', '128', 'm4a'])
     expect(options.find(option => option.quality === 'flac')?.url).toBeNull()
-    expect(options.find(option => option.quality === '320')?.url).toContain('M800m.mp3')
+    expect(options.find(option => option.quality === '320')?.url).toContain('M800mm.mp3')
+  })
+
+  it('carries the upstream authorization code for each tier', async () => {
+    // 104003 is QQ saying the account lacks the plan; a locked row needs that
+    // to stay distinguishable from "this master has no such file".
+    const { ctx } = context((body: Captured['body']) => {
+      const filenames = body.req_0.param.filename as string[]
+      return musicu(filenames.map(filename => ({
+        filename,
+        purl: filename.startsWith('M500') ? filename : '',
+        result: filename.startsWith('M500') ? 0 : 104003,
+      })))
+    })
+
+    const options = await getPlayOptions(ctx, 'a')
+
+    expect(options.find(option => option.quality === 'master')?.result).toBe(104003)
+    expect(options.find(option => option.quality === '128')?.result).toBe(0)
   })
 
   it('surfaces a rejected request as an error', async () => {
@@ -157,13 +217,14 @@ describe('getPlayOptions', () => {
     await expect(getPlayOptions(ctx, 'a')).rejects.toThrow(/not login/)
   })
 
-  it('does not retry on its own after a failure', async () => {
+  it('tries each channel at most once before failing', async () => {
     const fetchImpl = vi.fn(async () => {
       throw new Error('network down')
     }) as unknown as typeof fetch
     const ctx: QQRequestContext = { credential: null, timeoutMs: 5000, fetchImpl }
 
     await expect(getPlayOptions(ctx, 'a')).rejects.toThrow(/network down/)
-    expect((fetchImpl as unknown as { mock: { calls: unknown[] } }).mock.calls).toHaveLength(1)
+    // One client-channel attempt plus one legacy fallback — never a retry loop.
+    expect((fetchImpl as unknown as { mock: { calls: unknown[] } }).mock.calls).toHaveLength(2)
   })
 })

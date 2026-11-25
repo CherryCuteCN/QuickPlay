@@ -3,7 +3,7 @@
  */
 
 import { membershipFromPay } from '../membership'
-import { QUALITY_SPEC, type QQMusicPlayQuality } from '../types/play'
+import { declaredSize, QUALITY_SPEC, type QQMusicPlayQuality } from '../types/play'
 import type { QQMusicAlbum, QQMusicSinger, QQMusicSong } from '../types'
 import { asArray, asNumber, asObject, asString, type Json } from '../util'
 
@@ -30,11 +30,13 @@ function normalizeAlbum(record: Json): QQMusicAlbum | null {
  * menu tell "this track has no lossless version" apart from "your plan cannot
  * stream it".
  */
-function normalizeSizes(file: Json): Partial<Record<QQMusicPlayQuality, number | null>> {
+export function normalizeSizes(file: Json): Partial<Record<QQMusicPlayQuality, number | null>> {
   const sizes: Partial<Record<QQMusicPlayQuality, number | null>> = {}
   for (const [tier, spec] of Object.entries(QUALITY_SPEC)) {
-    const value = asNumber(file[spec.sizeKey])
-    if (value !== null && value > 0)
+    const value = declaredSize(file, spec.sizeKey)
+    // Zero is kept: it is the platform saying "this master has no such file",
+    // which is exactly what tells a locked row apart from a missing tier.
+    if (value !== null)
       sizes[tier as QQMusicPlayQuality] = value
   }
   return sizes

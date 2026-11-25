@@ -25,9 +25,11 @@ export const QQMUSIC_QUALITIES = 'quickplay:qqmusic:qualities'
  * package imports (it is bundled into the sandboxed preload).
  *
  * Keep in sync with `packages/providers/src/music/quality.ts`; the two are the
- * same four rungs, and the main process validates against it on every IPC call.
+ * same rungs, and the main process validates against it on every IPC call. The
+ * three rungs above `lossless` are the paid masters — without them a
+ * super-member tier could never cross the IPC boundary.
  */
-export const audioQualities = ['low', 'standard', 'high', 'lossless'] as const
+export const audioQualities = ['low', 'standard', 'high', 'lossless', 'hires', 'master', 'atmos'] as const
 
 export type AudioQuality = (typeof audioQualities)[number]
 
@@ -51,6 +53,10 @@ export interface QualityTierInfo {
   label: string
   bitrateKbps: number | null
   format: string | null
+  /** Sample rate in Hz, what separates hi-res from CD quality. Null when unknown. */
+  sampleRateHz: number | null
+  /** Bit depth, 16 for CD and 24 for hi-res. Null when unknown. */
+  bitDepth: number | null
   /** Plan required to stream this tier. `free` when open to all. */
   membership: Membership
   /** True when the track's master carries this tier at all. */
@@ -84,10 +90,16 @@ export interface QQMusicPlayback {
   requested: AudioQuality
   /** Level actually served. Differs when the account cannot reach `requested`. */
   delivered: AudioQuality
+  /** Platform tier id of the delivered stream, e.g. `hires`. */
+  deliveredTierId: string | null
   /** Nominal bitrate of the delivered stream, null when unknown. */
   bitrateKbps: number | null
   /** Container of the delivered stream, e.g. `mp3`, `flac`. */
   format: string | null
+  /** Sample rate of the delivered stream in Hz, null when unknown. */
+  sampleRateHz: number | null
+  /** Bit depth of the delivered stream, 16 for CD and 24 for hi-res. */
+  bitDepth: number | null
   /** Levels reachable for this song, best first. */
   available: AudioQuality[]
   /** The full tier menu this stream was chosen from, best first. */

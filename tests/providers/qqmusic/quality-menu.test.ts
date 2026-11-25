@@ -30,12 +30,14 @@ function options(served: readonly QQMusicPlayQuality[]): QQMusicPlayOption[] {
     quality,
     url: served.includes(quality) ? `https://a.tc.qq.com/${quality}` : null,
     size: null,
+    result: served.includes(quality) ? 0 : 104003,
   }))
 }
 
 describe('platform tiers', () => {
-  it('ships every native tier best first', () => {
-    expect(QUALITY_TIERS.map(tier => tier.id)).toEqual(['flac', '320', '128', 'm4a'])
+  it('ships every native tier best first, super-member tiers included', () => {
+    expect(QUALITY_TIERS.map(tier => tier.id))
+      .toEqual(['master', 'atmos', 'hires', 'flac', '320', '128', 'm4a'])
   })
 
   it('labels each tier the way the platform names it', () => {
@@ -49,6 +51,11 @@ describe('platform tiers', () => {
     expect(QUALITY_TIERS.find(tier => tier.id === '128')?.membership).toBe('free')
     expect(QUALITY_TIERS.find(tier => tier.id === '320')?.membership).toBe('vip')
     expect(QUALITY_TIERS.find(tier => tier.id === 'flac')?.membership).toBe('vip')
+    // Everything above SQ is the super-member plan, which is the part a menu
+    // that stopped at `flac` made invisible.
+    expect(QUALITY_TIERS.find(tier => tier.id === 'hires')?.membership).toBe('svip')
+    expect(QUALITY_TIERS.find(tier => tier.id === 'master')?.membership).toBe('svip')
+    expect(QUALITY_TIERS.find(tier => tier.id === 'atmos')?.membership).toBe('svip')
   })
 })
 

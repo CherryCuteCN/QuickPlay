@@ -33,6 +33,8 @@ export interface ResolvedStream {
   url: string
   /** Level actually delivered. Defaults to the requested level. */
   delivered?: AudioQuality
+  /** Platform tier id of the delivered stream (e.g. `hires`), when known. */
+  deliveredTierId?: string | null
   bitrateKbps?: number | null
   format?: string | null
   /** Levels reachable for this track, best first. */
@@ -338,6 +340,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     outcome = {
       requested,
       delivered: resolved.delivered ?? requested,
+      deliveredTierId: resolved.deliveredTierId ?? null,
       bitrateKbps: resolved.bitrateKbps ?? null,
       format: resolved.format ?? null,
       available: resolved.available ?? [],

@@ -21,9 +21,8 @@ import {
   DEFAULT_AUDIO_QUALITY,
   normalizeAudioQuality,
   planAudioQuality,
-  QUALITY_OF,
-  QUALITY_SPEC,
   QQMusicClient,
+  mergeDeclaredSizes,
   qualityOffers,
   reachableOffers,
   type AudioQuality,
@@ -64,6 +63,8 @@ function tierInfos(offers: readonly QualityOffer[]): QualityTierInfo[] {
       label: offer.label,
       bitrateKbps: offer.bitrateKbps,
       format: offer.format,
+      sampleRateHz: offer.sampleRateHz ?? null,
+      bitDepth: offer.bitDepth ?? null,
       membership: offer.membership,
       available: offer.available,
       reachable: offer.reachable,
@@ -92,13 +93,16 @@ async function probe(songId: string): Promise<Probe | null> {
   if (!/^[0-9A-Za-z]+$/.test(songId))
     return null
   const api = client()
-  const [song, membership] = await Promise.all([
+  const [song, membership, file] = await Promise.all([
     api.getSongInfo(songId).catch(() => null),
     api.getMembership(),
+    api.getTrackFile(songId).catch(() => null),
   ])
-  const options = await api.getPlayOptions(songId, song?.mediaMid ?? undefined).catch(() => [])
+  const options = await api.getPlayOptions(songId, song?.mediaMid ?? file?.mediaMid ?? undefined).catch(() => [])
   return {
-    offers: qualityOffers(options, song?.sizes as Record<string, number | null> | undefined),
+    // The file table reports the modern-quality slots song detail omits, so its
+    // sizes win where the two disagree.
+    offers: qualityOffers(options, mergeDeclaredSizes(song?.sizes, file?.sizes)),
     options,
     membership: song?.membership ?? 'free',
     accountMembership: membership,
@@ -152,22 +156,24 @@ export async function resolvePlayback(
   const attempts = planAudioQuality(requested, [...playable])
 
   for (const rung of attempts) {
-    // QQ ships several masters on the same rung (SQ and the 24-bit version both
-    // land at lossless), so take the best one that actually streams.
+    // Each rung now maps onto exactly one native tier (SQ, Hi-Res, the master
+    // and the spatial mix are separate rungs), so the offer's own id is the
+    // filename to play — no second lookup that could disagree.
     const offer = reachable.find(entry => entry.quality === rung)
     if (!offer)
       continue
-    const native = QUALITY_OF[offer.quality]
-    const option = probed.options.find(entry => entry.quality === native)
+    const option = probed.options.find(entry => entry.quality === offer.id)
     if (!option?.url)
       continue
-    const spec = QUALITY_SPEC[native]
     return {
       url: option.url,
       requested,
       delivered: rung,
-      bitrateKbps: spec.bitrateKbps,
-      format: spec.format,
+      deliveredTierId: offer.id,
+      bitrateKbps: offer.bitrateKbps,
+      format: offer.format,
+      sampleRateHz: offer.sampleRateHz ?? null,
+      bitDepth: offer.bitDepth ?? null,
       available,
       tiers: tierInfos(probed.offers),
       artwork: probed.artwork,

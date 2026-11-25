@@ -200,6 +200,13 @@ export interface Playback {
   quality: AudioQuality
   /** Level of the returned stream. Never better than `quality`. */
   delivered: AudioQuality
+  /**
+   * Platform tier id of the returned stream, e.g. `hires`.
+   *
+   * The rung alone cannot identify a picker row when a platform ships several
+   * masters on it, so this says exactly which tier was served.
+   */
+  deliveredTierId: string | null
   /** Nominal bitrate of the returned stream in kbps, null when unknown. */
   bitrateKbps: number | null
   /** Container the url serves, e.g. `mp3`, `m4a`, `flac`. Null when unknown. */

@@ -7,9 +7,9 @@
  */
 
 import {cgi, type QQRequestContext} from '../http'
-import type {QQMusicLyric, QQMusicLyricLine, QQMusicSong} from '../types'
-import {asObject, asString, decodeBase64Utf8} from '../util'
-import {normalizeSong} from './normalize'
+import type {QQMusicLyric, QQMusicLyricLine, QQMusicPlayQuality, QQMusicSong} from '../types'
+import {asArray, asObject, asString, decodeBase64Utf8} from '../util'
+import {normalizeSizes, normalizeSong} from './normalize'
 
 const TIMESTAMP = /\[(\d{1,3}):(\d{1,2}(?:\.\d{1,3})?)\]/g
 const OFFSET = /\[offset:\s*(-?\d+)\s*\]/i
@@ -84,6 +84,43 @@ const EMPTY_LYRIC: QQMusicLyric = {
   lyric: null,
   translation: null,
   lines: [],
+}
+
+/**
+ * The audio files one track declares, from the endpoint that actually reports
+ * the whole tier list.
+ *
+ * `pf_song_detail_svr` answers the catalog questions (name, singers, album) but
+ * routinely omits the modern-quality fields, so a Hi-Res or master file would be
+ * reported as "this track has no such master". The client endpoint used here is
+ * the one QQ's own players call for exactly this purpose.
+ */
+export async function getTrackFile(
+  ctx: QQRequestContext,
+  songmid: string,
+): Promise<{ mediaMid: string | null, sizes: Partial<Record<QQMusicPlayQuality, number | null>> } | null> {
+  if (!songmid) return null
+  const data = asObject(
+    await cgi(ctx, {
+      module: 'music.trackInfo.UniformRuleCtrl',
+      method: 'CgiGetTrackInfo',
+      param: {
+        // ctx=0 / client=1 is the "give me the file table" flavor of this call.
+        ctx: 0,
+        client: 1,
+        types: [0],
+        modify_stamp: [0],
+        mids: [songmid],
+      },
+    }),
+  )
+  const track = asObject(asArray(data.tracks)[0])
+  const file = asObject(track.file)
+  if (Object.keys(file).length === 0) return null
+  return {
+    mediaMid: asString(file.media_mid),
+    sizes: normalizeSizes(file),
+  }
 }
 
 export async function getSongInfo(ctx: QQRequestContext, songmid: string): Promise<QQMusicSong | null> {

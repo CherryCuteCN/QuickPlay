@@ -19,4 +19,4 @@ export type {
 } from './search'
 export {SEARCH_TYPE_PARAMS} from './search'
 export type {QQMusicPlayInfo, QQMusicPlayOption, QQMusicPlayQuality, QQMusicQualitySpec} from './play'
-export {QUALITY_FILE_FORMAT, QUALITY_OF, QUALITY_ORDER, QUALITY_SPEC, QUALITY_TIERS, tierOf} from './play'
+export {QUALITY_FILE_FORMAT, QUALITY_OF, QUALITY_ORDER, QUALITY_SPEC, QUALITY_TIERS, declaredSize, tierOf} from './play'

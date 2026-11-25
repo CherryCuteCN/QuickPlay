@@ -191,15 +191,36 @@ export class QQMusicClient {
   /**
    * The full quality menu for one song: every QQ tier, whether this master
    * carries it, and whether this account may stream it.
+   *
+   * The file table is merged over the song detail because only the former
+   * reports the modern-quality slots — without it a hi-res master would look
+   * like a tier this track simply does not have.
    */
   async getQualities(songmid: string): Promise<QualityOffer[]> {
-    const detail = await this.getSongInfo(songmid).catch(() => null)
-    const options = await this.getPlayOptions(songmid, detail?.mediaMid ?? undefined).catch(() => [])
-    return play.qualityOffers(options, detail?.sizes as Record<string, number | null> | undefined)
+    const [detail, file] = await Promise.all([
+      this.getSongInfo(songmid).catch(() => null),
+      this.getTrackFile(songmid).catch(() => null),
+    ])
+    const mediaMid = detail?.mediaMid ?? file?.mediaMid ?? undefined
+    const options = await this.getPlayOptions(songmid, mediaMid).catch(() => [])
+    return play.qualityOffers(options, play.mergeDeclaredSizes(detail?.sizes, file?.sizes))
   }
 
   async getSongInfo(songmid: string): Promise<QQMusicSong | null> {
     return songApi.getSongInfo(this.context(), songmid)
+  }
+
+  /**
+   * The audio file table for one song: media mid plus the declared size of
+   * every tier, including the modern-quality slots (`size_new[n]`) that hold the
+   * master and the spatial mixes.
+   *
+   * Song detail alone does not carry those fields, so anything that decides
+   * "does this track have a hi-res master" has to ask here — otherwise every
+   * super-member tier reads as a missing file.
+   */
+  async getTrackFile(songmid: string): Promise<{ mediaMid: string | null, sizes: Partial<Record<QQMusicPlayQuality, number | null>> } | null> {
+    return songApi.getTrackFile(this.context(), songmid)
   }
 
   /**

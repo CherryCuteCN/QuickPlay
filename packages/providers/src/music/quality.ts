@@ -23,8 +23,19 @@
 
 import type { Membership } from './membership'
 
-/** The canonical ladder, ordered worst to best. */
-export const audioQualities = ['low', 'standard', 'high', 'lossless'] as const
+/**
+ * The canonical ladder, ordered worst to best.
+ *
+ * The top rungs are the ones that matter to a paying listener: `lossless` is
+ * CD-quality FLAC, `hires` is a 24-bit master above it, `atmos` is a spatial
+ * mix, and `master` is the platform's own tape-grade master. They are separate
+ * rungs on purpose — collapsing them into one "lossless" level was why a
+ * super-member tier could never be shown as its own choice.
+ *
+ * The order is fidelity-first: a spatial mix sits above hi-res because it costs
+ * the same plan and delivers more channels, but the tape master outranks both.
+ */
+export const audioQualities = ['low', 'standard', 'high', 'lossless', 'hires', 'atmos', 'master'] as const
 
 export type AudioQuality = (typeof audioQualities)[number]
 
@@ -53,6 +64,11 @@ export const audioQualityInfo: Record<AudioQuality, AudioQualityInfo> = {
   standard: { quality: 'standard', label: 'Standard', bitrateKbps: 128, lossless: false, rank: 1 },
   high: { quality: 'high', label: 'High', bitrateKbps: 320, lossless: false, rank: 2 },
   lossless: { quality: 'lossless', label: 'Lossless', bitrateKbps: null, lossless: true, rank: 3 },
+  hires: { quality: 'hires', label: 'Hi-Res', bitrateKbps: null, lossless: true, rank: 4 },
+  atmos: { quality: 'atmos', label: 'Spatial', bitrateKbps: null, lossless: true, rank: 5 },
+  // The tape master sits on top: it is the highest-fidelity mix a platform
+  // ships, so a picker's "best" and a default selection must land here.
+  master: { quality: 'master', label: 'Master', bitrateKbps: null, lossless: true, rank: 6 },
 }
 
 /**
@@ -73,6 +89,16 @@ export interface QualityTier {
   bitrateKbps: number | null
   /** Container the tier is delivered in, e.g. `mp3`, `flac`. */
   format: string | null
+  /**
+   * Sample rate in Hz, when the platform reports one.
+   *
+   * This — not the bitrate — is what separates the paid masters from CD-quality
+   * FLAC, since a lossless file's bitrate is whatever its content happens to
+   * need. Null when the platform does not say.
+   */
+  sampleRateHz?: number | null
+  /** Bit depth, when the platform reports one (16 for CD, 24 for hi-res). */
+  bitDepth?: number | null
   /** Plan a listener needs before this tier streams. `free` when open to all. */
   membership: Membership
 }
@@ -121,12 +147,23 @@ const QUALITY_ALIASES: Record<AudioQuality, readonly string[]> = {
     '极高', '高品质',
   ],
   lossless: [
-    'lossless', 'losslesshigh', 'flac', 'sq', 'cd', 'cdquality', 'hires', 'hireslossless',
-    'alac', 'ape', 'wav', 'dsd',
-    // NetEase's immersive / master tiers sit above CD quality; the ladder ends
-    // at lossless, so they all resolve here instead of being unsupported.
-    'jymaster', 'master', 'sky', 'jyeffect',
-    '无损', '臻品母带', '臻品音质',
+    'lossless', 'losslesshigh', 'flac', 'sq', 'cd', 'cdquality',
+    'alac', 'ape', 'wav',
+    '无损',
+  ],
+  hires: [
+    'hires', 'hireslossless', 'hiressq', 'hiresaudio', 'sqhires', 'hqres',
+    'rs01',
+    '高解析', '高解析度', 'Hi-Res',
+  ],
+  master: [
+    'master', 'mastertape', 'masterquality', 'jymaster', 'ai00',
+    'd00a', 'dsd',
+    '臻品母带', '臻品音质', '母带',
+  ],
+  atmos: [
+    'atmos', 'dolby', 'dolbyatmos', 'spatial', 'surround', 'jyeffect', 'sky',
+    'q000', 'q001', '全景声', '臻品全景声',
   ],
 }
 
