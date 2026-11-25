@@ -7,8 +7,10 @@
     ".": "./src/index.ts"
   },
   "types": "./src/index.ts",
+  "scripts": {
+    "test": "vitest run"
+  },
   "dependencies": {
-    "@quickplay/providers": "workspace:*",
-    "hls.js": "^1.7.4"
+    "@quickplay/providers": "workspace:*"
   }
 }

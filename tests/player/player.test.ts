@@ -1,0 +1,341 @@
+/**
+ * Player engine behaviour.
+ *
+ * The engine is the only place that drives the audio element, so these tests
+ * pin the parts that are easy to break silently: the retry budget refilling
+ * after sustained playback, a slow resolve losing to a newer track, and a
+ * quality change preserving the playhead. The element is a stub, which is what
+ * `createAudio` exists for.
+ */
+
+import { describe, expect, it, vi } from 'vitest'
+import { createPlayer } from '../../packages/player/src/player'
+import type { PlayerTrack } from '../../packages/player/src/state'
+import type { AudioElementLike } from '../../packages/player/src/audio'
+import type { ResolvedStream } from '../../packages/player/src/player'
+
+class FakeAudio implements AudioElementLike {
+  src = ''
+  volume = 1
+  muted = false
+  currentTime = 0
+  duration = 0
+  preload = ''
+  pauseCalls = 0
+  playImpl: () => Promise<void> = async () => {}
+  private listeners = new Map<string, Set<() => void>>()
+
+  async play(): Promise<void> {
+    await this.playImpl()
+  }
+
+  pause(): void {
+    this.pauseCalls += 1
+    this.emit('pause')
+  }
+
+  load(): void {}
+
+  addEventListener(type: string, listener: () => void): void {
+    const set = this.listeners.get(type) ?? new Set()
+    set.add(listener)
+    this.listeners.set(type, set)
+  }
+
+  removeEventListener(type: string, listener: () => void): void {
+    this.listeners.get(type)?.delete(listener)
+  }
+
+  emit(type: string): void {
+    for (const listener of this.listeners.get(type) ?? []) listener()
+  }
+
+  listenerCount(type: string): number {
+    return this.listeners.get(type)?.size ?? 0
+  }
+}
+
+function track(id: string): PlayerTrack {
+  return {
+    id,
+    provider: 'qqmusic',
+    name: id,
+    artist: '',
+    album: '',
+    duration: 180,
+    url: `https://example.test/${id}.mp3`,
+    artwork: null,
+  }
+}
+
+function setup(options: {
+  resolve?: (id: string) => Promise<ResolvedStream | null>
+  audio?: FakeAudio
+} = {}) {
+  const audio = options.audio ?? new FakeAudio()
+  const resolveCalls: string[] = []
+  const player = createPlayer({
+    createAudio: () => audio,
+    resolve: options.resolve
+      ? async (source, quality) => {
+          resolveCalls.push(`${source.id}@${quality}`)
+          return options.resolve!(source.id)
+        }
+      : undefined,
+  })
+  return { audio, player, resolveCalls }
+}
+
+describe('createPlayer', () => {
+  it('starts idle with an empty snapshot', () => {
+    const { player } = setup()
+    const snapshot = player.getSnapshot()
+
+    expect(snapshot.status).toBe('idle')
+    expect(snapshot.track).toBeNull()
+    expect(snapshot.activeId).toBeNull()
+    expect(snapshot.position).toBe(0)
+    expect(snapshot.error).toBeNull()
+  })
+
+  it('plays a track and reports it as active', async () => {
+    const { player, audio } = setup()
+    await player.play(track('a'))
+
+    expect(audio.src).toBe('https://example.test/a.mp3')
+    expect(player.getSnapshot().status).toBe('playing')
+    expect(player.getSnapshot().activeId).toBe('a')
+  })
+
+  it('notifies subscribers and stops after unsubscribe', async () => {
+    const { player } = setup()
+    const seen: string[] = []
+    const off = player.subscribe(snapshot => seen.push(snapshot.status))
+
+    await player.play(track('a'))
+    const afterPlay = seen.length
+    off()
+    player.pause()
+
+    expect(afterPlay).toBeGreaterThan(0)
+    expect(seen.length).toBe(afterPlay)
+  })
+
+  it('records requested and delivered quality separately', async () => {
+    const { player } = setup({
+      resolve: async () => ({
+        url: 'https://example.test/a.mp3',
+        delivered: 'high',
+        bitrateKbps: 320,
+        format: 'mp3',
+        available: ['lossless', 'high'],
+      }),
+    })
+
+    await player.play(track('a'))
+    const outcome = player.getQuality()
+
+    expect(outcome?.requested).toBe('standard')
+    expect(outcome?.delivered).toBe('high')
+    expect(outcome?.bitrateKbps).toBe(320)
+  })
+
+  it('fails when the resolver returns nothing', async () => {
+    const { player } = setup({ resolve: async () => null })
+    await player.play(track('a'))
+
+    expect(player.getSnapshot().status).toBe('error')
+    expect(player.getSnapshot().error).toBe('stream url unavailable')
+  })
+
+  it('drops a resolve that loses to a newer track', async () => {
+    let releaseFirst: (() => void) | null = null
+    const slow = new Promise<void>((resolve) => {
+      releaseFirst = resolve
+    })
+
+    const { player } = setup({
+      resolve: async id => {
+        if (id === 'slow') {
+          await slow
+          return { url: 'https://example.test/slow.mp3' }
+        }
+        return { url: `https://example.test/${id}.mp3` }
+      },
+    })
+
+    const first = player.play(track('slow'))
+    await player.play(track('fast'))
+    releaseFirst!()
+    await first
+
+    // The stale resolution must not overwrite the track that won the race.
+    expect(player.getSnapshot().activeId).toBe('fast')
+  })
+
+  it('retries once with a fresh url when play rejects', async () => {
+    let attempt = 0
+    const audio = new FakeAudio()
+    audio.playImpl = async () => {
+      attempt += 1
+      if (attempt === 1)
+        throw new Error('expired signature')
+    }
+
+    const { player, resolveCalls } = setup({
+      audio,
+      resolve: async () => ({ url: 'https://example.test/fresh.mp3' }),
+    })
+
+    await player.play(track('a'))
+
+    expect(attempt).toBe(2)
+    expect(resolveCalls).toHaveLength(2)
+    expect(player.getSnapshot().status).toBe('playing')
+  })
+
+  it('gives up after the retry budget is spent', async () => {
+    const audio = new FakeAudio()
+    audio.playImpl = async () => {
+      throw new Error('expired signature')
+    }
+
+    const { player, resolveCalls } = setup({
+      audio,
+      resolve: async () => ({ url: 'https://example.test/fresh.mp3' }),
+    })
+
+    await player.play(track('a'))
+
+    // One initial resolve plus exactly one retry.
+    expect(resolveCalls).toHaveLength(2)
+    expect(player.getSnapshot().status).toBe('error')
+  })
+
+  it('refills the retry budget only after sustained playback', async () => {
+    vi.useFakeTimers()
+    try {
+      let rejectNext = false
+      const audio = new FakeAudio()
+      audio.playImpl = async () => {
+        if (rejectNext)
+          throw new Error('expired signature')
+      }
+
+      const { player, resolveCalls } = setup({
+        audio,
+        resolve: async () => ({ url: 'https://example.test/fresh.mp3' }),
+      })
+
+      // Burn the budget on a first failing track, then succeed.
+      rejectNext = true
+      await player.play(track('a'))
+      rejectNext = false
+      await player.play(track('b'))
+      const afterSuccess = resolveCalls.length
+
+      // A long session hits one expiry per track, so the budget must come back.
+      vi.advanceTimersByTime(10_000)
+
+      rejectNext = true
+      await player.play(track('c'))
+
+      expect(resolveCalls.length).toBe(afterSuccess + 2)
+      expect(player.getSnapshot().status).toBe('error')
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the playhead when the level changes mid-track', async () => {
+    const { player, audio } = setup({
+      resolve: async () => ({ url: 'https://example.test/a.mp3', delivered: 'standard' }),
+    })
+
+    await player.play(track('a'))
+    audio.currentTime = 42
+    audio.emit('timeupdate')
+
+    await player.setQuality('lossless')
+
+    expect(audio.currentTime).toBe(42)
+    expect(player.getSnapshot().position).toBe(42)
+    expect(player.getSnapshot().status).toBe('playing')
+  })
+
+  it('keeps a paused track paused across a level change', async () => {
+    const { player, audio } = setup({
+      resolve: async () => ({ url: 'https://example.test/a.mp3' }),
+    })
+
+    await player.play(track('a'))
+    player.pause()
+    await player.setQuality('high')
+
+    expect(player.getSnapshot().status).toBe('paused')
+    expect(audio.pauseCalls).toBeGreaterThan(0)
+  })
+
+  it('advances the queue on ended and stops at the tail', async () => {
+    const { player, audio } = setup()
+    player.queue.replace([track('a'), track('b')])
+    await player.playIndex(0)
+    expect(player.getSnapshot().activeId).toBe('a')
+
+    audio.emit('ended')
+    await Promise.resolve()
+    expect(player.getSnapshot().activeId).toBe('b')
+
+    audio.emit('ended')
+    await Promise.resolve()
+    expect(player.getSnapshot().status).toBe('ended')
+  })
+
+  it('repeats the same track under repeat one', async () => {
+    const { player, audio } = setup()
+    player.queue.replace([track('a'), track('b')])
+    player.setRepeat('one')
+    await player.playIndex(0)
+
+    audio.emit('ended')
+    await Promise.resolve()
+
+    expect(player.getSnapshot().activeId).toBe('a')
+  })
+
+  it('clamps seek to the known duration', async () => {
+    const { player, audio } = setup()
+    await player.play(track('a'))
+    audio.duration = 200
+    audio.emit('loadedmetadata')
+
+    player.seek(9999)
+    expect(player.getSnapshot().position).toBe(200)
+
+    player.seek(-5)
+    expect(player.getSnapshot().position).toBe(0)
+  })
+
+  it('stops and clears the queue', async () => {
+    const { player } = setup()
+    player.queue.replace([track('a'), track('b')])
+    await player.playIndex(0)
+
+    player.stop()
+
+    expect(player.getSnapshot().status).toBe('idle')
+    expect(player.getSnapshot().track).toBeNull()
+    expect(player.queue.tracks).toHaveLength(0)
+    expect(player.getQuality()).toBeNull()
+  })
+
+  it('detaches every element listener on destroy', async () => {
+    const { player, audio } = setup()
+    await player.play(track('a'))
+    expect(audio.listenerCount('timeupdate')).toBe(1)
+
+    player.destroy()
+    expect(audio.listenerCount('timeupdate')).toBe(0)
+  })
+})

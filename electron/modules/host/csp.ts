@@ -31,10 +31,13 @@ export const CONTENT_SECURITY_POLICY = [
   'style-src \'self\' \'unsafe-inline\'',
   'font-src \'self\' data:',
   `img-src 'self' data: blob: ${ARTWORK_ORIGINS}`,
-  // `blob:` carries the MediaSource object url the MSE path attaches.
+  // `blob:` is not needed for progressive playback — a Media Source handle would
+  // be the only thing that creates a blob url. It stays here so an embedded
+  // media element in a future feature does not need a policy change.
   `media-src 'self' blob: ${MEDIA_ORIGINS}`,
-  // hls.js fetches playlists and segments with fetch/XHR, not through the media
-  // element, so the adaptive path needs `connect-src` as well.
+  // `connect-src` covers the media hosts for the same reason: a `<audio src>`
+  // download is not a script fetch, but keeping the origins listed means a
+  // future MSE/DASH path needs no CSP change.
   `connect-src 'self' ${MEDIA_ORIGINS}`,
   'object-src \'none\'',
   'base-uri \'self\'',

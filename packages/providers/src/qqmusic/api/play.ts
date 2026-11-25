@@ -73,10 +73,11 @@ export async function getQualities(
     .filter((entry): entry is string => entry !== null)
   const fallbackPrefix = sip[0] ?? 'http://ws.stream.qqmusic.qq.com/'
 
-  // Match entries back by filename when the response echoes it, and only fall
-  // back to position otherwise. Pairing blindly by index would hand back the
-  // wrong tier — a lossless url for a standard request — the moment upstream
-  // reorders or skips an entry.
+  // Match entries back by filename. Upstream echoes it, so this is the only
+  // safe pairing: by-position would hand back the wrong tier — a lossless url
+  // for a standard request — the moment an entry is reordered or skipped. The
+  // positional fallback is for the older response shape that omits filenames
+  // entirely, and is therefore only used when NO entry carries one.
   const entries = asArray(data.midurlinfo).map(entry => asObject(entry))
   const byFilename = new Map<string, Record<string, unknown>>()
   for (const record of entries) {
@@ -84,9 +85,10 @@ export async function getQualities(
     if (filename)
       byFilename.set(filename, record)
   }
+  const echoFilenames = byFilename.size > 0
 
   return requests.map((request, index) => {
-    const record = byFilename.get(request.filename) ?? entries[index] ?? {}
+    const record = byFilename.get(request.filename) ?? (echoFilenames ? {} : entries[index]) ?? {}
     const purl = asString(record.purl)
     const spec = QUALITY_SPEC[request.quality]
     return {

@@ -6,7 +6,6 @@
  */
 
 export type { AudioElementLike } from './audio'
-export { mseAvailable, MSE_AUDIO_TYPES, streamableAudioTypes, supportsMseType } from './mse'
 export { createPlayer } from './player'
 export type { Player, PlayerOptions, ResolvedStream, StreamResolver } from './player'
 export {
@@ -39,7 +38,7 @@ export type {
   SystemMediaTrack,
 } from './session'
 export type { PlayerListener, PlayerSnapshot, PlayerStatus, PlayerTrack } from './state'
-export { detectStreamFormat, normalizeMediaUrl, openStream } from './stream'
-export type { OpenStreamOptions, StreamErrorMessage, StreamFormat, StreamHandle } from './stream'
+export { normalizeMediaUrl, openStream } from './stream'
+export type { StreamHandle } from './stream'
 export { artworkUrl, toTrack } from './track'
 export type { TrackSource } from './track'

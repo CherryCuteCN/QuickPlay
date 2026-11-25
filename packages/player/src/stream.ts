@@ -1,45 +1,25 @@
 /**
  * How a track's media bytes reach the audio element.
  *
- * Online services hand out one of two shapes: a plain progressive file (QQ
- * Music serves mp3 / m4a / flac through a signed CDN url) or an adaptive
- * playlist that has to be fetched, demuxed and pushed through Media Source
- * Extensions (HLS today, and the same door opens for DASH later). The engine
- * only cares that a url is `open()`ed and later torn down, so both shapes sit
- * behind one handle.
+ * Music providers hand out one shape: a plain progressive file (QQ Music serves
+ * mp3 / m4a / flac through a signed CDN url). A single track is a few megabytes
+ * and a quality change is a different file entirely, so there is nothing to
+ * segment and no manifest to follow — the element's own loader downloads,
+ * buffers, and decodes it, and a retry simply opens a fresh url.
  *
- * A handle is tied to the url it was opened with. Signed urls expire, so a
- * retry always opens a new handle rather than reusing one — nothing here tries
- * to be reusable.
+ * That is why there is no Media Source Extensions path here. MSE only pays off
+ * when the caller has to own the byte stream: adaptive ladders, live streams,
+ * long-form files, or DRM. Those all need a segment fetcher, a `MediaSource`
+ * handle, and a `StreamHandle` that accepts appended data — none of which this
+ * contract has, and `stream.test.ts` pins the behaviour it does guarantee.
  */
 
 import type { AudioElementLike } from './audio'
 
-export type StreamFormat = 'progressive' | 'hls'
-
-export interface StreamErrorMessage {
-  /** Human-readable reason, already free of hls.js internals. */
-  message: string
-  /** True when a second attempt with a freshly signed url may succeed. */
-  retryable: boolean
-}
-
-export interface OpenStreamOptions {
-  /** Report of a fatal adaptive-loader failure; the engine re-resolves and retries. */
-  onFatal?: (error: StreamErrorMessage) => void
-}
-
 export interface StreamHandle {
-  readonly format: StreamFormat
   /** Url the handle was opened with, after normalization. */
   readonly url: string
   destroy(): void
-}
-
-const HLS_PATTERN = /\.m3u8(?:$|[?#])/i
-
-export function detectStreamFormat(url: string): StreamFormat {
-  return HLS_PATTERN.test(url) ? 'hls' : 'progressive'
 }
 
 /**
@@ -55,107 +35,20 @@ export function normalizeMediaUrl(url: string): string {
   return absolute.replace(/^http:\/\//i, 'https://')
 }
 
-function asMediaElement(audio: AudioElementLike): (AudioElementLike & HTMLMediaElement) | null {
-  if (typeof HTMLMediaElement === 'undefined')
-    return null
-  return audio instanceof HTMLMediaElement ? audio : null
-}
-
 /**
- * Attaches `url` to `audio`.
+ * Attaches `url` to `audio` and starts loading it.
  *
- * Progressive media is a plain `src` assignment, which every host supports.
- * HLS needs hls.js: Chromium on macOS/Windows/Linux can play fragmented mp4 but
- * not the MPEG-TS segments most services serve, so the library demuxes and feeds
- * Media Source Extensions itself. It is imported lazily — a session that only
- * plays plain mp3 never downloads the loader.
+ * The element does the rest: it issues ranged requests, buffers ahead, and
+ * decodes as it goes, so nothing here needs to know about containers or
+ * segment boundaries.
  */
-export async function openStream(
-  audio: AudioElementLike,
-  url: string,
-  options: OpenStreamOptions = {},
-): Promise<StreamHandle> {
+export function openStream(audio: AudioElementLike, url: string): StreamHandle {
   const target = normalizeMediaUrl(url)
-  if (detectStreamFormat(target) === 'hls') {
-    const element = asMediaElement(audio)
-    if (element) {
-      const handle = await openHls(element, target, options)
-      if (handle)
-        return handle
-    }
-  }
-  return openProgressive(audio, target)
-}
-
-function openProgressive(audio: AudioElementLike, url: string): StreamHandle {
-  audio.src = url
+  audio.src = target
   audio.load()
   return {
-    format: 'progressive',
-    url,
+    url: target,
     destroy() {
-      audio.pause()
-      audio.src = ''
-    },
-  }
-}
-
-interface HlsLike {
-  attachMedia(media: HTMLMediaElement): void
-  loadSource(url: string): void
-  destroy(): void
-  on(event: string, handler: (event: string, data: unknown) => void): void
-}
-
-interface HlsConstructor {
-  new (config?: Record<string, unknown>): HlsLike
-  isSupported(): boolean
-  Events: { ERROR: string }
-  ErrorTypes: { NETWORK_ERROR: string }
-}
-
-async function openHls(
-  audio: AudioElementLike & HTMLMediaElement,
-  url: string,
-  options: OpenStreamOptions,
-): Promise<StreamHandle | null> {
-  let module: { default?: HlsConstructor }
-  try {
-    module = (await import('hls.js')) as unknown as { default?: HlsConstructor }
-  }
-  catch {
-    // No loader available: let the element try the playlist url directly.
-    return null
-  }
-  const Hls = module.default
-  if (!Hls?.isSupported())
-    return null
-
-  const instance = new Hls({
-    // Music has no video track, and a worker costs a round trip per track.
-    enableWorker: false,
-    // Buffering far ahead is wasted on a seek-heavy music queue.
-    maxBufferLength: 30,
-  })
-
-  instance.on(Hls.Events.ERROR, (_event, data) => {
-    const detail = data as { fatal?: boolean, type?: string, details?: string } | null
-    if (!detail?.fatal)
-      return
-    options.onFatal?.({
-      message: detail.details ?? 'stream failed',
-      retryable: detail.type === Hls.ErrorTypes.NETWORK_ERROR,
-    })
-  })
-
-  instance.attachMedia(audio)
-  instance.loadSource(url)
-
-  return {
-    format: 'hls',
-    url,
-    destroy() {
-      instance.destroy()
       audio.pause()
       audio.src = ''
     },

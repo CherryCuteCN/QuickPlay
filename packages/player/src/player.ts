@@ -139,6 +139,16 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   let recovering = false
   /** Guards against a slow `openStream` overwriting a newer track. */
   let generation = 0
+  /**
+   * Number of in-flight source swaps.
+   *
+   * Detaching and re-attaching makes the element emit `pause` (some hosts do it
+   * synchronously, others from a later task) in the middle of an operation that
+   * is still going to play. Treating that as a user pause would freeze a
+   * quality change or a retry in `paused` while audio is actually running, so
+   * the pause handler stays out of the way for the whole swap.
+   */
+  let swapping = 0
   /** Refills the retry budget once the current track has played for a while. */
   let retryRefill: ReturnType<typeof setTimeout> | null = null
   let snapshot: PlayerSnapshot = build()
@@ -263,12 +273,8 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       fail('stream url unavailable')
       return
     }
-    releaseStream()
-    await attach(resolved.url, current)
-    if (current !== generation)
-      return
     try {
-      await audio.play()
+      await swapSource(resolved.url, current, 0)
       if (status === 'loading') setStatus('playing')
       scheduleRefill()
     }
@@ -323,13 +329,33 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     }, RETRY_COOLDOWN_MS)
   }
 
+  /**
+   * Replaces the element source, optionally starting it.
+   *
+   * The whole swap runs inside the `swapping` window so the `pause` that
+   * teardown provokes is not read as the listener stopping playback. The
+   * playhead is restored before `play()` so a retry or a level change resumes
+   * exactly where it was, and `play: false` keeps a paused track paused across
+   * the swap.
+   */
+  async function swapSource(url: string, current: number, resumeAt: number, play = true): Promise<void> {
+    swapping += 1
+    try {
+      releaseStream()
+      attach(url, current)
+      if (resumeAt > 0)
+        audio.currentTime = resumeAt
+      if (play)
+        await audio.play()
+    }
+    finally {
+      swapping -= 1
+    }
+  }
+
   /** Opens `url` and starts reading it, tolerating a stream swap mid-flight. */
-  async function attach(url: string, current: number): Promise<void> {
-    const handle = await openStream(audio, url, {
-      onFatal: () => {
-        void recover()
-      },
-    })
+  function attach(url: string, current: number): void {
+    const handle = openStream(audio, url)
     if (current !== generation) {
       handle.destroy()
       return
@@ -376,16 +402,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
         fail('stream url unavailable')
         return
       }
-      releaseStream()
-      const handle = await openStream(audio, fresh.url, { onFatal: () => void recover() })
-      if (current !== generation) {
-        handle.destroy()
-        return
-      }
-      stream = handle
-      if (resumeAt > 0)
-        audio.currentTime = resumeAt
-      await audio.play()
+      await swapSource(fresh.url, current, resumeAt)
       if (status === 'loading') setStatus('playing')
       scheduleRefill()
     }
@@ -429,20 +446,20 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       fail('quality unavailable')
       return
     }
-    releaseStream()
-    await attach(resolved.url, current)
     if (current !== generation)
       return
-    if (resumeAt > 0)
-      audio.currentTime = resumeAt
     position = resumeAt
     if (!wasPlaying) {
+      // A paused listener keeps their pause; only the source moves under them.
+      await swapSource(resolved.url, current, resumeAt, false)
+      if (current !== generation)
+        return
       setStatus('paused')
       emit()
       return
     }
     try {
-      await audio.play()
+      await swapSource(resolved.url, current, resumeAt)
       if (status === 'loading') setStatus('playing')
       scheduleRefill()
     }
@@ -516,7 +533,12 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   }
 
   const onPause = () => {
-    if (!destroyed && (status === 'playing' || status === 'loading')) setStatus('paused')
+    // Swapping a source pauses the element, so a `pause` event while `swapping`
+    // is the engine's own teardown rather than the listener stopping playback.
+    // Reading it as a pause would leave a quality change or a retry stuck in
+    // `paused` even though `play()` succeeded right after.
+    if (destroyed || swapping > 0) return
+    if (status === 'playing' || status === 'loading') setStatus('paused')
   }
 
   const onEnded = () => {
