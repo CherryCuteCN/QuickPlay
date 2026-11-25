@@ -17,6 +17,11 @@ import {
   type QualityOutcome,
   type QualityPreference,
 } from '../model/quality'
+import {
+  createRepeatPreference,
+  type RepeatMode,
+  type RepeatPreference,
+} from '../model/repeat'
 import type { PlayerListener, PlayerSnapshot, PlayerStatus, PlayerTrack } from '../model/state'
 import {
   createVolumePreference,
@@ -30,7 +35,7 @@ import {
   type SystemMediaBridge,
   type SystemMediaStatus,
 } from '../platform/session'
-import { createQueue, type PlayerQueue, type QueueOptions, type RepeatMode } from './queue'
+import { createQueue, type PlayerQueue, type QueueOptions } from './queue'
 import { openStream, type StreamHandle } from './stream'
 
 /** A resolved stream plus what the provider actually served. */
@@ -62,7 +67,7 @@ export interface ResolvedStream {
  */
 export type StreamResolver = (track: PlayerTrack, quality: AudioQuality) => Promise<ResolvedStream | null>
 
-export interface PlayerOptions extends QueueOptions {
+export interface PlayerOptions extends Omit<QueueOptions, 'repeat'> {
   /** Builds the audio element. Defaults to `new Audio()` when a DOM exists. */
   createAudio?: () => AudioElementLike
   /**
@@ -87,6 +92,15 @@ export interface PlayerOptions extends QueueOptions {
    * setting across surfaces, or a bare level to start from.
    */
   quality?: QualityPreference | AudioQuality
+  /**
+   * How playback continues when a track ends. Pass a shared
+   * `RepeatPreference` to keep one choice across surfaces, or a bare mode to
+   * start from.
+   *
+   * A mode of `all` or `one` also seeds the queue, so the first track already
+   * follows the choice instead of waiting for the next `setRepeat`.
+   */
+  repeat?: RepeatPreference | RepeatMode
   /**
    * OS media integration for hosts Chromium does not publish to (Linux MPRIS).
    * The renderer passes `window.quickplay.media`; omit it on other platforms.
@@ -123,6 +137,15 @@ export interface Player {
   /** The level preference object shared with the settings surface. */
   readonly volume: VolumePreference
   setRepeat(mode: RepeatMode): void
+  /**
+   * Steps the repeat mode around its cycle and returns where it landed.
+   *
+   * This is what the capsule's one-button control drives: order → all → one →
+   * order, so the glyph can walk the modes without a menu.
+   */
+  cycleRepeat(step?: number): RepeatMode
+  /** The repeat preference object shared with any other surface. */
+  readonly repeat: RepeatPreference
   setShuffle(enabled: boolean): void
   /** The listener's selected level, and what the current stream actually is. */
   getQuality(): QualityOutcome | null
@@ -170,7 +193,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     ? options.createAudio()
     : (new Audio() as unknown as AudioElementLike)
 
-  const queue = createQueue(options)
+  const queue = createQueue({ shuffle: options.shuffle })
   const listeners = new Set<PlayerListener>()
   const quality = typeof options.quality === 'object' && options.quality !== null
     ? options.quality
@@ -192,6 +215,18 @@ export function createPlayer(options: PlayerOptions = {}): Player {
           : options.volume,
       })
   const level: VolumeState = volumePreference.get()
+
+  /**
+   * One repeat mode for the whole app.
+   *
+   * A preference rather than engine state, for the same reason as the level:
+   * "repeat one" is a listening decision that outlives the song, the queue, and
+   * the launch. Passing a shared instance lets a settings surface and the
+   * capsule drive the same choice; a bare mode only seeds a private one.
+   */
+  const repeatPreference: RepeatPreference = isRepeatPreference(options.repeat)
+    ? options.repeat
+    : createRepeatPreference({ initial: typeof options.repeat === 'string' ? options.repeat : undefined })
 
   let status: PlayerStatus = 'idle'
   let track: PlayerTrack | null = null
@@ -241,6 +276,22 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     emit()
   })
 
+  /**
+   * Keeps the queue on the same mode as the preference.
+   *
+   * The queue owns the rule ("what comes next"), the preference owns the
+   * choice ("what the listener asked for"). Fanning the preference into the
+   * queue means a change from anywhere — the capsule, a future settings row,
+   * the OS panel — reaches the `ended` handler without a second code path.
+   */
+  queue.setRepeat(repeatPreference.get())
+  const stopWatchingRepeat = repeatPreference.subscribe((next) => {
+    if (destroyed)
+      return
+    queue.setRepeat(next)
+    emit()
+  })
+
   const session: MediaSession = createMediaSession({
     system: options.systemMedia,
     handlers: {
@@ -274,6 +325,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       activeId: track?.id ?? null,
       error,
       quality: outcome,
+      repeat: queue.repeat,
     }
   }
 
@@ -587,9 +639,18 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   }
 
   async function nextTrack() {
-    const upcoming = queue.next()
+    // A skip, not an auto-advance: pressing "next" under single-loop must move
+    // on rather than dead-end on the song that is already playing.
+    const upcoming = queue.skip()
     if (upcoming) await start(upcoming)
+    else if (queue.repeat === 'one' && track) restartCurrent()
     else setStatus('ended')
+  }
+
+  /** Replays the current song from its start without re-resolving the stream. */
+  function restartCurrent() {
+    seek(0)
+    void audio.play().then(() => setStatus('playing')).catch(fail)
   }
 
   async function previousTrack() {
@@ -703,9 +764,12 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     },
     volume: volumePreference,
     setRepeat(mode) {
-      queue.setRepeat(mode)
-      emit()
+      repeatPreference.set(mode)
     },
+    cycleRepeat(step = 1) {
+      return repeatPreference.next(step)
+    },
+    repeat: repeatPreference,
     setShuffle(enabled) {
       queue.setShuffle(enabled)
       emit()
@@ -728,6 +792,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       generation += 1
       cancelRefill()
       stopWatchingVolume()
+      stopWatchingRepeat()
       audio.removeEventListener('timeupdate', onTimeUpdate)
       audio.removeEventListener('loadedmetadata', onLoadedMetadata)
       audio.removeEventListener('playing', onPlaying)
@@ -757,6 +822,22 @@ function isVolumePreference(value: PlayerOptions['volume']): value is VolumePref
   if (typeof value !== 'object' || value === null)
     return false
   const candidate = value as Partial<VolumePreference>
+  return typeof candidate.get === 'function'
+    && typeof candidate.set === 'function'
+    && typeof candidate.subscribe === 'function'
+}
+
+/**
+ * Whether a `repeat` option is a live preference rather than a seed mode.
+ *
+ * Same structural test as {@link isVolumePreference}: the preference crosses
+ * the package boundary from the renderer, so duck-typing is what keeps the two
+ * layers independent.
+ */
+function isRepeatPreference(value: PlayerOptions['repeat']): value is RepeatPreference {
+  if (typeof value !== 'object' || value === null)
+    return false
+  const candidate = value as Partial<RepeatPreference>
   return typeof candidate.get === 'function'
     && typeof candidate.set === 'function'
     && typeof candidate.subscribe === 'function'

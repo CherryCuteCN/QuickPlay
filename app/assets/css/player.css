@@ -455,6 +455,19 @@ html.dark.qp-glass .qp-capsule-cover {
   opacity: 0.24;
 }
 
+/* A repeat mode that is on stays tinted even without a hover: it is a setting
+   the listener turned on, not a press feedback, and the glyph alone (an arrow
+   versus a struck-out arrow) is too fine a difference to read at 15px while
+   the pill is not being looked at. */
+.qp-capsule-button.is-repeat.is-active {
+  background: var(--qp-chip);
+  color: var(--ui-text-highlighted, #1c1c1e);
+}
+
+.qp-capsule-button.is-repeat.is-active:hover:not(:disabled) {
+  background: var(--qp-chip-hover);
+}
+
 /* Hiding the capsule is a secondary action: it stays out of the way until the
    pointer arrives, but is always focusable for the keyboard. */
 .qp-capsule-button.is-quiet {

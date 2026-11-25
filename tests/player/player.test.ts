@@ -12,6 +12,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { createPlayer } from '../../packages/player/src/engine/player'
 import type { AudioQuality } from '../../packages/providers/src/music/quality'
 import type { PlayerTrack } from '../../packages/player/src/model/state'
+import { createRepeatPreference } from '../../packages/player/src/model/repeat'
+import type { RepeatPreference } from '../../packages/player/src/model/repeat'
 import { createVolumePreference } from '../../packages/player/src/model/volume'
 import type { VolumePreference } from '../../packages/player/src/model/volume'
 import type { AudioElementLike } from '../../packages/player/src/platform/audio'
@@ -76,12 +78,14 @@ function setup(options: {
   audio?: FakeAudio
   volume?: number | { volume: number, muted?: boolean }
   volumePreference?: VolumePreference
+  repeat?: RepeatPreference
 } = {}) {
   const audio = options.audio ?? new FakeAudio()
   const resolveCalls: string[] = []
   const player = createPlayer({
     createAudio: () => audio,
     volume: options.volumePreference ?? options.volume,
+    repeat: options.repeat,
     resolve: options.resolve
       ? async (source, quality) => {
           resolveCalls.push(`${source.id}@${quality}`)
@@ -351,6 +355,67 @@ describe('createPlayer', () => {
     await Promise.resolve()
 
     expect(player.getSnapshot().activeId).toBe('a')
+  })
+
+  it('still moves on when the listener presses next under repeat one', async () => {
+    const { player } = setup()
+    player.queue.replace([track('a'), track('b')])
+    player.setRepeat('one')
+    await player.playIndex(0)
+
+    await player.next()
+
+    // Auto-advance loops the song, but a deliberate skip is a request for the
+    // next one; a control that did nothing here would read as broken.
+    expect(player.getSnapshot().activeId).toBe('b')
+  })
+
+  it('replays the current song when next is pressed at the tail of a repeat-one queue', async () => {
+    const { player, audio } = setup()
+    player.queue.replace([track('a')])
+    player.setRepeat('one')
+    await player.playIndex(0)
+    audio.currentTime = 90
+
+    await player.next()
+
+    expect(player.getSnapshot().activeId).toBe('a')
+    expect(audio.currentTime).toBe(0)
+    expect(player.getSnapshot().status).toBe('playing')
+  })
+
+  it('carries the repeat mode into the snapshot', async () => {
+    const { player, audio } = setup()
+    await player.play(track('a'))
+
+    // The capsule paints this value, so it has to be in the snapshot the
+    // engine already emits for every other control.
+    expect(player.getSnapshot().repeat).toBe('off')
+    player.setRepeat('all')
+    expect(player.getSnapshot().repeat).toBe('all')
+
+    audio.emit('ended')
+    await Promise.resolve()
+    expect(player.getSnapshot().activeId).toBe('a')
+  })
+
+  it('cycles the repeat mode order → all → one → order', () => {
+    const { player } = setup()
+
+    expect(player.cycleRepeat()).toBe('all')
+    expect(player.getSnapshot().repeat).toBe('all')
+    expect(player.cycleRepeat()).toBe('one')
+    expect(player.cycleRepeat()).toBe('off')
+  })
+
+  it('follows a repeat preference shared with another surface', () => {
+    const preference = createRepeatPreference({ storage: null })
+    const { player } = setup({ repeat: preference })
+
+    preference.next()
+
+    expect(player.getSnapshot().repeat).toBe('all')
+    expect(player.queue.repeat).toBe('all')
   })
 
   it('clamps seek to the known duration', async () => {

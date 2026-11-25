@@ -28,6 +28,8 @@ const {
   setVolume,
   toggleMuted,
   nudgeVolume,
+  repeat,
+  cycleRepeat,
 } = usePlayer()
 
 const payload = shallowRef<PlayPayload | null>(null)
@@ -228,6 +230,25 @@ const VOLUME_ICONS = {
   high: 'i-lucide-volume-2',
 } as const
 const volumeIcon = computed(() => VOLUME_ICONS[volumeTier.value])
+
+/**
+ * Glyph per repeat mode.
+ *
+ * The three modes are one cycle, and the glyph is the whole state readout: a
+ * bare repeat arrow means "loop the queue", the same arrow with a `1` means
+ * "loop this song", and the struck-through arrow means "stop at the end". The
+ * cycle order (order → all → one) is what makes that readable without a menu.
+ */
+const REPEAT_ICONS = {
+  off: 'i-lucide-repeat-off',
+  all: 'i-lucide-repeat',
+  one: 'i-lucide-repeat-1',
+} as const
+const repeatIcon = computed(() => REPEAT_ICONS[repeat.value])
+/** Spoken label, so the button announces the mode it is in and the next one. */
+const repeatLabel = computed(() => t(`player.repeat.modes.${repeat.value}`))
+/** Whether the control should sit forward: any looping mode is an active choice. */
+const repeatActive = computed(() => repeat.value !== 'off')
 
 /** The collapsed pill height; must match `CAPSULE_HEIGHT` in the host. */
 const PILL_HEIGHT = 84
@@ -826,6 +847,25 @@ onScopeDispose(() => {
             @click="next()"
           >
             <UIcon name="i-lucide-skip-forward" class="qp-capsule-icon" />
+          </button>
+          <!-- One button walks order → queue loop → single loop. The glyph is
+               the state, so there is no menu to open: the mode the listener
+               ends up in is visible at a glance beside the transport. Rendered
+               only once a track exists, for the same reason as the volume
+               button below: the glyph comes from the saved mode, which the
+               prerendered HTML cannot know, so painting it earlier would
+               mismatch on hydration. -->
+          <button
+            v-if="hasTrack"
+            type="button"
+            class="qp-capsule-button is-repeat"
+            :class="repeatActive ? 'is-active' : ''"
+            :aria-label="repeatLabel"
+            :aria-pressed="repeatActive"
+            :title="repeatLabel"
+            @click="cycleRepeat()"
+          >
+            <UIcon :name="repeatIcon" class="qp-capsule-icon" />
           </button>
           <!-- Only once a track exists: the icon is derived from the saved level,
                which the prerendered HTML cannot know — rendering it before

@@ -161,6 +161,13 @@
     "empty": "Nothing playing",
     "hint": "Pick a song in search",
     "unknownArtist": "Unknown artist",
+    "repeat": {
+      "modes": {
+        "off": "Play in order, then stop",
+        "all": "Loop the queue",
+        "one": "Loop this song"
+      }
+    },
     "quality": {
       "open": "Change audio quality",
       "title": "Audio quality",

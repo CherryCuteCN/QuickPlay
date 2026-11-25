@@ -28,6 +28,20 @@ export type {
 export { artworkUrl, toTrack } from './track'
 export type { TrackSource } from './track'
 export {
+  createRepeatPreference,
+  isRepeatMode,
+  nextRepeatMode,
+  readSavedRepeat,
+  REPEAT_CYCLE,
+  REPEAT_STORAGE_KEY,
+} from './repeat'
+export type {
+  RepeatMode,
+  RepeatPreference,
+  RepeatPreferenceOptions,
+  RepeatStorage,
+} from './repeat'
+export {
   clampVolume,
   createVolumePreference,
   readSavedVolume,

@@ -161,6 +161,13 @@
     "empty": "还没有歌曲",
     "hint": "在搜索里选一首歌",
     "unknownArtist": "未知歌手",
+    "repeat": {
+      "modes": {
+        "off": "顺序播放，放完即停",
+        "all": "列表循环",
+        "one": "单曲循环"
+      }
+    },
     "quality": {
       "open": "切换音质",
       "title": "音质",

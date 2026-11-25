@@ -28,6 +28,7 @@ import {
 import type { AudioQuality, HighlightPoint, Membership, QualityOffer, Song } from '@quickplay/providers'
 import type { PlayPayload } from '#shared/player'
 import { qualityPreference as sharedQualityPreference } from '~/utils/quality-preference'
+import { repeatPreference as sharedRepeatPreference } from '~/utils/repeat-preference'
 import { volumePreference as sharedVolumePreference } from '~/utils/volume-preference'
 
 export interface PlayRequest {
@@ -65,6 +66,15 @@ const qualityPreference = sharedQualityPreference()
  * restarts, mute included.
  */
 const volumePreference = sharedVolumePreference()
+
+/**
+ * One repeat mode for the whole renderer.
+ *
+ * The engine fans this into the queue, so the capsule only ever moves the
+ * preference — the mode that ends a track and the mode the button paints cannot
+ * disagree.
+ */
+const repeatPreferenceShared = sharedRepeatPreference()
 
 /** The desktop bridge, present in Electron and absent in a plain browser tab. */
 function systemMediaBridge(): SystemMediaBridge | undefined {
@@ -110,6 +120,7 @@ export function engine(): Player {
     volume: volumePreference,
     resolve: resolveStream,
     quality: qualityPreference,
+    repeat: repeatPreferenceShared,
     systemMedia: systemMediaBridge(),
   })
   return player
@@ -305,6 +316,16 @@ export function usePlayer() {
     setMuted: (value: boolean) => instance.setMuted(value),
     toggleMuted: () => instance.toggleMuted(),
     nudgeVolume: (step?: number) => instance.nudgeVolume(step),
+    /**
+     * How playback continues when the track ends.
+     *
+     * Read off the snapshot rather than a second ref: the engine emits on every
+     * mode change, so the control and the `ended` handler always report the same
+     * value.
+     */
+    repeat: computed(() => state.value.repeat),
+    /** Steps order → all → one → order and returns where it landed. */
+    cycleRepeat: (step = 1) => instance.cycleRepeat(step),
     setRepeat: (mode: 'off' | 'all' | 'one') => instance.setRepeat(mode),
     setShuffle: (enabled: boolean) => instance.setShuffle(enabled),
     stop: () => instance.stop(),
@@ -331,6 +352,9 @@ function idleSnapshot(): PlayerSnapshot {
     activeId: null,
     error: null,
     quality: null,
+    // Read from the shared preference so a prerendered pill already paints the
+    // mode the session is in, instead of flashing "order" on hydration.
+    repeat: repeatPreferenceShared.get(),
   }
 }
 
@@ -359,6 +383,8 @@ function inertPlayer() {
     setMuted: () => {},
     toggleMuted: () => {},
     nudgeVolume: () => {},
+    repeat: computed(() => repeatPreferenceShared.get()),
+    cycleRepeat: () => repeatPreferenceShared.get(),
     setRepeat: () => {},
     setShuffle: () => {},
     stop: () => {},

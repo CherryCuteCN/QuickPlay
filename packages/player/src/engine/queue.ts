@@ -5,9 +5,16 @@
  * repeat and shuffle rules live in one place instead of inside the engine.
  */
 
+import type { RepeatMode } from '../model/repeat'
 import type { PlayerTrack } from '../model/state'
 
-export type RepeatMode = 'off' | 'all' | 'one'
+/**
+ * Re-stated from the model so callers keep importing it from either layer.
+ *
+ * The vocabulary lives beside the preference (which is what persists it), and
+ * the queue only reads it — one definition keeps the two from drifting.
+ */
+export type { RepeatMode }
 
 export interface PlayerQueue {
   readonly tracks: readonly PlayerTrack[]
@@ -23,6 +30,15 @@ export interface PlayerQueue {
   remove(id: string): PlayerTrack | null
   /** Advances the cursor, honouring repeat and shuffle. Null at the end. */
   next(): PlayerTrack | null
+  /**
+   * Advances the cursor the way a *listener* asks for, ignoring `repeat: 'one'`.
+   *
+   * Auto-advance and a deliberate skip are different intents: when a song ends
+   * under single-loop the engine restarts it (and does so without the queue),
+   * but pressing "next" must still move on. Sharing `next()` between the two
+   * made the button dead under single-loop, which reads as a broken control.
+   */
+  skip(): PlayerTrack | null
   previous(): PlayerTrack | null
   /** Moves the cursor to an absolute index, clamped to the queue bounds. */
   jump(index: number): PlayerTrack | null
@@ -56,6 +72,29 @@ export function createQueue(options: QueueOptions = {}): PlayerQueue {
   }
 
   const current = () => tracks[index] ?? null
+
+  /**
+   * Walks the cursor forward.
+   *
+   * `auto` is the difference between the two callers: auto-advance obeys
+   * `repeat: 'one'` and stays put (the engine restarts the song itself), while
+   * a skip always moves — a listener pressing "next" under single-loop expects
+   * the next song, not the same one from the top.
+   */
+  const advance = (auto: boolean): PlayerTrack | null => {
+    if (tracks.length === 0) return null
+    if (auto && repeat === 'one') return current()
+    const cursor = order.indexOf(index)
+    if (cursor < order.length - 1) {
+      index = order[cursor + 1]!
+      return current()
+    }
+    if (repeat === 'all') {
+      index = order[0]!
+      return current()
+    }
+    return null
+  }
 
   return {
     get tracks() {
@@ -92,18 +131,10 @@ export function createQueue(options: QueueOptions = {}): PlayerQueue {
       return current()
     },
     next() {
-      if (tracks.length === 0) return null
-      if (repeat === 'one') return current()
-      const cursor = order.indexOf(index)
-      if (cursor < order.length - 1) {
-        index = order[cursor + 1]!
-        return current()
-      }
-      if (repeat === 'all') {
-        index = order[0]!
-        return current()
-      }
-      return null
+      return advance(true)
+    },
+    skip() {
+      return advance(false)
     },
     previous() {
       if (tracks.length === 0) return null

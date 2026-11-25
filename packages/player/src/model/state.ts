@@ -7,6 +7,7 @@
  */
 
 import type { QualityOutcome } from './quality'
+import type { RepeatMode } from './repeat'
 
 /** One playable item. UI maps provider catalog models onto this shape. */
 export interface PlayerTrack {
@@ -55,6 +56,14 @@ export interface PlayerSnapshot {
    * selection, which is the normal case for a free account asking for lossless.
    */
   quality: QualityOutcome | null
+  /**
+   * How playback continues when the current track ends.
+   *
+   * Mirrored into the snapshot so a surface can paint the mode it is in without
+   * reading a second source: the control, the queue and the OS panel all have
+   * to agree, and the snapshot is the one thing every subscriber already sees.
+   */
+  repeat: RepeatMode
 }
 
 export type PlayerListener = (snapshot: PlayerSnapshot) => void

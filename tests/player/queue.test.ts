@@ -74,6 +74,16 @@ describe('createQueue', () => {
     expect(queue.previous()?.id).toBe('a')
   })
 
+  it('skips past the active track under repeat one', () => {
+    const queue = createQueue({ repeat: 'one' })
+    queue.replace([track('a'), track('b'), track('c')], 0)
+    // A pressed "next" is a listener's request, not the auto-advance rule, so
+    // single-loop must not swallow it.
+    expect(queue.skip()?.id).toBe('b')
+    expect(queue.skip()?.id).toBe('c')
+    expect(queue.skip()).toBeNull()
+  })
+
   it('previous wraps to the tail only under repeat all', () => {
     const off = createQueue()
     off.replace([track('a'), track('b')])
