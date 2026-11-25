@@ -19,7 +19,7 @@
  * strongest: over-stating the gate would lock a track a VIP can actually hear.
  */
 
-import { asNumber, type Json } from './util'
+import { asNumber, asString, type Json } from './util'
 import { DEFAULT_MEMBERSHIP, type Membership } from '../music/membership'
 
 /** Plan a `pay` flag value names. */
@@ -49,59 +49,66 @@ export function membershipFromPay(pay: Json | undefined): Membership {
 }
 
 /**
- * Read the *account's* plan out of a user-info payload.
+ * Read the *account's* plan out of a `vip_login_base` payload.
  *
- * QQ answers with nested `vip` / `vipInfo` blocks whose key names have drifted
- * across login types, so every spelling is tried and anything unrecognised
- * falls back to `free`. Being wrong here only costs a "requires VIP" badge on a
- * tier the vkey probe will mark unreachable anyway.
+ * This endpoint's field names are crossed, and getting the mapping wrong is
+ * exactly how a super member reads as `free` or as a plain green diamond:
+ *
+ * | field              | meaning                                        |
+ * |--------------------|------------------------------------------------|
+ * | `identity.HugeVip` | super member (超级会员) — the top plan         |
+ * | `svip`             | luxury green diamond (豪华绿钻) — despite the  |
+ * |                    | name, NOT a super membership                   |
+ * | `identity.vip`     | green diamond (绿钻)                           |
+ * | `identity.eight`   | eight-platform member (八平台会员)             |
+ * | `identity.twelve`  | twelve-platform member (十二平台会员)          |
+ * | `identity.level`   | loyalty tier (LV1–LV8), NOT the plan           |
+ *
+ * The loyalty level is deliberately ignored: it exists at every plan, so reading
+ * it as a plan tier is what makes a level-6 green diamond look like a super
+ * member and a level-1 super member look like a green diamond.
+ *
+ * Expiry is treated as evidence only when the payload reports one: an expired
+ * plan with a stale flag must not keep unlocking tiers, but a live flag with no
+ * expiry must still count.
  */
-export function membershipFromUserInfo(payload: Json | undefined): Membership {
+export function membershipFromVipInfo(payload: Json | undefined): Membership {
   if (!payload)
-    return 'free'
-  const blocks = [
-    payload,
-    asBlock(payload.data),
-    asBlock(payload.vip),
-    asBlock(payload.vipInfo),
-    asBlock(payload.vipinfo),
-    asBlock(asBlock(payload.data).vip),
-    asBlock(asBlock(payload.data).vipInfo),
-  ]
-  let best: Membership = 'free'
-  for (const block of blocks) {
-    const level = planOf(block)
-    if (level === 'svip')
-      return 'svip'
-    if (level === 'vip')
-      best = 'vip'
-  }
-  return best
+    return DEFAULT_MEMBERSHIP
+  const info = asBlock(payload)
+  const identity = asBlock(info.identity)
+
+  // Expiry is only consulted where the payload actually reports one. A flag with
+  // no end date is "still active", not "expired" — and a `0`/empty string means
+  // the payload said nothing, which is not the same as a lapsed plan.
+  const now = Date.now()
+
+  if (active(identity.HugeVip, asString(identity.HugeVipEnd), now))
+    return 'svip'
+  // The eight/twelve-platform packages are sold on top of a super membership, so
+  // they name the same plan even when the HugeVip flag is missing.
+  if (active(identity.eight, asString(identity.eightEnd), now) || active(identity.twelve, asString(identity.twelveEnd), now))
+    return 'svip'
+  if (active(info.svip, asString(info.send), now))
+    return 'vip'
+  if (active(identity.vip, null, now))
+    return 'vip'
+  // A trial membership grants the same streaming rights while it lasts.
+  if (active(identity.ExVip, null, now) || active(identity.ExpVip, null, now))
+    return 'vip'
+  return DEFAULT_MEMBERSHIP
 }
 
-/** The strongest plan one flat block names, judged by its flags. */
-function planOf(block: Json): Membership {
-  // Numeric levels first: they carry the distinction between the two plans.
-  for (const key of ['vipLevel', 'vip_level', 'vipType', 'vip_type', 'level']) {
-    const value = asNumber(block[key])
-    if (value === null)
-      continue
-    if (value >= 2)
-      return 'svip'
-    if (value === 1)
-      return 'vip'
-  }
-  // Then the flags. A super member is also a green diamond, so both are usually
-  // set at once; the super-member keys win or every super member reads as VIP.
-  for (const key of ['isSuperVip', 'is_super_vip', 'superVip', 'super_vip', 'isSvip', 'is_svip', 'isSuperMember', 'is_super_member']) {
-    if (truthy(block[key]))
-      return 'svip'
-  }
-  for (const key of ['isVip', 'is_vip', 'vip', 'isGreenVip', 'is_green_vip', 'greenVip', 'green_vip', 'isMember', 'is_member']) {
-    if (truthy(block[key]))
-      return 'vip'
-  }
-  return 'free'
+/** True when a flag is set and the plan it names has not lapsed. */
+function active(flag: unknown, end: string | null, now: number): boolean {
+  if (!truthy(flag))
+    return false
+  if (!end)
+    return true
+  const expiresAt = Date.parse(end)
+  // An unparseable date is treated as "no expiry reported" rather than expired:
+  // suppressing a live plan is worse than showing an expired one.
+  return Number.isNaN(expiresAt) || expiresAt > now
 }
 
 /** Reads a flag that may arrive as a boolean, a number, or a numeric string. */

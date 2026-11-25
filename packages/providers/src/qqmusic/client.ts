@@ -11,7 +11,7 @@ import * as lists from './api/playlist'
 import * as searchApi from './api/search'
 import * as singerApi from './api/singer'
 import * as songApi from './api/song'
-import { getAccountMembership } from './api/user'
+import { fetchAccountMembership } from './api/user'
 import type { PageOptions, PlaylistWatcherHandle, PlaylistWatchOptions } from './api/options'
 import { QQMusicQrLogin } from './auth'
 import * as session from './auth/session'
@@ -173,8 +173,12 @@ export class QQMusicClient {
    * The signed-in account's plan: `free`, `vip` or `svip`.
    *
    * Cached for {@link MEMBERSHIP_TTL_MS} because every playback and every
-   * quality menu would otherwise pay for the same user-info round trip, and a
-   * plan does not change mid-session except on renewal or re-login.
+   * quality menu would otherwise pay for the same round trip, and a plan does
+   * not change mid-session except on renewal or re-login.
+   *
+   * Only a successful lookup is cached. A failed one must not be remembered: a
+   * transient network error would otherwise pin the account to `free` for the
+   * whole window, which is indistinguishable from a plan that was never bought.
    */
   async getMembership(): Promise<Membership> {
     const uin = this.credential?.uin ?? ''
@@ -183,9 +187,15 @@ export class QQMusicClient {
     const now = Date.now()
     if (this.plan && this.plan.uin === uin && now - this.plan.at < MEMBERSHIP_TTL_MS)
       return this.plan.membership
-    const membership = await getAccountMembership(this.context())
-    this.plan = { uin, membership, at: now }
-    return membership
+    try {
+      const membership = await fetchAccountMembership(this.context())
+      this.plan = { uin, membership, at: now }
+      return membership
+    }
+    catch {
+      // Serve a stale answer rather than downgrade the listener to `free`.
+      return this.plan?.uin === uin ? this.plan.membership : 'free'
+    }
   }
 
   /**

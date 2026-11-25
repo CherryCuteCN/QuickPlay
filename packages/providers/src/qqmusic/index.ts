@@ -24,4 +24,4 @@ export {
 export {createQQMusicProvider, type QQMusicProvider} from './provider'
 export {createQQMusicSource} from './source'
 export {mergeDeclaredSizes, qualityOffers} from './api/play'
-export {getAccountMembership} from './api/user'
+export {fetchAccountMembership, getAccountMembership} from './api/user'
