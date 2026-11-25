@@ -908,6 +908,23 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   transform: translateY(-50%) scale(1.35);
 }
 
+/* The target under an idle pointer, drawn as a quiet notch on the track. It is
+   separate from the fill and the thumb on purpose: those two show what is
+   playing, and moving them on hover would make the bar lie about the playhead. */
+.qp-capsule-hover {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 6px;
+  margin-left: -1px;
+  border-radius: 999px;
+  background: var(--ui-text-highlighted, #1c1c1e);
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 120ms ease;
+  pointer-events: none;
+}
+
 .qp-capsule-bubble {
   position: absolute;
   bottom: 20px;
@@ -1064,6 +1081,7 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   .qp-capsule-cover img,
   .qp-capsule-button,
   .qp-capsule-thumb,
+  .qp-capsule-hover,
   .qp-capsule-track,
   .qp-capsule-fill,
   .qp-capsule-seek {

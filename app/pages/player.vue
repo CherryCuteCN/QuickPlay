@@ -40,6 +40,9 @@ const rail = ref<HTMLElement | null>(null)
 /** While the pointer is on the rail the bar previews the target, not the playhead. */
 const scrubbing = ref(false)
 const scrubRatio = ref(0)
+/** Pointer over the rail without a drag: the bar reports what is under it. */
+const hovering = ref(false)
+const hoverRatio = ref(0)
 
 const coverFailed = ref(false)
 
@@ -106,6 +109,21 @@ const statusText = computed(() => {
 
 const elapsed = computed(() => formatTime(scrubbing.value ? scrubRatio.value * duration.value : position.value))
 const total = computed(() => (duration.value > 0 ? formatTime(duration.value) : ''))
+
+/**
+ * Whether the time bubble is showing.
+ *
+ * It reports the target the pointer is over, not the playhead: a listener
+ * deciding where to jump needs the time under the cursor before committing to
+ * a click, and a bar that only answers while held is a guess until it is too
+ * late to back out.
+ */
+const previewing = computed(() => hasTrack.value && duration.value > 0 && (scrubbing.value || hovering.value))
+
+/** The ratio the bubble and its own position report; the playhead stays put. */
+const previewRatio = computed(() => (scrubbing.value ? scrubRatio.value : hoverRatio.value))
+
+const previewTime = computed(() => formatTime(previewRatio.value * duration.value))
 
 const cover = computed(() => {
   if (coverFailed.value)
@@ -264,6 +282,9 @@ const volumeInput = computed({
 function togglePanel(next: 'quality' | 'volume'): void {
   if (!hasTrack.value)
     return
+  // Opening a drawer takes the seek bar away, so the preview it was showing
+  // has to go with it rather than linger over the sheet.
+  hovering.value = false
   if (panel.value === next) {
     panel.value = null
     return
@@ -431,9 +452,35 @@ function beginScrub(event: PointerEvent): void {
 }
 
 function moveScrub(event: PointerEvent): void {
+  if (!hasTrack.value || duration.value <= 0)
+    return
+  // The idle pointer previews its own target too, so the bubble follows the
+  // cursor across the bar whether or not a button is down.
+  hoverRatio.value = ratioAt(event.clientX)
   if (!scrubbing.value)
     return
-  scrubRatio.value = ratioAt(event.clientX)
+  scrubRatio.value = hoverRatio.value
+}
+
+/** Touch has no hover: the bubble belongs to the drag only, and leaves with it. */
+function enterScrub(event: PointerEvent): void {
+  if (event.pointerType === 'touch')
+    return
+  hoverRatio.value = ratioAt(event.clientX)
+  hovering.value = hasTrack.value && duration.value > 0
+}
+
+function leaveScrub(): void {
+  hovering.value = false
+}
+
+/** Whether a client position is still over the rail, used when a drag ends. */
+function overRail(clientX: number): boolean {
+  const el = rail.value
+  if (!el)
+    return false
+  const box = el.getBoundingClientRect()
+  return clientX >= box.left && clientX <= box.right
 }
 
 function endScrub(event: PointerEvent): void {
@@ -441,6 +488,14 @@ function endScrub(event: PointerEvent): void {
     return
   const target = ratioAt(event.clientX) * duration.value
   scrubbing.value = false
+  // A drag can end anywhere on screen. Pointer capture suppresses the boundary
+  // events for its duration, so hover is re-derived here: released past the
+  // bar's end the bubble has nothing left to point at. Touch has no hover to
+  // come back to, so lifting the finger dismisses it for good.
+  hovering.value = event.pointerType !== 'touch'
+    && hasTrack.value
+    && duration.value > 0
+    && overRail(event.clientX)
   seek(Math.max(target, 0))
 }
 
@@ -496,6 +551,9 @@ function departure(): void {
   heightTween = undefined
   sheetNode = null
   drawerOpen.value = false
+  // A hidden window stops receiving pointer events, so the hover it was
+  // tracking would otherwise be frozen and reappear under a fresh pill.
+  hovering.value = false
   sentHeight = Math.round(window.innerHeight || PILL_HEIGHT)
   reportHeight(PILL_HEIGHT)
   panel.value = null
@@ -739,7 +797,9 @@ onScopeDispose(() => {
         :aria-disabled="hasTrack ? undefined : 'true'"
         :tabindex="hasTrack ? 0 : -1"
         @pointerdown="beginScrub"
+        @pointerenter="enterScrub"
         @pointermove="moveScrub"
+        @pointerleave="leaveScrub"
         @pointerup="endScrub"
         @pointercancel="endScrub"
         @keydown.left.prevent="nudge(-5)"
@@ -748,12 +808,29 @@ onScopeDispose(() => {
         <span class="qp-capsule-track" aria-hidden="true">
           <span class="qp-capsule-fill" :style="{ transform: `scaleX(${ratio})` }" />
         </span>
+        <!-- A quiet ghost of the target under the pointer, so the bar answers
+             before the click. It never moves the playhead: the fill and the
+             thumb keep showing what is actually playing. -->
+        <span
+          class="qp-capsule-hover"
+          :style="{ left: `${previewRatio * 100}%`, opacity: previewing && !scrubbing ? 1 : 0 }"
+          aria-hidden="true"
+        />
         <span class="qp-capsule-thumb" :style="{ left: `${ratio * 100}%` }" aria-hidden="true" />
-        <!-- The time bubble rides the thumb, so it fades in place instead of
-             appearing above the bar out of nowhere on the first pointer move. -->
+        <!-- The time bubble rides the pointer, so it fades in place instead of
+             appearing above the bar out of nowhere. It reads the target, not the
+             playhead: deciding where to jump needs the time under the cursor. -->
         <Transition name="qp-bubble">
-          <span v-if="scrubbing" class="qp-capsule-bubble" :style="{ left: `${ratio * 100}%` }" aria-hidden="true">
-            {{ elapsed }}
+          <!-- Clamped to the rail's own ends: a bubble half outside the capsule
+               would be clipped by the window, so near either edge it stops and
+               reads fully instead of hanging off the bar. -->
+          <span
+            v-if="previewing"
+            class="qp-capsule-bubble"
+            :style="{ left: `clamp(24px, ${previewRatio * 100}%, calc(100% - 24px))` }"
+            aria-hidden="true"
+          >
+            {{ previewTime }}
           </span>
         </Transition>
       </div>
