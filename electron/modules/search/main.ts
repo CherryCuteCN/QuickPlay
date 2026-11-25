@@ -1,5 +1,5 @@
 import { ipcMain } from 'electron'
-import { QQMusicClient, requiresMembership, type QQMusicSearchItem, type QQMusicSearchType } from '@quickplay/providers'
+import { QQMusicClient, type QQMusicSearchItem, type QQMusicSearchType } from '@quickplay/providers'
 import {
   isSearchKind,
   type SearchHit,
@@ -107,7 +107,7 @@ function mapHit(item: QQMusicSearchItem): SearchHit | null {
         songCount: null,
         albumCount: null,
         playCount: null,
-        membership: requiresMembership(song.membership),
+        membership: song.membership,
         cover: albumCover(song.album?.mid),
         provider: 'qqmusic',
       }

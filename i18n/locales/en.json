@@ -100,6 +100,10 @@
     },
     "providers": {
       "qqmusic": "QQ Music"
+    },
+    "memberships": {
+      "vip": "VIP",
+      "svip": "Super VIP"
     }
   },
   "player": {

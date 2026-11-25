@@ -1,6 +1,8 @@
 // Shared by the search palette and the Electron main process.
 // No DOM, Node, or Electron imports: both typechecks have to accept this file.
 
+import type { Membership } from './membership'
+
 export const searchKinds = ['song', 'artist', 'playlist'] as const
 
 export type SearchKind = (typeof searchKinds)[number]
@@ -26,10 +28,12 @@ export interface SearchHit {
   /** Playlist play count, when the provider reports one. */
   playCount: number | null
   /**
-   * True when this song needs a paid membership to play.
-   * Null for artists and playlists, which are not membership gates.
+   * Which plan this song needs before it plays, null for artists and playlists,
+   * which are not membership gates. The level matters because it is what a row
+   * badge says: a track a VIP can play is not the same as one only a super
+   * member can.
    */
-  membership: boolean | null
+  membership: Membership | null
   cover: string | null
   provider: SearchProvider
 }

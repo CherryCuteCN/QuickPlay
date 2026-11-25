@@ -133,6 +133,21 @@ function trailing(hit: SearchHit): string | null {
   return null
 }
 
+/**
+ * Plan badge text for a song row.
+ *
+ * The level is named, not just flagged: a track only a super member can play
+ * must not read the same as one a green diamond already covers, because that
+ * difference is the whole reason a listener would subscribe.
+ */
+function membershipBadge(level: NonNullable<SearchHit['membership']>): string {
+  if (level === 'svip')
+    return t('search.memberships.svip')
+  if (level === 'vip')
+    return t('search.memberships.vip')
+  return t('search.membership')
+}
+
 function coverSrc(hit: SearchHit): string | undefined {
   if (!hit.cover)
     return undefined
@@ -747,7 +762,7 @@ onMounted(() => {
                   <span class="qp-search-copy">
                     <span class="qp-search-title-row">
                       <span class="qp-search-title">{{ hit.title }}</span>
-                      <span v-if="hit.membership" class="qp-search-member">{{ t('search.membership') }}</span>
+                      <span v-if="hit.membership && hit.membership !== 'free'" class="qp-search-member" :data-plan="hit.membership">{{ membershipBadge(hit.membership) }}</span>
                     </span>
                     <span class="qp-search-meta">
                       <span v-if="meta(hit)" class="qp-search-sub">{{ meta(hit) }}</span>

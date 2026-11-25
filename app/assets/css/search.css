@@ -510,6 +510,18 @@ html.dark.qp-glass .qp-search-member {
   color: rgb(244 208 140);
 }
 
+/* A super-member track reads in a colder tone than a green-diamond one: the two
+   tiers cost differently, and a single amber badge would conflate them. */
+.qp-search-member[data-plan='svip'] {
+  background: rgb(120 80 200 / 16%);
+  color: rgb(94 56 168);
+}
+
+html.dark.qp-glass .qp-search-member[data-plan='svip'] {
+  background: rgb(186 156 255 / 18%);
+  color: rgb(198 176 255);
+}
+
 .qp-search-sub {
   min-width: 0;
   overflow: hidden;
