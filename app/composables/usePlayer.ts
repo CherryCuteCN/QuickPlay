@@ -11,6 +11,7 @@
  */
 
 import {
+  artworkUrl,
   createPlayer,
   createQualityPreference,
   type Player,
@@ -21,6 +22,7 @@ import {
   toTrack,
 } from '@quickplay/player'
 import type { AudioQuality, Song } from '@quickplay/providers'
+import type { PlayPayload } from '#shared/player'
 
 export interface PlayRequest {
   song: Song
@@ -109,15 +111,45 @@ export async function playSong(request: PlayRequest): Promise<boolean> {
   return true
 }
 
+/**
+ * Starts playback for a track handed over by another window.
+ *
+ * The capsule never sees the catalog `Song`, so this builds the engine track
+ * straight from the flat payload. The stream is resolved up front for the same
+ * reason as `playSong`: a VIP-only track should fail where the pill can say so.
+ */
+export async function playTrackPayload(request: PlayPayload): Promise<boolean> {
+  const bridge = window.quickplay
+  if (!bridge)
+    return false
+  if (request.provider !== 'qqmusic')
+    return false
+  const playback = await bridge.providers.qqmusic.play(request.id, qualityPreference.get())
+  if (!playback)
+    return false
+  const track: PlayerTrack = {
+    id: request.id,
+    provider: request.provider,
+    name: request.name,
+    artist: request.artist,
+    album: request.album,
+    duration: request.duration,
+    url: playback.url,
+    artwork: artworkUrl(request.artwork ?? playback.artwork),
+  }
+  await engine().play(track)
+  return true
+}
+
 export function usePlayer() {
+  if (!import.meta.client)
+    return inertPlayer()
   const instance = engine()
   const state = shallowRef<PlayerSnapshot>(instance.getSnapshot())
 
-  if (import.meta.client) {
-    instance.subscribe((next) => {
-      state.value = next
-    })
-  }
+  instance.subscribe((next) => {
+    state.value = next
+  })
 
   return {
     state: readonly(state),
@@ -136,5 +168,47 @@ export function usePlayer() {
     setRepeat: (mode: 'off' | 'all' | 'one') => instance.setRepeat(mode),
     setShuffle: (enabled: boolean) => instance.setShuffle(enabled),
     stop: () => instance.stop(),
+  }
+}
+
+/**
+ * The idle shape the prerendered capsule paints before the engine exists.
+ *
+ * The player route is prerendered, so its setup runs on Node where there is no
+ * audio element. Returning the same idle snapshot the engine starts from keeps
+ * the server HTML and the first client render identical, and every control is a
+ * no-op until hydration binds the real engine.
+ */
+function idleSnapshot(): PlayerSnapshot {
+  return {
+    status: 'idle',
+    track: null,
+    position: 0,
+    duration: 0,
+    volume: 1,
+    muted: false,
+    activeId: null,
+    error: null,
+    quality: null,
+  }
+}
+
+function inertPlayer() {
+  return {
+    state: readonly(shallowRef<PlayerSnapshot>(idleSnapshot())),
+    quality: qualityPreference,
+    play: async () => false,
+    setQuality: async () => {},
+    toggle: async () => {},
+    pause: () => {},
+    resume: async () => {},
+    next: async () => {},
+    previous: async () => {},
+    seek: () => {},
+    setVolume: () => {},
+    setMuted: () => {},
+    setRepeat: () => {},
+    setShuffle: () => {},
+    stop: () => {},
   }
 }

@@ -69,7 +69,7 @@ export default defineNuxtConfig({
     prerender: {
       crawlLinks: true,
       failOnError: true,
-      routes: [...settingsNav.map(item => item.to), '/search'],
+      routes: [...settingsNav.map(item => item.to), '/search', '/player'],
     },
   },
 })

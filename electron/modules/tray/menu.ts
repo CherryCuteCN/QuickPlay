@@ -2,6 +2,7 @@ import { Menu, app, nativeTheme } from 'electron'
 import type { ThemePreference } from '../chrome/contract.js'
 import { applyThemePreference } from '../chrome/main.js'
 import { toggleSearchWindow } from '../windows/search.js'
+import { togglePlayerWindow } from '../windows/player.js'
 import { openSettingsWindow } from '../windows/settings.js'
 
 function themeItem(
@@ -29,6 +30,12 @@ export function buildTrayMenu(): Menu {
       label: '打开搜索',
       click: () => {
         toggleSearchWindow()
+      },
+    },
+    {
+      label: '打开播放器',
+      click: () => {
+        togglePlayerWindow()
       },
     },
     {

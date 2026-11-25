@@ -1,0 +1,20 @@
+// Shared by the main process and the sandboxed preload. No Electron or Node imports.
+
+/** Renderer → main: play this song in the capsule (opens it). */
+export const PLAYER_PLAY = 'quickplay:player:play'
+/** Renderer → main: hide the capsule. */
+export const PLAYER_HIDE = 'quickplay:player:hide'
+/**
+ * Renderer → main: the capsule page has mounted and is listening.
+ *
+ * A window can be told to show before its page finished hydrating, and an IPC
+ * message sent before that point is simply lost. Waiting for this handshake is
+ * what guarantees the pill gets the song and the entrance cue exactly once.
+ */
+export const PLAYER_READY = 'quickplay:player:ready'
+/** Main → renderer: the song the capsule should load. */
+export const PLAYER_TRACK = 'quickplay:player:track'
+/** Main → renderer: the pill is on screen; play the entrance. */
+export const PLAYER_SHOWN = 'quickplay:player:shown'
+/** Main → renderer: the pill is going away; play the exit. */
+export const PLAYER_HIDDEN = 'quickplay:player:hidden'

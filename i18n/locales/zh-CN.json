@@ -34,7 +34,8 @@
       "unregistered": "系统没有接受这个快捷键",
       "actions": {
         "openSettings": "打开设置",
-        "openSearch": "打开搜索"
+        "openSearch": "打开搜索",
+        "openPlayer": "打开播放器"
       },
       "conflict": "{keys} 与「{name}」冲突",
       "reasons": {
@@ -100,5 +101,19 @@
     "providers": {
       "qqmusic": "QQ音乐"
     }
+  },
+  "player": {
+    "title": "播放器",
+    "play": "播放",
+    "pause": "暂停",
+    "previous": "上一首",
+    "next": "下一首",
+    "close": "隐藏播放器",
+    "progress": "播放进度",
+    "loading": "正在加载",
+    "failed": "无法播放",
+    "empty": "还没有歌曲",
+    "hint": "在搜索里选一首歌",
+    "unknownArtist": "未知歌手"
   }
 }

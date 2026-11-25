@@ -34,7 +34,8 @@
       "unregistered": "The system did not accept this shortcut",
       "actions": {
         "openSettings": "Open Settings",
-        "openSearch": "Open Search"
+        "openSearch": "Open Search",
+        "openPlayer": "Open Player"
       },
       "conflict": "{keys} is already used by {name}",
       "reasons": {
@@ -100,5 +101,19 @@
     "providers": {
       "qqmusic": "QQ Music"
     }
+  },
+  "player": {
+    "title": "Player",
+    "play": "Play",
+    "pause": "Pause",
+    "previous": "Previous",
+    "next": "Next",
+    "close": "Hide player",
+    "progress": "Playback position",
+    "loading": "Loading",
+    "failed": "Can't play this",
+    "empty": "Nothing playing",
+    "hint": "Pick a song in search",
+    "unknownArtist": "Unknown artist"
   }
 }

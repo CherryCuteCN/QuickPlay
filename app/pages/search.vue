@@ -490,9 +490,36 @@ function onKey(event: KeyboardEvent): void {
 }
 
 function accept(index: number): void {
-  if (!hits.value[index])
+  const hit = hits.value[index]
+  if (!hit)
     return
+  if (hit.kind === 'song')
+    openPlayer(hit)
   window.quickplay?.search.dismiss()
+}
+
+/**
+ * Hands the pick to the player capsule.
+ *
+ * The capsule is a separate renderer, so it only gets the flat copy it can
+ * render and re-resolve — never the palette's own state. `subtitle` is the
+ * catalog's "artists · album" line, which is the only place the album name
+ * survives the search hit shape.
+ */
+function openPlayer(hit: SearchHit): void {
+  const player = window.quickplay?.player
+  if (!player)
+    return
+  const [artists, ...album] = (hit.subtitle ?? '').split(' · ')
+  player.play({
+    provider: hit.provider,
+    id: hit.id,
+    name: hit.title,
+    artist: artists ?? '',
+    album: album.join(' · '),
+    duration: hit.duration,
+    artwork: hit.cover,
+  })
 }
 
 watch(query, value => {

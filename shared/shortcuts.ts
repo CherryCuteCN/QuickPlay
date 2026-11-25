@@ -7,6 +7,9 @@ export const SHORTCUT_CATALOG = [
   // Shift+Space stays clear of Spotlight (Command+Space) and the Windows
   // window menu (Alt+Space). K is the same shape if Space is taken.
   { id: 'openSearch', accelerator: 'CommandOrControl+Shift+Space', fallback: 'CommandOrControl+Alt+K' },
+  // P for player; M for music is the same shape if P is taken. Alt keeps it out
+  // of the browser and editor bindings that own the bare Command/Control+P pair.
+  { id: 'openPlayer', accelerator: 'CommandOrControl+Alt+P', fallback: 'CommandOrControl+Alt+M' },
 ] as const satisfies readonly { id: string, accelerator: string, fallback: string }[]
 
 export type ShortcutId = (typeof SHORTCUT_CATALOG)[number]['id']

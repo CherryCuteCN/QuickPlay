@@ -2,6 +2,7 @@ import type { ThemePreference } from './modules/chrome/contract.js'
 import type { MediaCommandEvent, MediaState } from './modules/media/contract.js'
 import type { AudioQuality, QQMusicAuthStatus, QQMusicPlayback, QQMusicPollResult, QQMusicQrImage } from './modules/providers/qqmusic/contract.js'
 import type { DesktopShell } from './modules/shell/contract.js'
+import type { PlayPayload } from '../shared/player.js'
 import type { SearchPage, SearchRequest } from '../shared/search.js'
 import type { ShortcutId, ShortcutState, ShortcutWriteResult } from '../shared/shortcuts.js'
 
@@ -47,6 +48,20 @@ export interface QuickPlayDesktop {
     setComposing: (active: boolean) => void
     onShown: (listener: () => void) => () => void
     onReset: (listener: () => void) => () => void
+  }
+  player: {
+    /** Opens the capsule on this song (any window may call it). */
+    play: (payload: PlayPayload) => void
+    /** Hides the capsule; playback keeps running. */
+    hide: () => void
+    /** Capsule only: this page is listening and wants the current song. */
+    ready: () => void
+    /** Capsule only: the song to load. */
+    onTrack: (listener: (payload: PlayPayload) => void) => () => void
+    /** Capsule only: the pill appeared. */
+    onShown: (listener: () => void) => () => void
+    /** Capsule only: the pill is going away. */
+    onHidden: (listener: () => void) => () => void
   }
 }
 

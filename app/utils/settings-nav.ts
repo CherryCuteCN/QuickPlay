@@ -1,3 +1,4 @@
+import { playerBundleIcons } from './player-icons'
 import { searchBundleIcons } from './search-icons'
 import { THEME_OPTIONS } from './theme'
 
@@ -33,6 +34,7 @@ export function clientBundleIcons(): string[] {
     // Rendered by the language settings page for the selected row.
     'i-lucide-check',
     ...searchBundleIcons(),
+    ...playerBundleIcons(),
   ]
   return [...new Set(names.map(toIconifyName))]
 }

@@ -1,0 +1,528 @@
+/* The capsule window is transparent and frameless, and the window *is* the pill,
+   so nothing is painted outside it.
+
+   Material: the settings pages get their glass from native vibrancy (macOS) and
+   acrylic (Windows). Both fill the whole window rectangle and cannot be clipped
+   to a capsule, so on this surface they would leak a frosted box around the
+   rounded shape. The material is rebuilt here from three painted layers:
+
+   1. the surface  — one translucent wash, tuned per theme;
+   2. the tint     — the album art, heavily blurred and masked to fade out to the
+                     right, so each song colours its own pill without ever
+                     touching the type;
+   3. the content  — cover, copy, controls, and the seek bar at the bottom edge.
+*/
+
+html.qp-glass,
+html.qp-glass body,
+html.qp-glass #__nuxt {
+  height: 100%;
+  overflow: hidden;
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+html.qp-glass {
+  color-scheme: light;
+  /* The settings panels' radius, so the pill belongs to the same family. */
+  --qp-radius: 20px;
+  --ui-bg: transparent;
+  --ui-bg-muted: rgb(22 22 28 / 4%);
+  --ui-bg-elevated: rgb(22 22 28 / 6%);
+  --ui-bg-accented: rgb(22 22 28 / 9%);
+  --ui-border: rgb(22 22 28 / 10%);
+  --ui-border-muted: rgb(22 22 28 / 6%);
+  --ui-text: rgb(28 28 32 / 82%);
+  --ui-text-muted: rgb(60 62 72 / 64%);
+  --ui-text-toned: rgb(40 42 50 / 76%);
+  --ui-text-dimmed: rgb(82 84 94 / 54%);
+  --ui-text-highlighted: #1c1c1e;
+  --ui-primary: #18181b;
+}
+
+html.dark.qp-glass {
+  color-scheme: dark;
+  --ui-bg: transparent;
+  --ui-bg-muted: rgb(255 255 255 / 4%);
+  --ui-bg-elevated: rgb(255 255 255 / 7%);
+  --ui-bg-accented: rgb(255 255 255 / 11%);
+  --ui-border: rgb(255 255 255 / 12%);
+  --ui-border-muted: rgb(255 255 255 / 8%);
+  --ui-text: rgb(236 237 242 / 88%);
+  --ui-text-muted: rgb(188 190 200 / 68%);
+  --ui-text-toned: rgb(214 216 224 / 76%);
+  --ui-text-dimmed: rgb(164 166 176 / 58%);
+  --ui-text-highlighted: #f6f6f8;
+  --ui-primary: #f4f4f5;
+}
+
+.qp-player-body {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.qp-player-stage {
+  width: 100%;
+  height: 100%;
+}
+
+.qp-capsule,
+.qp-capsule-button,
+.qp-capsule-seek {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+/* ---- surface ------------------------------------------------------------- */
+
+.qp-capsule {
+  /* Theme-dependent ink, so one rule set drives both appearances. */
+  --qp-ink: 22 22 28;
+  --qp-chip: rgb(15 15 25 / 6%);
+  --qp-chip-hover: rgb(15 15 25 / 10%);
+  --qp-track: rgb(15 15 25 / 12%);
+  --qp-fill: rgb(15 15 25 / 78%);
+  --qp-button-bg: #1c1c1e;
+  --qp-button-ink: #ffffff;
+
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgb(15 15 25 / 8%);
+  border-radius: var(--qp-radius);
+  background-color: rgb(252 252 253 / 88%);
+  /* One light source from above. Stacking a wash on top of a second tint layer
+     was what turned the light theme grey and the dark theme muddy. */
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 78%), rgb(255 255 255 / 0%) 62%);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 90%),
+    inset 0 0 0 0.5px rgb(255 255 255 / 40%);
+  /* Rise from the Dock edge, and shrink back into it. */
+  transform-origin: 50% 100%;
+}
+
+html.dark.qp-glass .qp-capsule {
+  --qp-ink: 255 255 255;
+  --qp-chip: rgb(255 255 255 / 8%);
+  --qp-chip-hover: rgb(255 255 255 / 15%);
+  --qp-track: rgb(255 255 255 / 16%);
+  --qp-fill: rgb(255 255 255 / 80%);
+  --qp-button-bg: #f7f7f9;
+  --qp-button-ink: #16171b;
+
+  /* A dark grey rather than near-black: it still reads as glass floating over
+     the Dock instead of a slab pasted onto it. */
+  border-color: rgb(255 255 255 / 10%);
+  background-color: rgb(30 32 39 / 88%);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 7%), rgb(255 255 255 / 0%) 58%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 10%),
+    inset 0 0 0 0.5px rgb(255 255 255 / 5%);
+}
+
+/* ---- album glow ---------------------------------------------------------- */
+
+/* The cover's colour, blurred into a soft halo behind the artwork. It is masked
+   to a circle around the cover, so it never reaches the text — a full-width wash
+   was what greyed the title out and made both themes look dirty. */
+.qp-capsule-tint {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 560ms ease;
+  mask-image: radial-gradient(circle 74px at 37px 31px, #000 0%, rgb(0 0 0 / 42%) 48%, transparent 78%);
+  -webkit-mask-image: radial-gradient(circle 74px at 37px 31px, #000 0%, rgb(0 0 0 / 42%) 48%, transparent 78%);
+}
+
+.qp-capsule.has-track .qp-capsule-tint {
+  opacity: 0.42;
+}
+
+html.dark.qp-glass .qp-capsule.has-track .qp-capsule-tint {
+  opacity: 0.3;
+}
+
+.qp-capsule-tint img {
+  position: absolute;
+  /* Centred on the cover (15px inset + 22px half of a 44px tile, and 31px down
+     the 62px row), then grown well past it so the blur has enough colour to
+     bleed. */
+  top: 31px;
+  left: 37px;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  filter: blur(26px) saturate(220%);
+  object-fit: cover;
+  transform: translate(-50%, -50%);
+}
+
+/* ---- row ----------------------------------------------------------------- */
+
+.qp-capsule-row {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  /* A fixed band, not padding arithmetic: the seek bar owns the strip below it,
+     so the two never fight over the pill's 84px height. */
+  height: 62px;
+  padding: 0 12px 0 15px;
+}
+
+.qp-capsule-cover {
+  position: relative;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  /* One step tighter than the pill, so the two radii read as a pair. */
+  border-radius: 12px;
+  background: var(--qp-chip);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--qp-ink) / 6%),
+    0 1px 3px rgb(15 15 25 / 10%);
+  color: var(--ui-text-muted);
+}
+
+html.dark.qp-glass .qp-capsule-cover {
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 8%),
+    0 1px 4px rgb(0 0 0 / 30%);
+}
+
+.qp-capsule-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: qp-capsule-fade 320ms ease;
+}
+
+.qp-capsule-cover-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.qp-capsule-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.qp-capsule-title {
+  overflow: hidden;
+  color: var(--ui-text-highlighted, #1c1c1e);
+  font-size: 14px;
+  font-weight: 620;
+  letter-spacing: -0.012em;
+  line-height: 19px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qp-capsule-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--ui-text-muted);
+  font-size: 11.5px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+.qp-capsule-artist {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The separator, the clock, and the badge never truncate: losing them would
+   leave a stray middot or half a logo at the end of a long artist name. */
+.qp-capsule-sep {
+  flex: none;
+  opacity: 0.4;
+}
+
+.qp-capsule-clock {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  opacity: 0.78;
+}
+
+/* Source platform as a quiet pill. Tinted from the theme ink so it sits on the
+   surface instead of punching a coloured patch into it. */
+.qp-capsule-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 1px;
+  padding: 0 6px 0 4px;
+  border-radius: 999px;
+  background: var(--qp-chip);
+  color: var(--ui-text-muted);
+  font-size: 10.5px;
+  font-weight: 550;
+  letter-spacing: 0;
+  line-height: 17px;
+}
+
+.qp-capsule-mark {
+  display: grid;
+  width: 12px;
+  height: 12px;
+  flex: none;
+  place-items: center;
+}
+
+.qp-capsule-mark svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+}
+
+/* ---- controls ------------------------------------------------------------ */
+
+.qp-capsule-controls {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.qp-capsule-button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-text-muted);
+  cursor: default;
+  transition: background-color 140ms ease, color 140ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.qp-capsule-button:hover:not(:disabled) {
+  background: var(--qp-chip-hover);
+  color: var(--ui-text-highlighted, #1c1c1e);
+}
+
+.qp-capsule-button:active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+.qp-capsule-button:disabled {
+  opacity: 0.26;
+}
+
+.qp-capsule-button:focus-visible {
+  outline: 2px solid rgb(var(--qp-ink) / 55%);
+  outline-offset: 1px;
+}
+
+/* Filled, but in ink rather than a hard black disc: it has to read as the
+   primary action at a glance without becoming the heaviest shape on the pill. */
+.qp-capsule-button.is-primary {
+  width: 32px;
+  height: 32px;
+  margin-inline: 3px;
+  background: var(--qp-button-bg);
+  color: var(--qp-button-ink);
+  box-shadow:
+    0 1px 2px rgb(15 15 25 / 20%),
+    0 2px 6px rgb(15 15 25 / 12%);
+}
+
+.qp-capsule-button.is-primary:hover:not(:disabled) {
+  background: var(--qp-button-bg);
+  color: var(--qp-button-ink);
+  filter: brightness(1.12);
+}
+
+.qp-capsule-button.is-primary:disabled {
+  opacity: 0.24;
+}
+
+/* Hiding the capsule is a secondary action: it stays out of the way until the
+   pointer arrives, but is always focusable for the keyboard. */
+.qp-capsule-button.is-quiet {
+  width: 24px;
+  height: 24px;
+  margin-inline-start: 4px;
+  color: var(--ui-text-dimmed, var(--ui-text-muted));
+  opacity: 0;
+  transition: opacity 160ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.qp-capsule:hover .qp-capsule-button.is-quiet,
+.qp-capsule-button.is-quiet:focus-visible {
+  opacity: 1;
+}
+
+.qp-capsule-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.qp-capsule-button.is-primary .qp-capsule-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* A play triangle reads off-centre when it is centred by its box alone. */
+.qp-capsule-icon.is-play {
+  margin-inline-start: 1.5px;
+}
+
+.qp-capsule-button.is-quiet .qp-capsule-icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* ---- seek ---------------------------------------------------------------- */
+
+/* Its own band along the bottom edge, inset from the rounded corners so the bar
+   keeps its own ends. The hit area is 20px tall — comfortable to grab — while
+   the visible track stays a hairline. */
+.qp-capsule-seek {
+  position: absolute;
+  right: 13px;
+  bottom: 0;
+  left: 13px;
+  z-index: 2;
+  height: 20px;
+  cursor: default;
+  touch-action: none;
+}
+
+.qp-capsule-seek:focus-visible {
+  outline: none;
+}
+
+.qp-capsule-track {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--qp-track);
+  transform: translateY(-50%);
+  transition: height 150ms ease;
+}
+
+.qp-capsule-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--qp-fill);
+  transform-origin: left center;
+  /* The engine reports a position several times a second; a short linear tween
+     glides the bar instead of stepping it. */
+  transition: transform 240ms linear;
+}
+
+.qp-capsule-seek.is-scrubbing .qp-capsule-fill {
+  transition: none;
+}
+
+.qp-capsule-seek:hover .qp-capsule-track,
+.qp-capsule-seek.is-scrubbing .qp-capsule-track,
+.qp-capsule-seek:focus-visible .qp-capsule-track {
+  height: 4px;
+}
+
+.qp-capsule-thumb {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--ui-text-highlighted, #1c1c1e);
+  box-shadow: 0 1px 3px rgb(15 15 25 / 34%);
+  opacity: 0;
+  transform: translateY(-50%) scale(0.5);
+  transition: opacity 150ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.qp-capsule-seek:hover .qp-capsule-thumb,
+.qp-capsule-seek.is-scrubbing .qp-capsule-thumb,
+.qp-capsule-seek:focus-visible .qp-capsule-thumb {
+  opacity: 1;
+  transform: translateY(-50%) scale(1);
+}
+
+.qp-capsule-bubble {
+  position: absolute;
+  bottom: 20px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--qp-button-bg);
+  color: var(--qp-button-ink);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 620;
+  line-height: 16px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---- empty state --------------------------------------------------------- */
+
+.qp-capsule.is-empty .qp-capsule-title {
+  color: var(--ui-text-toned, var(--ui-text));
+}
+
+.qp-capsule.is-empty .qp-capsule-seek {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+@keyframes qp-capsule-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qp-capsule-tint,
+  .qp-capsule-cover img,
+  .qp-capsule-button,
+  .qp-capsule-thumb,
+  .qp-capsule-track,
+  .qp-capsule-fill {
+    transition: none;
+    animation: none;
+  }
+}

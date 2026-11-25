@@ -7,10 +7,17 @@ export default defineNuxtRouteMiddleware((to) => {
   const shell = window.quickplay?.shell
   const settingsRoute = to.path === '/settings' || to.path.startsWith('/settings/')
   const searchRoute = to.path === '/search'
+  const playerRoute = to.path === '/player'
 
   if (shell === 'search') {
     if (!searchRoute)
       return navigateTo('/search', { replace: true })
+    return
+  }
+
+  if (shell === 'player') {
+    if (!playerRoute)
+      return navigateTo('/player', { replace: true })
     return
   }
 
@@ -20,6 +27,6 @@ export default defineNuxtRouteMiddleware((to) => {
     return
   }
 
-  if (settingsRoute || searchRoute)
+  if (settingsRoute || searchRoute || playerRoute)
     return navigateTo('/', { replace: true })
 })

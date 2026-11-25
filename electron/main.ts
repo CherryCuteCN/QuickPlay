@@ -2,6 +2,7 @@ import { app } from 'electron'
 import { restoreChrome } from './modules/chrome/main.js'
 import { installHost, registerPrivilegedScheme } from './modules/host/index.js'
 import { installMedia } from './modules/media/index.js'
+import { installPlayer } from './modules/windows/player.js'
 import { installProviders } from './modules/providers/index.js'
 import { registerSearchIpc } from './modules/search/main.js'
 import { installShortcuts } from './modules/shortcuts/main.js'
@@ -47,6 +48,7 @@ function boot(): void {
     installTray()
     installWindows()
     installSearch()
+    installPlayer()
     registerSearchIpc()
     installProviders()
     installMedia()

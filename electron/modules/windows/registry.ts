@@ -2,17 +2,24 @@ import { BrowserWindow, app } from 'electron'
 import { installChrome, syncSettingsMaterial } from '../chrome/main.js'
 import { attachNavigationGuards } from '../host/navigation.js'
 import { preloadPath } from '../host/paths.js'
-import { SEARCH_SHELL_ARGUMENT, SETTINGS_SHELL_ARGUMENT, type DesktopShell } from '../shell/contract.js'
+import {
+  PLAYER_SHELL_ARGUMENT,
+  SEARCH_SHELL_ARGUMENT,
+  SETTINGS_SHELL_ARGUMENT,
+  type DesktopShell,
+} from '../shell/contract.js'
 import { setRegularWindowOpen } from './activation.js'
 
 let mainWindow: BrowserWindow | null = null
 let settingsWindow: BrowserWindow | null = null
 let searchWindow: BrowserWindow | null = null
+let playerWindow: BrowserWindow | null = null
 
 export function installWindows(): void {
   installChrome(() => ({
     settings: heldWindow('settings'),
     search: heldWindow('search'),
+    player: heldWindow('player'),
   }))
 }
 
@@ -26,7 +33,9 @@ export function webPreferences(shell: DesktopShell): Electron.WebPreferences {
       ? [SETTINGS_SHELL_ARGUMENT]
       : shell === 'search'
         ? [SEARCH_SHELL_ARGUMENT]
-        : [],
+        : shell === 'player'
+          ? [PLAYER_SHELL_ARGUMENT]
+          : [],
   }
 }
 
@@ -43,13 +52,14 @@ export function showWindow(win: BrowserWindow): void {
 }
 
 // A regular window (settings) brings back the Dock icon and the app menu; the
-// search palette is a panel and stays invisible to the Dock, so it never counts.
-// A minimized window still counts: an accessory app has no Dock icon, so
-// dropping the policy then would strand the window with no way back.
+// search palette and the player capsule are panels and stay invisible to the
+// Dock, so they never count. A minimized window still counts: an accessory app
+// has no Dock icon, so dropping the policy then would strand the window with no
+// way back.
 function syncDockPresence(): void {
-  const search = heldWindow('search')
+  const panels = [heldWindow('search'), heldWindow('player')]
   const regular = BrowserWindow.getAllWindows().some(candidate =>
-    !candidate.isDestroyed() && candidate !== search)
+    !candidate.isDestroyed() && !panels.includes(candidate))
   setRegularWindowOpen(regular)
 }
 
@@ -79,8 +89,26 @@ export function attachSearchWindow(win: BrowserWindow): void {
   attachNavigationGuards(win.webContents)
 }
 
+/**
+ * A panel like the palette: no Dock presence, and closing hides it. Registering
+ * it here keeps `syncDockPresence` aware of it from the moment it exists.
+ */
+export function attachCapsule(win: BrowserWindow): void {
+  remember(win, 'player')
+  win.on('closed', () => {
+    forget(win, 'player')
+  })
+  attachNavigationGuards(win.webContents)
+}
+
 export function heldWindow(slot: DesktopShell): BrowserWindow | null {
-  const win = slot === 'main' ? mainWindow : slot === 'settings' ? settingsWindow : searchWindow
+  const win = slot === 'main'
+    ? mainWindow
+    : slot === 'settings'
+      ? settingsWindow
+      : slot === 'search'
+        ? searchWindow
+        : playerWindow
   if (!win || win.isDestroyed())
     return null
   return win
@@ -91,8 +119,10 @@ function remember(win: BrowserWindow, slot: DesktopShell): void {
     mainWindow = win
   else if (slot === 'settings')
     settingsWindow = win
-  else
+  else if (slot === 'search')
     searchWindow = win
+  else
+    playerWindow = win
 }
 
 function forget(win: BrowserWindow, slot: DesktopShell): void {
@@ -102,4 +132,6 @@ function forget(win: BrowserWindow, slot: DesktopShell): void {
     settingsWindow = null
   if (slot === 'search' && searchWindow === win)
     searchWindow = null
+  if (slot === 'player' && playerWindow === win)
+    playerWindow = null
 }

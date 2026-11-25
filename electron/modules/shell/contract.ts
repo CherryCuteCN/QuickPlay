@@ -2,5 +2,6 @@
 
 export const SETTINGS_SHELL_ARGUMENT = '--quickplay-shell=settings'
 export const SEARCH_SHELL_ARGUMENT = '--quickplay-shell=search'
+export const PLAYER_SHELL_ARGUMENT = '--quickplay-shell=player'
 
-export type DesktopShell = 'main' | 'settings' | 'search'
+export type DesktopShell = 'main' | 'settings' | 'search' | 'player'

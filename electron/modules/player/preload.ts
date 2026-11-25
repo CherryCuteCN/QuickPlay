@@ -1,0 +1,59 @@
+import { ipcRenderer } from 'electron'
+import type { PlayPayload } from '../../../shared/player.js'
+import { PLAYER_HIDE, PLAYER_HIDDEN, PLAYER_PLAY, PLAYER_READY, PLAYER_SHOWN, PLAYER_TRACK } from './contract.js'
+
+function subscribe(channel: string, listener: () => void): () => void {
+  const wrapped = (): void => {
+    listener()
+  }
+  ipcRenderer.on(channel, wrapped)
+  return () => {
+    ipcRenderer.removeListener(channel, wrapped)
+  }
+}
+
+/**
+ * The player capsule bridge.
+ *
+ * `play` is sent by any window that has a song (the palette), and the main
+ * process opens the capsule with it. The rest only runs inside the capsule:
+ * `ready` announces that its handlers exist, because a message sent to a page
+ * that is still hydrating is dropped with no error.
+ */
+export function installPlayerPreload(): {
+  play: (payload: PlayPayload) => void
+  hide: () => void
+  ready: () => void
+  onTrack: (listener: (payload: PlayPayload) => void) => () => void
+  onShown: (listener: () => void) => () => void
+  onHidden: (listener: () => void) => () => void
+} {
+  return {
+    play(payload: PlayPayload): void {
+      ipcRenderer.send(PLAYER_PLAY, payload)
+    },
+    hide(): void {
+      ipcRenderer.send(PLAYER_HIDE)
+    },
+    ready(): void {
+      ipcRenderer.send(PLAYER_READY)
+    },
+    onTrack(listener: (payload: PlayPayload) => void): () => void {
+      const wrapped = (_event: unknown, payload: unknown): void => {
+        if (!payload || typeof payload !== 'object')
+          return
+        listener(payload as PlayPayload)
+      }
+      ipcRenderer.on(PLAYER_TRACK, wrapped)
+      return () => {
+        ipcRenderer.removeListener(PLAYER_TRACK, wrapped)
+      }
+    },
+    onShown(listener: () => void): () => void {
+      return subscribe(PLAYER_SHOWN, listener)
+    },
+    onHidden(listener: () => void): () => void {
+      return subscribe(PLAYER_HIDDEN, listener)
+    },
+  }
+}
