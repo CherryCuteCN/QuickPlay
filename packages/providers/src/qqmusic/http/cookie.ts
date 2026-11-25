@@ -16,7 +16,7 @@ export class CookieJar {
       ? response.headers.getSetCookie()
       : []
     for (const raw of headers) {
-      const [pair] = raw.split(';')
+      const [pair = ''] = raw.split(';')
       const eq = pair.indexOf('=')
       if (eq <= 0) continue
       const name = pair.slice(0, eq).trim()

@@ -17,6 +17,7 @@ export type {
   Playlist,
   PlaylistHit,
   ProviderId,
+  QualityOffers,
   SearchHit,
   SearchQuery,
   SearchResult,
@@ -25,22 +26,38 @@ export type {
   SongPage,
   Suggestions,
 } from './model'
-export type { AudioQuality, AudioQualityInfo } from './quality'
+export type { AudioQuality, AudioQualityInfo, QualityOffer, QualityTier } from './quality'
 export {
   audioQualities,
   audioQualityInfo,
   bestAudioQuality,
+  bestOffer,
   compareAudioQuality,
+  cycleAudioQuality,
   DEFAULT_AUDIO_QUALITY,
   isAudioQuality,
   normalizeAudioQuality,
+  offerOf,
   planAudioQuality,
+  preferredOfferQuality,
   qualityFromBitrate,
   qualityRank,
+  reachableOffers,
+  reachableQualities,
 } from './quality'
 export { providerIds } from './model'
-export { requiresMembership } from './membership'
-export type { Membership } from './membership'
+export {
+  compareMembership,
+  DEFAULT_MEMBERSHIP,
+  isMembership,
+  meetsMembership,
+  membershipInfo,
+  membershipLevels,
+  membershipRank,
+  normalizeMembership,
+  requiresMembership,
+} from './membership'
+export type { Membership, MembershipInfo } from './membership'
 export type { MusicSource } from './source'
 export { createMusicApi, MusicApiError } from './api'
 export type { MusicApi, MusicApiSources } from './api'

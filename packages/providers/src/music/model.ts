@@ -6,7 +6,7 @@
  */
 
 import type { Membership } from './membership'
-import type { AudioQuality } from './quality'
+import type { AudioQuality, QualityOffer } from './quality'
 
 export const providerIds = ['qqmusic'] as const
 
@@ -49,7 +49,7 @@ export interface Song {
   album: AlbumRef | null
   /** Duration in seconds, when the provider reports one. */
   duration: number | null
-  /** Paid membership required to play. The same meaning for every provider. */
+  /** Plan required to play at all. `free` when anyone can stream it. */
   membership: Membership
 }
 
@@ -159,6 +159,34 @@ export interface Suggestions {
 }
 
 /**
+ * The quality menu for one song, as the platform itself describes it.
+ *
+ * This is the answer to "what can this track be served at": every tier the
+ * platform ships, whether this particular master carries it, and whether the
+ * signed-in account may stream it. A picker renders `offers`; the flags say
+ * which rows are a greyed-out lock with a plan badge rather than a choice.
+ */
+export interface QualityOffers {
+  provider: ProviderId
+  songId: string
+  /** Every platform tier, best first. */
+  offers: QualityOffer[]
+  /** Plan required to play the track at all. `free` when anyone can. */
+  membership: Membership
+  /** Best rung the account can stream right now, null when nothing is playable. */
+  best: AudioQuality | null
+  /**
+   * Plan the signed-in account holds, `free` when signed out.
+   *
+   * Reported alongside the menu because the two answer different questions: the
+   * per-tier `reachable` flag says what the platform actually signed, while this
+   * says which badge to paint when a tier is refused (a refused row names the
+   * plan it wants).
+   */
+  accountMembership: Membership
+}
+
+/**
  * A resolved stream, together with the level actually obtained.
  *
  * `quality` is what the caller asked for; `delivered` is what the provider
@@ -183,6 +211,14 @@ export interface Playback {
    * offering a tier the account can never reach.
    */
   available: AudioQuality[]
+  /**
+   * The full tier menu this stream was chosen from, best first.
+   *
+   * Carries the platform's own tier names and the plan each one needs, so a
+   * quality control can label the current stream ("SQ 无损", "需要豪华绿钻")
+   * without a second request.
+   */
+  tiers: QualityOffer[]
 }
 
 export interface ArtistSongsQuery extends PageQuery {
@@ -198,6 +234,7 @@ export type MusicRequest =
   | ({ action: 'playlist', id: string } & PageQuery)
   | { action: 'artist', id: string }
   | ({ action: 'artistSongs', id: string } & ArtistSongsQuery)
+  | { action: 'qualities', id: string }
   | { action: 'play', id: string, quality?: PlayQuality }
 
 export interface MusicResultMap {
@@ -208,6 +245,7 @@ export interface MusicResultMap {
   playlist: Playlist
   artist: Artist
   artistSongs: SongPage
+  qualities: QualityOffers
   play: Playback | null
 }
 

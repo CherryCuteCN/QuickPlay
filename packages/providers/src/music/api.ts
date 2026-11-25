@@ -74,6 +74,8 @@ function run(source: MusicSource, request: MusicRequest): Promise<MusicResultMap
       return source.artist(request.id)
     case 'artistSongs':
       return source.artistSongs(request.id, request)
+    case 'qualities':
+      return source.qualities(request.id)
     case 'play':
       return source.play(request.id, request.quality)
     default: {

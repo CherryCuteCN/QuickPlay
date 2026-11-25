@@ -14,6 +14,7 @@ import type {
   Playback,
   Playlist,
   ProviderId,
+  QualityOffers,
   SearchQuery,
   SearchResult,
   Song,
@@ -30,5 +31,7 @@ export interface MusicSource {
   playlist(id: string, page?: PageQuery): Promise<Playlist>
   artist(id: string): Promise<Artist>
   artistSongs(id: string, query?: ArtistSongsQuery): Promise<SongPage>
+  /** The platform's quality menu for one song, plans included. */
+  qualities(id: string): Promise<QualityOffers>
   play(id: string, quality?: PlayQuality): Promise<Playback | null>
 }

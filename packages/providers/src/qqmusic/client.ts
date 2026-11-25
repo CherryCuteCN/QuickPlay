@@ -11,11 +11,14 @@ import * as lists from './api/playlist'
 import * as searchApi from './api/search'
 import * as singerApi from './api/singer'
 import * as songApi from './api/song'
-import type {PageOptions, PlaylistWatcherHandle, PlaylistWatchOptions} from './api/options'
-import {QQMusicQrLogin} from './auth'
+import { getAccountMembership } from './api/user'
+import type { PageOptions, PlaylistWatcherHandle, PlaylistWatchOptions } from './api/options'
+import { QQMusicQrLogin } from './auth'
 import * as session from './auth/session'
-import type {QQMusicCredential} from './credential'
-import type {QQRequestContext} from './http'
+import type { QQMusicCredential } from './credential'
+import type { QQRequestContext } from './http'
+import type { Membership } from '../music/membership'
+import type { QualityOffer } from '../music/quality'
 import type {
   QQMusicLyric,
   QQMusicPlayInfo,
@@ -31,6 +34,16 @@ import type {
 export type {PageOptions, PlaylistWatcherHandle, PlaylistWatchOptions}
 export {batchMusicuCalls} from './http'
 
+/**
+ * How long an account's plan is reused before asking upstream again.
+ *
+ * Plans change on renewal or re-login, both of which are hours apart, while
+ * playback and the quality menu ask on every track — so the window is generous
+ * on purpose. It only ever over-reports: a plan that expires inside the window
+ * still fails the vkey probe, which is the check that decides what plays.
+ */
+const MEMBERSHIP_TTL_MS = 10 * 60_000
+
 export interface QQMusicClientOptions {
   /** Initial credential; can be swapped later via `setCredential`. */
   credential?: QQMusicCredential | null
@@ -44,6 +57,8 @@ export class QQMusicClient {
   private credential: QQMusicCredential | null
   private readonly timeoutMs: number
   private readonly fetchImpl: typeof fetch | undefined
+  /** Cached plan lookup; a membership only changes on re-login or renewal. */
+  private plan: { uin: string, membership: Membership, at: number } | null = null
 
   constructor(options: QQMusicClientOptions = {}) {
     this.credential = options.credential ?? null
@@ -51,7 +66,13 @@ export class QQMusicClient {
     this.fetchImpl = options.fetchImpl
   }
 
-  private context(): QQRequestContext {
+  /**
+   * Request context for the endpoint modules.
+   *
+   * Public so adapters that wrap this client (the catalog source) reuse the
+   * same credential and timeout instead of building a second one.
+   */
+  context(): QQRequestContext {
     return {credential: this.credential, timeoutMs: this.timeoutMs, fetchImpl: this.fetchImpl}
   }
 
@@ -61,6 +82,10 @@ export class QQMusicClient {
 
   setCredential(credential: QQMusicCredential | null): void {
     this.credential = credential
+    // A different account means a different plan; a refreshed key for the same
+    // account keeps the cached answer.
+    if (this.plan && this.plan.uin !== (credential?.uin ?? ''))
+      this.plan = null
   }
 
   isLogin(): boolean {
@@ -142,6 +167,35 @@ export class QQMusicClient {
    */
   async getPlayOptions(songmid: string, mediaMid?: string): Promise<QQMusicPlayOption[]> {
     return play.getPlayOptions(this.context(), songmid, mediaMid)
+  }
+
+  /**
+   * The signed-in account's plan: `free`, `vip` or `svip`.
+   *
+   * Cached for {@link MEMBERSHIP_TTL_MS} because every playback and every
+   * quality menu would otherwise pay for the same user-info round trip, and a
+   * plan does not change mid-session except on renewal or re-login.
+   */
+  async getMembership(): Promise<Membership> {
+    const uin = this.credential?.uin ?? ''
+    if (!uin)
+      return 'free'
+    const now = Date.now()
+    if (this.plan && this.plan.uin === uin && now - this.plan.at < MEMBERSHIP_TTL_MS)
+      return this.plan.membership
+    const membership = await getAccountMembership(this.context())
+    this.plan = { uin, membership, at: now }
+    return membership
+  }
+
+  /**
+   * The full quality menu for one song: every QQ tier, whether this master
+   * carries it, and whether this account may stream it.
+   */
+  async getQualities(songmid: string): Promise<QualityOffer[]> {
+    const detail = await this.getSongInfo(songmid).catch(() => null)
+    const options = await this.getPlayOptions(songmid, detail?.mediaMid ?? undefined).catch(() => [])
+    return play.qualityOffers(options, detail?.sizes as Record<string, number | null> | undefined)
   }
 
   async getSongInfo(songmid: string): Promise<QQMusicSong | null> {

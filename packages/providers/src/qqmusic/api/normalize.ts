@@ -2,23 +2,42 @@
  * Normalize the inconsistent song / singer / album shapes returned upstream.
  */
 
-import {membershipFromPay} from '../membership'
-import type {QQMusicAlbum, QQMusicSinger, QQMusicSong} from '../types'
-import {asArray, asNumber, asObject, asString, type Json} from '../util'
+import { membershipFromPay } from '../membership'
+import { QUALITY_SPEC, type QQMusicPlayQuality } from '../types/play'
+import type { QQMusicAlbum, QQMusicSinger, QQMusicSong } from '../types'
+import { asArray, asNumber, asObject, asString, type Json } from '../util'
 
 export function normalizeSinger(value: unknown): QQMusicSinger | null {
   const record = asObject(value)
   const mid = asString(record.mid) ?? asString(record.singermid)
   const name = asString(record.name) ?? asString(record.singername)
   if (!name) return null
-  return {mid: mid ?? '', id: asNumber(record.id) ?? undefined, name}
+  return { mid: mid ?? '', id: asNumber(record.id) ?? undefined, name }
 }
 
 function normalizeAlbum(record: Json): QQMusicAlbum | null {
   const mid = asString(record.albummid) ?? asString(record.mid)
   const name = asString(record.albumname) ?? asString(record.albumName) ?? asString(record.name)
   if (!mid || !name) return null
-  return {mid, id: asNumber(record.albumid) ?? asNumber(record.id) ?? undefined, name}
+  return { mid, id: asNumber(record.albumid) ?? asNumber(record.id) ?? undefined, name }
+}
+
+/**
+ * Reads the declared size of every tier from `file`.
+ *
+ * The tier list is the source of truth: a field the payload omits (or reports as
+ * 0) means the master does not carry that tier, which is what lets a quality
+ * menu tell "this track has no lossless version" apart from "your plan cannot
+ * stream it".
+ */
+function normalizeSizes(file: Json): Partial<Record<QQMusicPlayQuality, number | null>> {
+  const sizes: Partial<Record<QQMusicPlayQuality, number | null>> = {}
+  for (const [tier, spec] of Object.entries(QUALITY_SPEC)) {
+    const value = asNumber(file[spec.sizeKey])
+    if (value !== null && value > 0)
+      sizes[tier as QQMusicPlayQuality] = value
+  }
+  return sizes
 }
 
 export function normalizeSong(value: unknown): QQMusicSong | null {
@@ -43,6 +62,7 @@ export function normalizeSong(value: unknown): QQMusicSong | null {
     interval: asNumber(song.interval),
     mediaMid: asString(file.media_mid) ?? asString(song.media_mid),
     membership: membershipFromPay(pay),
+    sizes: normalizeSizes(file),
     pay,
   }
 }

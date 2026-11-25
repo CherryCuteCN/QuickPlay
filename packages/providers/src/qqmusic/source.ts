@@ -15,6 +15,7 @@ import type {
   Playback,
   Playlist,
   PlaylistHit,
+  QualityOffers,
   SearchHit,
   SearchQuery,
   SearchResult,
@@ -23,8 +24,16 @@ import type {
   SongPage,
   Suggestions,
 } from '../music/model'
-import { audioQualities, DEFAULT_AUDIO_QUALITY, planAudioQuality, type AudioQuality } from '../music/quality'
+import {
+  audioQualities,
+  DEFAULT_AUDIO_QUALITY,
+  planAudioQuality,
+  reachableOffers,
+  type AudioQuality,
+} from '../music/quality'
+import { DEFAULT_MEMBERSHIP } from '../music/membership'
 import type { MusicSource } from '../music/source'
+import { qualityOffers } from './api/play'
 import { QUALITY_OF, QUALITY_SPEC } from './types'
 import type { QQMusicClient } from './client'
 import type {
@@ -53,6 +62,7 @@ export function createQQMusicSource(client: QQMusicClient): MusicSource {
     playlist: (id, page) => playlist(client, id, page),
     artist: id => artist(client, id),
     artistSongs: (id, query) => artistSongs(client, id, query),
+    qualities: id => qualities(client, id),
     play: (id, quality) => play(client, id, quality),
   }
 }
@@ -110,21 +120,45 @@ async function artistSongs(client: QQMusicClient, id: string, query?: ArtistSong
   }
 }
 
+/**
+ * Probes the platform for one song and reports its full quality menu.
+ *
+ * The vkey probe is the only authority: it signs a url for exactly the tiers the
+ * account is entitled to, so nothing here needs to guess from a plan flag. The
+ * account's plan is still reported, because a refused tier's badge names it.
+ */
+async function qualities(client: QQMusicClient, id: string): Promise<QualityOffers> {
+  const detail = await client.getSongInfo(id).catch(() => null)
+  const options = await client.getPlayOptions(id, detail?.mediaMid ?? undefined).catch(() => [])
+  const offers = qualityOffers(options, sizesOf(detail))
+  return {
+    provider: PROVIDER,
+    songId: id,
+    offers,
+    membership: detail?.membership ?? DEFAULT_MEMBERSHIP,
+    best: reachableOffers(offers)[0]?.quality ?? null,
+    accountMembership: await client.getMembership().catch(() => DEFAULT_MEMBERSHIP),
+  }
+}
+
 async function play(client: QQMusicClient, id: string, quality: AudioQuality = DEFAULT_AUDIO_QUALITY): Promise<Playback | null> {
-  const song = await client.getSongInfo(id).catch(() => null)
-  const options = await client.getPlayOptions(id, song?.mediaMid ?? undefined)
-  const playable = new Set(
-    options.filter(option => option.url !== null).map(option => QUALITY_SPEC[option.quality].quality),
-  )
+  const detail = await client.getSongInfo(id).catch(() => null)
+  const options = await client.getPlayOptions(id, detail?.mediaMid ?? undefined)
+  const offers = qualityOffers(options, sizesOf(detail))
+  const reachable = reachableOffers(offers)
+  const playable = new Set(reachable.map(offer => offer.quality))
   if (playable.size === 0) return null
 
   // Walk the ladder from the requested rung outward: a free account asking for
   // lossless lands on high/standard, a low request on a lossless-only master
   // still gets audio, and the answer reports what was actually served.
-  const available = (audioQualities as readonly AudioQuality[]).filter(rung => playable.has(rung))
-  const plan = planAudioQuality(quality, available)
-  for (const rung of plan) {
-    const native = QUALITY_OF[rung]
+  const available = audioQualities.filter(rung => playable.has(rung))
+  const attempts = planAudioQuality(quality, available)
+  for (const rung of attempts) {
+    // A rung can carry several masters on QQ; take the best one that streams.
+    const offer = reachable.find(entry => entry.quality === rung)
+    if (!offer) continue
+    const native = QUALITY_OF[offer.quality]
     const option = options.find(entry => entry.quality === native)
     if (!option?.url) continue
     const spec = QUALITY_SPEC[native]
@@ -137,10 +171,16 @@ async function play(client: QQMusicClient, id: string, quality: AudioQuality = D
       bitrateKbps: spec.bitrateKbps,
       format: spec.format,
       // Best first, which is the order the probe returned.
-      available: available.slice().reverse(),
+      available: reachable.map(entry => entry.quality),
+      tiers: offers,
     }
   }
   return null
+}
+
+function sizesOf(detail: QQMusicSong | null): Record<string, number | null> | undefined {
+  if (!detail) return undefined
+  return detail.sizes as Record<string, number | null>
 }
 
 function pageOf(query: PageQuery | undefined): { page?: number, limit?: number } {

@@ -1,7 +1,7 @@
 /**
  * One audio quality vocabulary for every provider.
  *
- * Services describe the same four listening tiers with wildly different words:
+ * Services describe the same listening tiers with wildly different words:
  * QQ Music says `m4a` / `128` / `320` / `flac`, NetEase says `standard` /
  * `higher` / `exhigh` / `lossless` (plus spatial tiers), Hi-Fi services say
  * `SQ` / `Hi-Res`, and a UI may simply say "流畅 / 标准 / 高品质 / 无损".
@@ -11,9 +11,17 @@
  * platform sounds like picking "high" on another. Providers keep their native
  * codes internally; callers only ever speak {@link AudioQuality}.
  *
+ * A rung is the *listening level*, not the platform's tier list: QQ ships more
+ * masters (SQ 无损 and 臻品母带 both sit at `lossless`) and gates each behind a
+ * different plan. {@link QualityTier} is that richer shape — what the platform
+ * calls the tier, what it delivers, and which membership unlocks it — and it is
+ * what a quality picker renders.
+ *
  * Unknown words are rejected rather than guessed, so a typo in a settings file
  * falls back to the caller's default instead of silently downgrading a stream.
  */
+
+import type { Membership } from './membership'
 
 /** The canonical ladder, ordered worst to best. */
 export const audioQualities = ['low', 'standard', 'high', 'lossless'] as const
@@ -45,6 +53,43 @@ export const audioQualityInfo: Record<AudioQuality, AudioQualityInfo> = {
   standard: { quality: 'standard', label: 'Standard', bitrateKbps: 128, lossless: false, rank: 1 },
   high: { quality: 'high', label: 'High', bitrateKbps: 320, lossless: false, rank: 2 },
   lossless: { quality: 'lossless', label: 'Lossless', bitrateKbps: null, lossless: true, rank: 3 },
+}
+
+/**
+ * One platform tier, as the platform itself describes it.
+ *
+ * This is the vocabulary a settings screen renders: the tier's own name, the
+ * bitrate and container it delivers, and — the part listeners always ask about
+ * — which plan unlocks it. Providers build these from their own tier tables, so
+ * the list a caller shows is the platform's list, not a hardcoded guess.
+ */
+export interface QualityTier {
+  /** Stable id inside one provider, e.g. `flac` or `master`. */
+  id: string
+  /** Canonical rung the platform tier maps onto. */
+  quality: AudioQuality
+  /** The platform's own name for the tier, e.g. `SQ 无损` or `MP3 320kbps`. */
+  label: string
+  bitrateKbps: number | null
+  /** Container the tier is delivered in, e.g. `mp3`, `flac`. */
+  format: string | null
+  /** Plan a listener needs before this tier streams. `free` when open to all. */
+  membership: Membership
+}
+
+/**
+ * A platform tier for one specific song.
+ *
+ * `available` and `reachable` are two different questions, and answering them
+ * with one flag is what makes quality pickers lie: a track may have a lossless
+ * master the account cannot stream, or a plan that has nothing to stream it
+ * from. Only `available && reachable` is a tier worth offering.
+ */
+export interface QualityOffer extends QualityTier {
+  /** True when the track's master carries this tier at all. */
+  available: boolean
+  /** True when the signed-in account can actually stream it right now. */
+  reachable: boolean
 }
 
 /**
@@ -81,7 +126,7 @@ const QUALITY_ALIASES: Record<AudioQuality, readonly string[]> = {
     // NetEase's immersive / master tiers sit above CD quality; the ladder ends
     // at lossless, so they all resolve here instead of being unsupported.
     'jymaster', 'master', 'sky', 'jyeffect',
-    '无损', '臻品母带',
+    '无损', '臻品母带', '臻品音质',
   ],
 }
 
@@ -173,7 +218,7 @@ export function bestAudioQuality(list: readonly AudioQuality[]): AudioQuality | 
  *
  * Order: the requested rung, then everything below it (best first), then
  * everything above it (cheapest first). That keeps a "lossless" request on a
- * free account degradinging gently through `high`/`standard`, while a "low"
+ * free account degrading gently through `high`/`standard`, while a "low"
  * request on a provider that only stores 320 kbps still returns audio instead
  * of failing.
  *
@@ -195,4 +240,69 @@ export function planAudioQuality(
     .filter(quality => compareAudioQuality(quality, requested) > 0 && available.has(quality))
 
   return [requested, ...below, ...above]
+}
+
+/**
+ * Tiers worth offering for a request: the master has them and the account can
+ * stream them. Best first, which is the order every picker wants.
+ */
+export function reachableOffers(offers: readonly QualityOffer[]): QualityOffer[] {
+  return offers
+    .filter(offer => offer.available && offer.reachable)
+    .sort((left, right) => compareAudioQuality(right.quality, left.quality))
+}
+
+/** The best tier a request can actually play, or null when nothing can. */
+export function bestOffer(offers: readonly QualityOffer[]): QualityOffer | null {
+  return reachableOffers(offers)[0] ?? null
+}
+
+/**
+ * The tier a picker should preselect for this song.
+ *
+ * Preferring the best reachable master means a VIP account simply gets the
+ * best file, while a free account lands on the best rung its plan can stream
+ * instead of selecting something that can never play.
+ */
+export function preferredOfferQuality(offers: readonly QualityOffer[]): AudioQuality {
+  return bestOffer(offers)?.quality ?? DEFAULT_AUDIO_QUALITY
+}
+
+/**
+ * The offer for one rung, when the platform has one.
+ *
+ * A platform can ship several masters on the same rung (QQ has both `SQ` and
+ * `臻品母带` at lossless), so this returns the best one the account can reach
+ * and otherwise the best one the track merely has.
+ */
+export function offerOf(offers: readonly QualityOffer[], quality: AudioQuality): QualityOffer | null {
+  const same = offers.filter(offer => offer.quality === quality)
+  return bestOffer(same) ?? same[0] ?? null
+}
+
+/** Playable rungs, best first — the list a cycling control steps through. */
+export function reachableQualities(offers: readonly QualityOffer[]): AudioQuality[] {
+  const seen = new Set<AudioQuality>()
+  for (const offer of reachableOffers(offers)) seen.add(offer.quality)
+  return [...seen]
+}
+
+/**
+ * Steps through a list of levels, wrapping at both ends.
+ *
+ * Used by a compact control that has no room for a menu: pressing it walks the
+ * ladder instead of opening a list.
+ */
+export function cycleAudioQuality(
+  list: readonly AudioQuality[],
+  current: AudioQuality,
+  step = 1,
+): AudioQuality {
+  if (list.length === 0)
+    return current
+  const index = list.indexOf(current)
+  if (index < 0)
+    return list[0] as AudioQuality
+  const next = (index + (step % list.length) + list.length) % list.length
+  return list[next] as AudioQuality
 }

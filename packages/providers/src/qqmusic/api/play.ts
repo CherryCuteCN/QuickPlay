@@ -1,8 +1,8 @@
 /**
  * Playable stream URLs via `vkey.GetVkeyServer.CgiGetVkey`.
  *
- * Standard quality works without login; higher qualities may require a
- * logged-in VIP account. URLs expire, so resolve them again before playing.
+ * Standard quality works without login; higher qualities need a plan. URLs
+ * expire, so resolve them again before playing.
  *
  * The endpoint accepts several filenames in one call, which is what makes
  * {@link getPlayOptions} cheap: probing all four tiers for one song costs a
@@ -10,16 +10,18 @@
  * instead of discovering it by failing.
  */
 
-import {cgi, type QQRequestContext} from '../http'
+import { cgi, type QQRequestContext } from '../http'
 import {
   QUALITY_FILE_FORMAT,
   QUALITY_ORDER,
   QUALITY_SPEC,
+  QUALITY_TIERS,
   type QQMusicPlayInfo,
   type QQMusicPlayOption,
   type QQMusicPlayQuality,
 } from '../types'
-import {asArray, asNumber, asObject, asString, createGuid} from '../util'
+import { asArray, asNumber, asObject, asString, createGuid } from '../util'
+import type { QualityOffer } from '../../music/quality'
 
 /**
  * Resolves one tier for many songs in a single request.
@@ -40,7 +42,7 @@ export async function getQualities(
   const uin = ctx.credential?.uin ?? '0'
 
   // One filename per (song, tier) pair, in the order the response follows.
-  const requests: {mid: string; quality: QQMusicPlayQuality; filename: string}[] = []
+  const requests: { mid: string; quality: QQMusicPlayQuality; filename: string }[] = []
   for (const mid of songmids) {
     for (const quality of qualities) {
       const spec = QUALITY_SPEC[quality]
@@ -95,7 +97,7 @@ export async function getQualities(
       songmid: request.mid,
       url: purl ? (purl.startsWith('http') ? purl : `${fallbackPrefix}${purl}`) : null,
       quality: request.quality,
-      size: spec.sizeKey ? asNumber(record[spec.sizeKey]) : null,
+      size: asNumber(record[spec.sizeKey]),
     }
   })
 }
@@ -126,9 +128,9 @@ export async function getPlayOptions(
     ctx,
     [songmid],
     QUALITY_ORDER,
-    mediaMid ? {[songmid]: mediaMid} : undefined,
+    mediaMid ? { [songmid]: mediaMid } : undefined,
   )
-  return infos.map(info => ({quality: info.quality, url: info.url, size: info.size}))
+  return infos.map(info => ({ quality: info.quality, url: info.url, size: info.size }))
 }
 
 /** Resolve a single play URL (null when unavailable). */
@@ -138,7 +140,46 @@ export async function getPlayUrl(
   quality: QQMusicPlayQuality = '128',
 ): Promise<string | null> {
   const [info] = await getPlayInfos(ctx, [songmid], quality)
-  return info.url
+  return info?.url ?? null
 }
 
-export {QUALITY_FILE_FORMAT}
+/**
+ * The full quality menu for one song.
+ *
+ * Two separate questions are answered here, because conflating them is what
+ * makes a quality picker lie:
+ *
+ * - **available** — does this track's master carry the tier at all? Read from
+ *   the size fields the song detail reports (`size_flac`, `size_320mp3`, …).
+ *   A track without an SQ master can never be played losslessly, whatever the
+ *   listener pays for.
+ * - **reachable** — may *this* account stream it? The vkey probe is the
+ *   authority: the endpoint only signs a url for a tier the account is entitled
+ *   to, so a null url is the platform refusing, not a guess. The plan is
+ *   deliberately *not* used to overrule it — an account can hold a plan the
+ *   user-info payload reports in a shape we do not recognise, and blocking a
+ *   tier the platform would have served is worse than a badge being wrong.
+ *
+ * `membership` on each offer is the platform's own gate, so a locked row can
+ * say *which* plan it needs instead of just being greyed out.
+ */
+export function qualityOffers(
+  options: readonly QQMusicPlayOption[],
+  sizes?: Record<string, number | null>,
+): QualityOffer[] {
+  return QUALITY_TIERS.map(tier => {
+    const option = options.find(entry => entry.quality === tier.id)
+    const size = sizes?.[tier.id] ?? null
+    const served = typeof option?.url === 'string' && option.url.length > 0
+    // A size field of 0 means the master is absent; a missing field means the
+    // payload did not say, so the probe result is the only evidence we have.
+    const listed = size !== null && size !== undefined ? size > 0 : true
+    return {
+      ...tier,
+      available: served || listed,
+      reachable: served,
+    }
+  })
+}
+
+export { QUALITY_FILE_FORMAT }
