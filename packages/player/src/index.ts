@@ -3,30 +3,54 @@
  *
  * The engine is UI-agnostic. Renderers keep one player instance and mirror
  * `getSnapshot()` into their own reactive state through `subscribe`.
+ *
+ * Layout:
+ * - `engine/`   — the engine, its queue, and stream attachment
+ * - `model/`    — snapshot, track, and quality types plus helpers
+ * - `platform/` — the audio element and OS media-panel contracts it drives
+ *
+ * Everything below is re-exported through flat names, so callers never need to
+ * know which layer a symbol lives in.
  */
 
-export type { AudioElementLike } from './audio'
-export { createPlayer } from './player'
-export type { Player, PlayerOptions, ResolvedStream, StreamResolver } from './player'
+export { createPlayer, createQueue, normalizeMediaUrl, openStream } from './engine'
+export type {
+  Player,
+  PlayerOptions,
+  PlayerQueue,
+  QueueOptions,
+  RepeatMode,
+  ResolvedStream,
+  StreamHandle,
+  StreamResolver,
+} from './engine'
+
 export {
+  artworkUrl,
   createQualityPreference,
   preferredQuality,
   QUALITY_STORAGE_KEY,
   qualityLabel,
   readSavedQuality,
   toAudioQuality,
-} from './quality'
+  toTrack,
+} from './model'
 export type {
+  PlayerListener,
+  PlayerSnapshot,
+  PlayerStatus,
+  PlayerTrack,
   QualityOutcome,
   QualityPreference,
   QualityPreferenceOptions,
   QualityStorage,
   ResolveQuality,
-} from './quality'
-export { createQueue } from './queue'
-export type { PlayerQueue, QueueOptions, RepeatMode } from './queue'
-export { createMediaSession } from './session'
+  TrackSource,
+} from './model'
+
+export { createMediaSession } from './platform'
 export type {
+  AudioElementLike,
   MediaSession,
   MediaSessionCommand,
   MediaSessionHandlers,
@@ -36,9 +60,4 @@ export type {
   SystemMediaState,
   SystemMediaStatus,
   SystemMediaTrack,
-} from './session'
-export type { PlayerListener, PlayerSnapshot, PlayerStatus, PlayerTrack } from './state'
-export { normalizeMediaUrl, openStream } from './stream'
-export type { StreamHandle } from './stream'
-export { artworkUrl, toTrack } from './track'
-export type { TrackSource } from './track'
+} from './platform'

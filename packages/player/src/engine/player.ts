@@ -7,16 +7,20 @@
  */
 
 import type { AudioQuality } from '@quickplay/providers/quality'
-import type { AudioElementLike } from './audio'
-import { createQualityPreference, type QualityOutcome, type QualityPreference } from './quality'
-import { createQueue, type PlayerQueue, type QueueOptions, type RepeatMode } from './queue'
+import {
+  createQualityPreference,
+  type QualityOutcome,
+  type QualityPreference,
+} from '../model/quality'
+import type { PlayerListener, PlayerSnapshot, PlayerStatus, PlayerTrack } from '../model/state'
+import type { AudioElementLike } from '../platform/audio'
 import {
   createMediaSession,
   type MediaSession,
   type SystemMediaBridge,
   type SystemMediaStatus,
-} from './session'
-import type { PlayerListener, PlayerSnapshot, PlayerStatus, PlayerTrack } from './state'
+} from '../platform/session'
+import { createQueue, type PlayerQueue, type QueueOptions, type RepeatMode } from './queue'
 import { openStream, type StreamHandle } from './stream'
 
 /** A resolved stream plus what the provider actually served. */

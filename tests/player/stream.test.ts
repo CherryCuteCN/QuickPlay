@@ -8,8 +8,8 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { normalizeMediaUrl, openStream } from '../../packages/player/src/stream'
-import type { AudioElementLike } from '../../packages/player/src/audio'
+import { normalizeMediaUrl, openStream } from '../../packages/player/src/engine/stream'
+import type { AudioElementLike } from '../../packages/player/src/platform/audio'
 
 class FakeAudio implements AudioElementLike {
   src = ''

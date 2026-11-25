@@ -9,10 +9,10 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
-import { createPlayer } from '../../packages/player/src/player'
-import type { PlayerTrack } from '../../packages/player/src/state'
-import type { AudioElementLike } from '../../packages/player/src/audio'
-import type { ResolvedStream } from '../../packages/player/src/player'
+import { createPlayer } from '../../packages/player/src/engine/player'
+import type { PlayerTrack } from '../../packages/player/src/model/state'
+import type { AudioElementLike } from '../../packages/player/src/platform/audio'
+import type { ResolvedStream } from '../../packages/player/src/engine/player'
 
 class FakeAudio implements AudioElementLike {
   src = ''

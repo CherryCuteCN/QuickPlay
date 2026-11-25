@@ -7,8 +7,8 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { createQueue } from '../../packages/player/src/queue'
-import type { PlayerTrack } from '../../packages/player/src/state'
+import { createQueue } from '../../packages/player/src/engine/queue'
+import type { PlayerTrack } from '../../packages/player/src/model/state'
 
 function track(id: string): PlayerTrack {
   return {

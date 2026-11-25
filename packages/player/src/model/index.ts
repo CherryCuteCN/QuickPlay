@@ -1,0 +1,25 @@
+/**
+ * Pure data the engine reads and writes.
+ *
+ * Nothing here touches an audio element or an OS surface, which keeps these
+ * types safe to import from any layer (including the renderer's own state).
+ */
+
+export type { PlayerListener, PlayerSnapshot, PlayerStatus, PlayerTrack } from './state'
+export {
+  createQualityPreference,
+  preferredQuality,
+  QUALITY_STORAGE_KEY,
+  qualityLabel,
+  readSavedQuality,
+  toAudioQuality,
+} from './quality'
+export type {
+  QualityOutcome,
+  QualityPreference,
+  QualityPreferenceOptions,
+  QualityStorage,
+  ResolveQuality,
+} from './quality'
+export { artworkUrl, toTrack } from './track'
+export type { TrackSource } from './track'

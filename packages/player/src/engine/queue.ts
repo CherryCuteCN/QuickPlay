@@ -5,7 +5,7 @@
  * repeat and shuffle rules live in one place instead of inside the engine.
  */
 
-import type { PlayerTrack } from './state'
+import type { PlayerTrack } from '../model/state'
 
 export type RepeatMode = 'off' | 'all' | 'one'
 

@@ -14,7 +14,7 @@
  * contract has, and `stream.test.ts` pins the behaviour it does guarantee.
  */
 
-import type { AudioElementLike } from './audio'
+import type { AudioElementLike } from '../platform/audio'
 
 export interface StreamHandle {
   /** Url the handle was opened with, after normalization. */
