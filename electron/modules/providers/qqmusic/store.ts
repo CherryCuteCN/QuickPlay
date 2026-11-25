@@ -3,7 +3,9 @@ import { dirname, join } from 'node:path'
 import {
   deserializeCredential,
   fetchQQMusicNickname,
+  QQMusicClient,
   serializeCredential,
+  type Membership,
   type QQMusicCredential,
 } from '@quickplay/providers'
 import { app, safeStorage } from 'electron'
@@ -87,6 +89,7 @@ function readSaved(): SavedLogin | null {
   }
   if (!secret || typeof secret !== 'object')
     return null
+
   const body = secret as { credential?: unknown, nickname?: unknown }
   const credential = deserializeCredential(body.credential)
   if (!credential)
@@ -125,14 +128,33 @@ export async function nicknameFor(credential: QQMusicCredential, current: string
   return cleanNickname(await fetchQQMusicNickname(credential))
 }
 
+/**
+ * Public account status: who is signed in and which plan they hold.
+ *
+ * The plan is reported because the quality menu is built from it — the settings
+ * page shows "VIP" beside the account, and the capsule can explain a locked
+ * tier without asking again. A plan lookup that fails degrades to `free`
+ * instead of failing the status call.
+ */
 export async function publicStatus(): Promise<QQMusicAuthStatus> {
   const login = readSaved()
   if (!login)
-    return { signedIn: false, nickname: null }
+    return { signedIn: false, nickname: null, membership: 'free' }
   const nickname = await nicknameFor(login.credential, login.nickname)
   if (nickname && nickname !== login.nickname)
     writeSaved(login.credential, nickname)
-  return { signedIn: true, nickname }
+  const membership = await membershipOf(login.credential)
+  return { signedIn: true, nickname, membership }
+}
+
+/** Reads the saved credential's plan without caching it across accounts. */
+async function membershipOf(credential: QQMusicCredential): Promise<Membership> {
+  try {
+    return await new QQMusicClient({ credential }).getMembership()
+  }
+  catch {
+    return 'free'
+  }
 }
 
 /** The saved credential, for host code that has to call upstream itself. */

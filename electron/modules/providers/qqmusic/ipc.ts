@@ -1,10 +1,11 @@
 /**
- * QQ Music sign-in for the settings window.
+ * QQ Music sign-in and playback for the settings window and the capsule.
  *
  * The renderer cannot call QQ itself: the page CSP only allows `connect-src
  * 'self'`, and the QR endpoints do not send CORS headers. This module owns
- * the QR session and the saved credential. The renderer receives a QR image
- * and a public status (signed in, nickname) — never the session key.
+ * the QR session, the saved credential, and the playback resolution. The
+ * renderer receives a QR image, a public status (signed in, nickname, plan),
+ * a signed stream url, and a quality menu — never the session key.
  */
 
 import { ipcMain } from 'electron'
@@ -13,11 +14,12 @@ import {
   QQMUSIC_CANCEL,
   QQMUSIC_PLAY,
   QQMUSIC_POLL,
+  QQMUSIC_QUALITIES,
   QQMUSIC_REVOKE,
   QQMUSIC_START,
   QQMUSIC_STATUS,
 } from './contract.js'
-import { resolvePlayback } from './play.js'
+import { resolvePlayback, resolveQualities } from './play.js'
 import { cancelLogin, pollLogin, startLogin } from './session.js'
 import { clearSaved, publicStatus } from './store.js'
 
@@ -41,6 +43,11 @@ export function installQQMusic(): void {
   })
   ipcMain.handle(QQMUSIC_REVOKE, () => {
     revokeLogin()
+  })
+  ipcMain.handle(QQMUSIC_QUALITIES, async (_event, rawId: unknown) => {
+    if (typeof rawId !== 'string' || rawId.length === 0 || rawId.length > 128)
+      return null
+    return resolveQualities(rawId)
   })
   ipcMain.handle(QQMUSIC_PLAY, async (_event, rawId: unknown, rawQuality: unknown) => {
     if (typeof rawId !== 'string' || rawId.length === 0 || rawId.length > 128)

@@ -1,18 +1,31 @@
 // Shared by the main process and the sandboxed preload. No Electron or Node imports.
 
+import {
+  DEFAULT_MEMBERSHIP,
+  isMembership,
+  meetsMembership,
+  membershipLevels,
+  membershipRank,
+  type Membership,
+} from '../../../../shared/membership.js'
+
+export { DEFAULT_MEMBERSHIP, isMembership, meetsMembership, membershipLevels, membershipRank }
+export type { Membership }
+
 export const QQMUSIC_STATUS = 'quickplay:qqmusic:status'
 export const QQMUSIC_START = 'quickplay:qqmusic:start'
 export const QQMUSIC_POLL = 'quickplay:qqmusic:poll'
 export const QQMUSIC_CANCEL = 'quickplay:qqmusic:cancel'
 export const QQMUSIC_REVOKE = 'quickplay:qqmusic:revoke'
 export const QQMUSIC_PLAY = 'quickplay:qqmusic:play'
+export const QQMUSIC_QUALITIES = 'quickplay:qqmusic:qualities'
 
 /**
  * Shared quality ladder, re-exported here so this contract file stays free of
  * package imports (it is bundled into the sandboxed preload).
  *
  * Keep in sync with `packages/providers/src/music/quality.ts`; the two are the
- * same four rungs, and `main.ts` validates against it on every IPC call.
+ * same four rungs, and the main process validates against it on every IPC call.
  */
 export const audioQualities = ['low', 'standard', 'high', 'lossless'] as const
 
@@ -20,6 +33,43 @@ export type AudioQuality = (typeof audioQualities)[number]
 
 export function isAudioQuality(value: unknown): value is AudioQuality {
   return typeof value === 'string' && (audioQualities as readonly string[]).includes(value)
+}
+
+/**
+ * One platform tier as the picker shows it.
+ *
+ * `label` is the platform's own name ("SQ 无损", "高品质 HQ 320kbps"), which is
+ * the string a listener recognises; `membership` is the plan the tier costs, so
+ * a locked row can say *which* plan it needs rather than just being greyed out.
+ */
+export interface QualityTierInfo {
+  /** Stable id inside the provider, e.g. `flac`. */
+  id: string
+  /** Canonical rung this tier maps onto. */
+  quality: AudioQuality
+  /** The platform's own tier name. */
+  label: string
+  bitrateKbps: number | null
+  format: string | null
+  /** Plan required to stream this tier. `free` when open to all. */
+  membership: Membership
+  /** True when the track's master carries this tier at all. */
+  available: boolean
+  /** True when the signed-in account can stream it right now. */
+  reachable: boolean
+}
+
+/** The quality menu for one song. */
+export interface QQMusicQualityMenu {
+  songId: string
+  /** Every platform tier, best first. */
+  tiers: QualityTierInfo[]
+  /** Plan required to play the track at all. */
+  membership: Membership
+  /** Plan the signed-in account holds, so a refused tier can name what it needs. */
+  accountMembership: Membership
+  /** Best rung the account can stream right now, null when nothing is playable. */
+  best: AudioQuality | null
 }
 
 /**
@@ -40,6 +90,8 @@ export interface QQMusicPlayback {
   format: string | null
   /** Levels reachable for this song, best first. */
   available: AudioQuality[]
+  /** The full tier menu this stream was chosen from, best first. */
+  tiers: QualityTierInfo[]
   /** Cover the OS media panel and the queue can show, null when unknown. */
   artwork: string | null
 }
@@ -47,6 +99,8 @@ export interface QQMusicPlayback {
 export interface QQMusicAuthStatus {
   signedIn: boolean
   nickname: string | null
+  /** Plan behind the saved credential; `free` when signed out. */
+  membership: Membership
 }
 
 export interface QQMusicQrImage {

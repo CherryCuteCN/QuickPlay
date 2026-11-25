@@ -6,27 +6,32 @@
  * credential. So the main process resolves the signed stream url (plus the cover
  * the OS media panel needs) and hands back only that.
  *
- * Quality is resolved through the shared ladder in `@quickplay/providers`: the
- * provider probes all four of its tiers in one request, then walks down from the
- * requested rung so a free account asking for lossless still gets audio. What
- * actually came back is reported, never assumed.
+ * Quality is resolved through the shared ladder in `@quickplay/providers`: one
+ * vkey probe reports, per tier, whether the track has that master and whether
+ * this account may stream it — together with the plan each tier costs. That menu
+ * is what the capsule renders, so a locked row can say "VIP" instead of failing
+ * silently.
  *
  * Urls expire, so this resolves again before every retry — it is never cached.
  */
 
 import {
   audioQualities,
+  compareAudioQuality,
   DEFAULT_AUDIO_QUALITY,
   normalizeAudioQuality,
   planAudioQuality,
-  QQMusicClient,
   QUALITY_OF,
   QUALITY_SPEC,
+  QQMusicClient,
+  qualityOffers,
+  reachableOffers,
   type AudioQuality,
-  type QQMusicPlayQuality,
-  type QQMusicSong,
+  type Membership,
+  type QQMusicPlayOption,
+  type QualityOffer,
 } from '@quickplay/providers'
-import type { QQMusicPlayback } from './contract.js'
+import type { QQMusicPlayback, QQMusicQualityMenu, QualityTierInfo } from './contract.js'
 import { savedCredential } from './store.js'
 
 let music: QQMusicClient | null = null
@@ -48,40 +53,112 @@ function albumCover(mid: string | undefined): string | null {
   return `https://y.gtimg.cn/music/photo_new/T002R300x300M000${mid}.jpg`
 }
 
+/** Strips the provider layer's extra fields to the shape the preload may send. */
+function tierInfos(offers: readonly QualityOffer[]): QualityTierInfo[] {
+  return offers
+    .slice()
+    .sort((left, right) => compareAudioQuality(right.quality, left.quality))
+    .map(offer => ({
+      id: offer.id,
+      quality: offer.quality,
+      label: offer.label,
+      bitrateKbps: offer.bitrateKbps,
+      format: offer.format,
+      membership: offer.membership,
+      available: offer.available,
+      reachable: offer.reachable,
+    }))
+}
+
+/** One probe: the platform's tiers for a song, plus the signed urls it handed out. */
+interface Probe {
+  offers: QualityOffer[]
+  options: QQMusicPlayOption[]
+  /** Plan required to play the track at all. */
+  membership: Membership
+  /** Plan the signed-in account holds; the badge for a refused tier names it. */
+  accountMembership: Membership
+  artwork: string | null
+}
+
+/**
+ * Fetches everything one song's quality menu needs in one pass.
+ *
+ * The three inputs are independent — the song detail supplies the master sizes
+ * and the album cover, the user info supplies the plan, the vkey probe supplies
+ * what really streams — so they run together instead of in sequence.
+ */
+async function probe(songId: string): Promise<Probe | null> {
+  if (!/^[0-9A-Za-z]+$/.test(songId))
+    return null
+  const api = client()
+  const [song, membership] = await Promise.all([
+    api.getSongInfo(songId).catch(() => null),
+    api.getMembership(),
+  ])
+  const options = await api.getPlayOptions(songId, song?.mediaMid ?? undefined).catch(() => [])
+  return {
+    offers: qualityOffers(options, song?.sizes as Record<string, number | null> | undefined),
+    options,
+    membership: song?.membership ?? 'free',
+    accountMembership: membership,
+    artwork: albumCover(song?.album?.mid),
+  }
+}
+
+/**
+ * Probes one song and reports its whole quality menu.
+ *
+ * This is the "pull the platform's qualities" call: the platform's own tier
+ * names, the file each tier delivers, and the plan it costs — plus which of them
+ * this track and this account can actually use.
+ */
+export async function resolveQualities(songId: string): Promise<QQMusicQualityMenu | null> {
+  const probed = await probe(songId)
+  if (!probed)
+    return null
+  return {
+    songId,
+    tiers: tierInfos(probed.offers),
+    membership: probed.membership,
+    accountMembership: probed.accountMembership,
+    best: reachableOffers(probed.offers)[0]?.quality ?? null,
+  }
+}
+
 /**
  * Resolves a stream for `songId` at `quality`.
  *
- * One probe request tells us which rungs the account can reach; the plan then
- * walks from the requested rung outward, so the result is always playable when
- * the song is playable at all, and `delivered` says which rung that was.
+ * The plan walks from the requested rung outward, so the result is always
+ * playable when the song is playable at all, and `delivered` says which rung
+ * that was.
  */
 export async function resolvePlayback(
   songId: string,
   quality: AudioQuality = DEFAULT_AUDIO_QUALITY,
 ): Promise<QQMusicPlayback | null> {
-  if (!/^[0-9A-Za-z]+$/.test(songId))
-    return null
   const requested = normalizeAudioQuality(quality) ?? DEFAULT_AUDIO_QUALITY
-  const api = client()
+  const probed = await probe(songId)
+  if (!probed)
+    return null
 
-  const song = await api.getSongInfo(songId).catch(() => null)
-  const options = await api.getPlayOptions(songId, song?.mediaMid ?? undefined).catch(() => [])
-
-  const playable = new Set<AudioQuality>()
-  for (const option of options) {
-    if (option.url)
-      playable.add(QUALITY_SPEC[option.quality].quality)
-  }
+  const reachable = reachableOffers(probed.offers)
+  const playable = new Set(reachable.map(offer => offer.quality))
   if (playable.size === 0)
     return null
 
   // Best first, which is how the snapshot badge and a settings screen read it.
   const available = audioQualities.filter(rung => playable.has(rung)).reverse()
-  const plan = planAudioQuality(requested, [...playable])
+  const attempts = planAudioQuality(requested, [...playable])
 
-  for (const rung of plan) {
-    const native: QQMusicPlayQuality = QUALITY_OF[rung]
-    const option = options.find(entry => entry.quality === native)
+  for (const rung of attempts) {
+    // QQ ships several masters on the same rung (SQ and the 24-bit version both
+    // land at lossless), so take the best one that actually streams.
+    const offer = reachable.find(entry => entry.quality === rung)
+    if (!offer)
+      continue
+    const native = QUALITY_OF[offer.quality]
+    const option = probed.options.find(entry => entry.quality === native)
     if (!option?.url)
       continue
     const spec = QUALITY_SPEC[native]
@@ -92,25 +169,15 @@ export async function resolvePlayback(
       bitrateKbps: spec.bitrateKbps,
       format: spec.format,
       available,
-      artwork: artworkFor(song),
+      tiers: tierInfos(probed.offers),
+      artwork: probed.artwork,
     }
   }
   return null
 }
 
-function artworkFor(song: QQMusicSong | null): string | null {
-  return albumCover(song?.album?.mid)
-}
-
 /** Levels a song is known to reach, for a settings screen that wants to offer only those. */
 export async function availableQualities(songId: string): Promise<AudioQuality[]> {
-  if (!/^[0-9A-Za-z]+$/.test(songId))
-    return []
-  const options = await client().getPlayOptions(songId).catch(() => [])
-  const playable = new Set<AudioQuality>()
-  for (const option of options) {
-    if (option.url)
-      playable.add(QUALITY_SPEC[option.quality].quality)
-  }
-  return audioQualities.filter(rung => playable.has(rung)).reverse()
+  const menu = await resolveQualities(songId)
+  return menu?.tiers.filter(tier => tier.reachable).map(tier => tier.quality) ?? []
 }
