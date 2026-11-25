@@ -650,6 +650,117 @@ html.dark.qp-glass .qp-capsule-tier-plan[data-plan='svip'] {
   line-height: 15px;
 }
 
+/* ---- volume -------------------------------------------------------------- */
+
+/* The level control. Mute is a real button on the left so the slider never has
+   to double as one: dragging to zero and muting are different intents, and only
+   the second is undone by the next nudge. */
+.qp-capsule-volume {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 2px;
+}
+
+.qp-capsule-volume-mute {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: var(--qp-chip);
+  color: var(--ui-text);
+  cursor: default;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.qp-capsule-volume-mute:hover {
+  background: var(--qp-chip-hover);
+}
+
+.qp-capsule-volume-mute.is-muted {
+  background: rgb(212 160 62 / 18%);
+  color: rgb(150 104 16);
+}
+
+html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
+  background: rgb(244 196 108 / 16%);
+  color: rgb(244 208 140);
+}
+
+.qp-capsule-volume-mute:focus-visible {
+  outline: 2px solid rgb(var(--qp-ink) / 55%);
+  outline-offset: 1px;
+}
+
+/* A native range with the platform parts stripped, then repainted with the
+   level in `--qp-level` (set inline from the component). Keeping the element
+   itself means drag, click-to-jump, arrow keys, and screen readers all work
+   without reimplementation. */
+.qp-capsule-volume-range {
+  min-width: 0;
+  flex: 1;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  cursor: default;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.qp-capsule-volume-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background:
+    linear-gradient(to right, var(--qp-fill) 0 var(--qp-level), var(--qp-track) var(--qp-level) 100%);
+}
+
+.qp-capsule-volume-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background:
+    linear-gradient(to right, var(--qp-fill) 0 var(--qp-level), var(--qp-track) var(--qp-level) 100%);
+}
+
+.qp-capsule-volume-range::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ui-text-highlighted, #1c1c1e);
+  box-shadow: 0 1px 3px rgb(15 15 25 / 34%);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.qp-capsule-volume-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ui-text-highlighted, #1c1c1e);
+  box-shadow: 0 1px 3px rgb(15 15 25 / 34%);
+}
+
+.qp-capsule-volume-range:focus-visible {
+  outline: 2px solid rgb(var(--qp-ink) / 55%);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+
+.qp-capsule-volume-value {
+  flex: none;
+  min-width: 34px;
+  color: var(--ui-text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: end;
+}
+
 /* ---- seek ---------------------------------------------------------------- */
 
 /* Its own band along the bottom edge, inset from the rounded corners so the bar

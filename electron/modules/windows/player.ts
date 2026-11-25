@@ -33,10 +33,12 @@ import { attachCapsule, heldWindow, webPreferences } from './registry.js'
  *  px of slack. The paddings are in `app/assets/css/player.css`.
  *
  *  Width is set by the copy column, not the artwork: the transport cluster is a
- *  fixed ~130px, and the source and level tags share the title line. A 420px
- *  pill left the artist line barely the clock. 540px leaves that line a
- *  readable run and still reads as a capsule rather than a bar. */
-const CAPSULE_WIDTH = 540
+ *  fixed ~160px (previous, play, next, volume, and the hide button), and the
+ *  source and level tags share the title line. A 420px pill left the artist line
+ *  barely the clock, and the volume button took another 30px off the copy
+ *  column, so 570px keeps that line a readable run while still reading as a
+ *  capsule rather than a bar. */
+const CAPSULE_WIDTH = 570
 const CAPSULE_HEIGHT = 84
 /**
  * How tall the capsule may become with the quality sheet open.

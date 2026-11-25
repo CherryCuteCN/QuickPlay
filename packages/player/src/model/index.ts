@@ -27,3 +27,18 @@ export type {
 } from './quality'
 export { artworkUrl, toTrack } from './track'
 export type { TrackSource } from './track'
+export {
+  clampVolume,
+  createVolumePreference,
+  readSavedVolume,
+  VOLUME_STEP,
+  VOLUME_STORAGE_KEY,
+  volumeTier,
+} from './volume'
+export type {
+  VolumePreference,
+  VolumePreferenceOptions,
+  VolumeState,
+  VolumeStorage,
+  VolumeTier,
+} from './volume'

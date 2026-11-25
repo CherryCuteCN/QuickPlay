@@ -191,6 +191,15 @@
         "atmos": "Spatial"
       },
       "close": "Close"
+    },
+    "volume": {
+      "open": "Volume",
+      "title": "Volume",
+      "level": "Volume level",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "close": "Close",
+      "hint": "Adjusts QuickPlay only — your system output stays as it is"
     }
   }
 }

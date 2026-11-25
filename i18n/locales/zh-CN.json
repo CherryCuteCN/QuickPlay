@@ -191,6 +191,15 @@
         "atmos": "臻品全景声"
       },
       "close": "关闭"
+    },
+    "volume": {
+      "open": "音量",
+      "title": "音量",
+      "level": "音量大小",
+      "mute": "静音",
+      "unmute": "取消静音",
+      "close": "关闭",
+      "hint": "只调节 QuickPlay 自身的音量，系统输出音量保持不变"
     }
   }
 }

@@ -13,6 +13,10 @@ export const playerIcons = [
   'i-lucide-lock',
   'i-lucide-crown',
   'i-lucide-check',
+  // The volume control: one glyph per level, plus the crossed speaker for mute.
+  'i-lucide-volume-x',
+  'i-lucide-volume-1',
+  'i-lucide-volume-2',
 ] as const
 
 export function playerBundleIcons(): string[] {

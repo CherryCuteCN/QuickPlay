@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import gsap from 'gsap'
+import { VOLUME_STEP } from '@quickplay/player'
 import { compareAudioQuality, type AudioQuality } from '@quickplay/providers'
 import type { PlayPayload } from '#shared/player'
 import { motionReduced } from '~/utils/motion'
@@ -22,6 +23,11 @@ const {
   refreshTiers,
   quality,
   setQuality,
+  volume: level,
+  volumeTier,
+  setVolume,
+  toggleMuted,
+  nudgeVolume,
 } = usePlayer()
 
 const payload = shallowRef<PlayPayload | null>(null)
@@ -114,9 +120,17 @@ const providerLabel = computed(() => {
   return provider.value === 'qqmusic' ? t('search.providers.qqmusic') : provider.value
 })
 
-/* ---- quality sheet ------------------------------------------------------ */
+/* ---- panels ------------------------------------------------------------- */
 
-const sheetOpen = ref(false)
+/**
+ * Which panel is expanded under the row, if any.
+ *
+ * One slot for both panels on purpose: the window only grows by the height of
+ * whatever is open, and allowing two at once would either clip the second or
+ * demand a taller cap for a menu nobody looks at together. Opening one closes
+ * the other.
+ */
+const panel = ref<'quality' | 'volume' | null>(null)
 const sheetEl = ref<HTMLElement | null>(null)
 /** Every tier this track has, best first, each with its plan and lock state. */
 const sheetTiers = computed(() => sortTiers(tiers.value))
@@ -136,25 +150,59 @@ quality.subscribe((next) => {
 /** The label the button shows before anything has resolved. */
 const currentLabel = computed(() => qualityBadge.value?.label ?? t(`player.quality.levels.${selectedLevel.value}`))
 
+/** Percentage for the slider and the level readout beside it. */
+const volumePercent = computed(() => Math.round(level.value.volume * 100))
+
+/** Icon for the current level; mute swaps in the crossed speaker. */
+const VOLUME_ICONS = {
+  muted: 'i-lucide-volume-x',
+  low: 'i-lucide-volume-1',
+  medium: 'i-lucide-volume-2',
+  high: 'i-lucide-volume-2',
+} as const
+const volumeIcon = computed(() => VOLUME_ICONS[volumeTier.value])
+
 /** The collapsed pill height; must match `CAPSULE_HEIGHT` in the host. */
 const PILL_HEIGHT = 84
 
-function toggleSheet(): void {
+/**
+ * The range's value, 0..100.
+ *
+ * A computed rather than a plain ref so the slider always reads the shared
+ * level: dragging writes back through `setVolume`, while a change from another
+ * window or the OS panel flows in the other direction.
+ */
+const volumeInput = computed({
+  get: () => volumePercent.value,
+  set(value: number) {
+    if (!Number.isFinite(value))
+      return
+    setVolume(value / 100)
+  },
+})
+
+function togglePanel(next: 'quality' | 'volume'): void {
   if (!hasTrack.value)
     return
-  sheetOpen.value = !sheetOpen.value
-  if (sheetOpen.value && sheetTiers.value.length === 0 && payload.value)
+  if (panel.value === next) {
+    panel.value = null
+    return
+  }
+  panel.value = next
+  // The tier menu is per song, so the first open for a track still has to fetch
+  // it; volume needs nothing.
+  if (next === 'quality' && sheetTiers.value.length === 0 && payload.value)
     void refreshTiers(payload.value.id)
 }
 
 function closeSheet(): void {
-  sheetOpen.value = false
+  panel.value = null
 }
 
 /**
  * Tells the host how tall the capsule needs to be.
  *
- * The window is the pill, so the sheet cannot overflow it — the window has to
+ * The window is the pill, so a panel cannot overflow it — the window has to
  * grow. Measured after paint because the tier list only exists once rendered;
  * the host clamps the result to the display, so a long list cannot push the pill
  * off screen.
@@ -165,23 +213,23 @@ async function syncHeight(): Promise<void> {
     return
   await nextTick()
   const sheet = sheetEl.value
-  bridge.resize(sheetOpen.value && sheet ? PILL_HEIGHT + sheet.scrollHeight : PILL_HEIGHT)
+  bridge.resize(panel.value !== null && sheet ? PILL_HEIGHT + sheet.scrollHeight : PILL_HEIGHT)
 }
 
-watch(sheetOpen, () => {
+watch(panel, () => {
   if (import.meta.client)
     void syncHeight()
 })
 
 watch(sheetTiers, () => {
-  if (import.meta.client && sheetOpen.value)
+  if (import.meta.client && panel.value === 'quality')
     void syncHeight()
 })
 
 async function pick(entry: { quality: AudioQuality, reachable: boolean }): Promise<void> {
   if (!entry.reachable)
     return
-  sheetOpen.value = false
+  panel.value = null
   await setQuality(entry.quality)
 }
 
@@ -233,7 +281,7 @@ function togglePlayback(): void {
 function onKey(event: KeyboardEvent): void {
   if (event.key === 'Escape') {
     event.preventDefault()
-    if (sheetOpen.value) {
+    if (panel.value !== null) {
       closeSheet()
       return
     }
@@ -243,6 +291,15 @@ function onKey(event: KeyboardEvent): void {
   if (event.key === ' ' && event.target === document.body) {
     event.preventDefault()
     togglePlayback()
+  }
+  // Up/Down trim the level the way they do in any media app. Scoped to the
+  // document body so they never fight a focused slider: the seek bar and the
+  // volume slider both own the arrow keys while they have focus.
+  if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && event.target === document.body) {
+    if (!hasTrack.value)
+      return
+    event.preventDefault()
+    nudgeVolume(event.key === 'ArrowUp' ? VOLUME_STEP : -VOLUME_STEP)
   }
 }
 
@@ -315,9 +372,10 @@ function entrance(): void {
 }
 
 function departure(): void {
-  // A hidden window stops painting, so the sheet has to be gone before the exit
-  // plays; otherwise the next open would start as a tall window with no content.
-  sheetOpen.value = false
+  // A hidden window stops painting, so any open panel has to be gone before the
+  // exit plays; otherwise the next open would start as a tall window with no
+  // content.
+  panel.value = null
   const el = pill.value
   if (!el)
     return
@@ -348,7 +406,7 @@ async function load(next: PlayPayload): Promise<void> {
   coverFailed.value = false
   failure.value = false
   busy.value = true
-  sheetOpen.value = false
+  panel.value = null
   try {
     const ok = await playTrackPayload(next)
     failure.value = !ok
@@ -409,7 +467,7 @@ onScopeDispose(() => {
     <div
       ref="pill"
       class="qp-capsule"
-      :class="[playing ? 'is-playing' : '', hasTrack ? 'has-track' : 'is-empty', sheetOpen ? 'is-sheeting' : '']"
+      :class="[playing ? 'is-playing' : '', hasTrack ? 'has-track' : 'is-empty', panel !== null ? 'is-sheeting' : '']"
     >
       <div class="qp-capsule-tint" aria-hidden="true">
         <img v-if="cover" :src="cover" alt="" draggable="false" decoding="async">
@@ -446,8 +504,8 @@ onScopeDispose(() => {
                 class="qp-capsule-quality"
                 :class="qualityBadge?.degraded ? 'is-degraded' : ''"
                 :aria-label="t('player.quality.open')"
-                :aria-expanded="sheetOpen"
-                @click="toggleSheet"
+                :aria-expanded="panel === 'quality'"
+                @click="togglePanel('quality')"
               >
                 {{ currentLabel }}
               </button>
@@ -496,6 +554,20 @@ onScopeDispose(() => {
           >
             <UIcon name="i-lucide-skip-forward" class="qp-capsule-icon" />
           </button>
+          <!-- Only once a track exists: the icon is derived from the saved level,
+               which the prerendered HTML cannot know — rendering it before
+               hydration would mismatch. An empty pill has nothing to trim
+               anyway. -->
+          <button
+            v-if="hasTrack"
+            type="button"
+            class="qp-capsule-button"
+            :aria-label="t('player.volume.open')"
+            :aria-expanded="panel === 'volume'"
+            @click="togglePanel('volume')"
+          >
+            <UIcon :name="volumeIcon" class="qp-capsule-icon" />
+          </button>
           <button
             type="button"
             class="qp-capsule-button is-quiet"
@@ -539,7 +611,7 @@ onScopeDispose(() => {
            account cannot stream: a locked row with its plan beside it explains
            the limit, while a hidden row just looks like the platform is broken. -->
       <div
-        v-if="sheetOpen"
+        v-if="panel === 'quality'"
         ref="sheetEl"
         class="qp-capsule-sheet"
         role="dialog"
@@ -608,6 +680,63 @@ onScopeDispose(() => {
             requested: t(`player.quality.levels.${outcome?.requested}`),
             delivered: t(`player.quality.levels.${outcome?.delivered}`),
           }) }}
+        </p>
+      </div>
+
+      <!-- The level slider. It trims QuickPlay's own stream, so the machine's
+           output volume stays where the room needs it — that separation is the
+           whole point of this control. -->
+      <div
+        v-else-if="panel === 'volume'"
+        ref="sheetEl"
+        class="qp-capsule-sheet"
+        role="group"
+        :aria-label="t('player.volume.title')"
+        @click.self="closeSheet"
+      >
+        <div class="qp-capsule-sheet-head">
+          <span class="qp-capsule-sheet-title">{{ t('player.volume.title') }}</span>
+          <button
+            type="button"
+            class="qp-capsule-sheet-close"
+            :aria-label="t('player.volume.close')"
+            @click="closeSheet"
+          >
+            <UIcon name="i-lucide-x" class="qp-capsule-icon" />
+          </button>
+        </div>
+
+        <div class="qp-capsule-volume">
+          <button
+            type="button"
+            class="qp-capsule-volume-mute"
+            :class="level.muted ? 'is-muted' : ''"
+            :aria-label="level.muted ? t('player.volume.unmute') : t('player.volume.mute')"
+            :aria-pressed="level.muted"
+            @click="toggleMuted()"
+          >
+            <UIcon :name="volumeIcon" class="qp-capsule-icon" />
+          </button>
+
+          <!-- A native range: it already handles drag, click-to-jump, and every
+               keyboard and assistive-technology contract, which a painted track
+               would have to reimplement badly. Styling is in `player.css`. -->
+          <input
+            v-model.number="volumeInput"
+            type="range"
+            class="qp-capsule-volume-range"
+            min="0"
+            max="100"
+            step="1"
+            :aria-label="t('player.volume.level')"
+            :aria-valuetext="`${volumePercent}%`"
+            :style="{ '--qp-level': `${volumePercent}%` }"
+          >
+          <span class="qp-capsule-volume-value">{{ volumePercent }}%</span>
+        </div>
+
+        <p class="qp-capsule-sheet-note">
+          {{ t('player.volume.hint') }}
         </p>
       </div>
     </div>

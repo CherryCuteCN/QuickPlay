@@ -15,6 +15,8 @@ export type MediaCommand =
   | 'previous'
   | 'stop'
   | 'seek'
+  /** The OS panel moved its own volume slider; `volume` carries 0..1. */
+  | 'volume'
 
 export interface MediaTrackState {
   id: string
@@ -44,6 +46,8 @@ export interface MediaState {
 export interface MediaCommandEvent {
   command: MediaCommand
   positionMs?: number
+  /** Present for `volume`: the level the OS panel asked for, 0..1. */
+  volume?: number
 }
 
 export function isMediaStatus(value: unknown): value is MediaStatus {

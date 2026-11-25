@@ -22,12 +22,13 @@ export function installMediaPreload(): {
       const wrapped = (_event: unknown, payload: unknown): void => {
         if (!payload || typeof payload !== 'object')
           return
-        const record = payload as { command?: unknown, positionMs?: unknown }
+        const record = payload as { command?: unknown, positionMs?: unknown, volume?: unknown }
         if (typeof record.command !== 'string')
           return
         listener({
           command: record.command as MediaCommandEvent['command'],
           ...(typeof record.positionMs === 'number' ? { positionMs: record.positionMs } : {}),
+          ...(typeof record.volume === 'number' ? { volume: record.volume } : {}),
         })
       }
       ipcRenderer.on(MEDIA_COMMAND, wrapped)

@@ -93,6 +93,15 @@ async function createBridge(): Promise<MprisBridge> {
   player.on('stop', () => forward({ command: 'stop' }))
   player.on('next', () => forward({ command: 'next' }))
   player.on('previous', () => forward({ command: 'previous' }))
+  // A panel's volume slider is the same gain the capsule shows. MPRIS expresses
+  // mute as volume 0, but the app keeps them separate, so this only ever moves
+  // the level: a listener who mutes in QuickPlay must not have that silently
+  // turned into "volume 0" the next time a panel writes 1.0.
+  player.on('volume', (value: unknown) => {
+    if (typeof value !== 'number' || !Number.isFinite(value))
+      return
+    forward({ command: 'volume', volume: Math.min(Math.max(value, 0), 1) })
+  })
   // `Seek` carries a relative offset in microseconds, per the spec.
   player.on('seek', (offsetMicros) => {
     forward({ command: 'seek', positionMs: Math.max(0, positionMs + offsetMicros / 1000) })

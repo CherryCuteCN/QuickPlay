@@ -26,10 +26,13 @@ export type MediaSessionCommand =
   | 'stop'
   /** `positionMs` carries the requested absolute position. */
   | 'seek'
+  /** `volume` carries the level the OS panel asked for, 0..1. */
+  | 'volume'
 
 export interface SystemMediaCommandEvent {
   command: MediaSessionCommand
   positionMs?: number
+  volume?: number
 }
 
 /** The shape of the preload bridge an Electron renderer passes in. */
@@ -74,6 +77,8 @@ export interface MediaSessionHandlers {
   previous(): void
   seek(positionMs: number): void
   stop(): void
+  /** The OS panel moved its volume slider. */
+  volume?(level: number): void
 }
 
 export interface MediaSessionOptions {
@@ -212,6 +217,10 @@ export function createMediaSession(options: MediaSessionOptions): MediaSession {
         case 'seek':
           if (typeof event.positionMs === 'number')
             handlers.seek(event.positionMs)
+          break
+        case 'volume':
+          if (typeof event.volume === 'number')
+            handlers.volume?.(event.volume)
           break
         case 'stop':
           handlers.stop()

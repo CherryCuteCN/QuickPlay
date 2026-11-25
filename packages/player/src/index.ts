@@ -27,17 +27,23 @@ export type {
 
 export {
   artworkUrl,
+  clampVolume,
   createQualityPreference,
+  createVolumePreference,
   deliveredLabel,
   nextQuality,
   preferredQuality,
   QUALITY_STORAGE_KEY,
   qualityLabel,
   readSavedQuality,
+  readSavedVolume,
   selectableQualities,
   tierOfQuality,
   toAudioQuality,
   toTrack,
+  VOLUME_STEP,
+  VOLUME_STORAGE_KEY,
+  volumeTier,
 } from './model'
 export type {
   PlayerListener,
@@ -50,6 +56,11 @@ export type {
   QualityStorage,
   ResolveQuality,
   TrackSource,
+  VolumePreference,
+  VolumePreferenceOptions,
+  VolumeState,
+  VolumeStorage,
+  VolumeTier,
 } from './model'
 
 export { createMediaSession } from './platform'

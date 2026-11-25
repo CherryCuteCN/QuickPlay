@@ -12,6 +12,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { createPlayer } from '../../packages/player/src/engine/player'
 import type { AudioQuality } from '../../packages/providers/src/music/quality'
 import type { PlayerTrack } from '../../packages/player/src/model/state'
+import { createVolumePreference } from '../../packages/player/src/model/volume'
+import type { VolumePreference } from '../../packages/player/src/model/volume'
 import type { AudioElementLike } from '../../packages/player/src/platform/audio'
 import type { ResolvedStream } from '../../packages/player/src/engine/player'
 
@@ -72,11 +74,14 @@ function track(id: string): PlayerTrack {
 function setup(options: {
   resolve?: (id: string, quality: AudioQuality) => Promise<ResolvedStream | null>
   audio?: FakeAudio
+  volume?: number | { volume: number, muted?: boolean }
+  volumePreference?: VolumePreference
 } = {}) {
   const audio = options.audio ?? new FakeAudio()
   const resolveCalls: string[] = []
   const player = createPlayer({
     createAudio: () => audio,
+    volume: options.volumePreference ?? options.volume,
     resolve: options.resolve
       ? async (source, quality) => {
           resolveCalls.push(`${source.id}@${quality}`)
@@ -381,5 +386,89 @@ describe('createPlayer', () => {
 
     player.destroy()
     expect(audio.listenerCount('timeupdate')).toBe(0)
+  })
+
+  describe('volume', () => {
+    it('applies the initial level to the element and the snapshot', () => {
+      const { player, audio } = setup({ volume: { volume: 0.4, muted: true } })
+
+      expect(audio.volume).toBe(0.4)
+      expect(audio.muted).toBe(true)
+      expect(player.getSnapshot().volume).toBe(0.4)
+      expect(player.getSnapshot().muted).toBe(true)
+    })
+
+    it('drives the element from the shared preference', () => {
+      const preference = createVolumePreference({ storage: null, initial: { volume: 0.8 } })
+      const { player, audio } = setup({ volumePreference: preference })
+
+      player.setVolume(0.25)
+      expect(audio.volume).toBe(0.25)
+      expect(preference.get().volume).toBe(0.25)
+    })
+
+    it('follows a change made outside the engine', () => {
+      const preference = createVolumePreference({ storage: null, initial: { volume: 1 } })
+      const { player, audio } = setup({ volumePreference: preference })
+
+      // Another surface (settings window, OS panel) moves the shared level.
+      preference.set(0.3)
+
+      expect(audio.volume).toBe(0.3)
+      expect(player.getSnapshot().volume).toBe(0.3)
+    })
+
+    it('exposes the same preference it drives', () => {
+      const preference = createVolumePreference({ storage: null })
+      const { player } = setup({ volumePreference: preference })
+
+      expect(player.volume).toBe(preference)
+    })
+
+    it('toggles mute and nudges without losing the level', () => {
+      const { player, audio } = setup({ volume: 0.5 })
+
+      player.toggleMuted()
+      expect(audio.muted).toBe(true)
+      expect(player.volume.get().volume).toBe(0.5)
+
+      player.nudgeVolume(0.2)
+      expect(audio.muted).toBe(false)
+      expect(player.volume.get().volume).toBeCloseTo(0.7)
+    })
+
+    it('clamps a setter call instead of trusting the caller', () => {
+      const { player, audio } = setup()
+
+      player.setVolume(4)
+      expect(audio.volume).toBe(1)
+      player.setVolume(Number.NaN)
+      expect(audio.volume).toBe(1)
+    })
+
+    it('does not let a level change disturb playback', async () => {
+      const { player, audio } = setup({
+        resolve: async () => ({ url: 'https://example.test/a.mp3' }),
+      })
+
+      await player.play(track('a'))
+      player.setVolume(0.2)
+
+      // The stream must not be re-resolved or re-attached for a gain change.
+      expect(audio.src).toBe('https://example.test/a.mp3')
+      expect(player.getSnapshot().status).toBe('playing')
+      expect(player.getSnapshot().activeId).toBe('a')
+    })
+
+    it('stops following the preference after destroy', () => {
+      const preference = createVolumePreference({ storage: null, initial: { volume: 0.6 } })
+      const { player, audio } = setup({ volumePreference: preference })
+
+      player.destroy()
+      preference.set(0.1)
+
+      // The element is gone; a late write to it would throw on a real element.
+      expect(audio.volume).toBe(0.6)
+    })
   })
 })

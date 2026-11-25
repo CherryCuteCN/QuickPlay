@@ -21,11 +21,14 @@ import {
   type PlayerTrack,
   type ResolvedStream,
   type SystemMediaBridge,
+  type VolumeState,
   toTrack,
+  volumeTier,
 } from '@quickplay/player'
 import type { AudioQuality, Membership, QualityOffer, Song } from '@quickplay/providers'
 import type { PlayPayload } from '#shared/player'
 import { qualityPreference as sharedQualityPreference } from '~/utils/quality-preference'
+import { volumePreference as sharedVolumePreference } from '~/utils/volume-preference'
 
 export interface PlayRequest {
   song: Song
@@ -43,6 +46,16 @@ let player: Player | null = null
  * stream that is already playing.
  */
 const qualityPreference = sharedQualityPreference()
+
+/**
+ * One playback level for the whole renderer.
+ *
+ * Deliberately ours rather than the system mixer: the capsule is a small pill
+ * that sits over other apps, so a listener has to be able to trim QuickPlay
+ * without changing what the machine is doing. `localStorage` keeps it across
+ * restarts, mute included.
+ */
+const volumePreference = sharedVolumePreference()
 
 /** The desktop bridge, present in Electron and absent in a plain browser tab. */
 function systemMediaBridge(): SystemMediaBridge | undefined {
@@ -85,7 +98,7 @@ async function resolveStream(track: PlayerTrack, quality: AudioQuality): Promise
 
 export function engine(): Player {
   player ??= createPlayer({
-    volume: 1,
+    volume: volumePreference,
     resolve: resolveStream,
     quality: qualityPreference,
     systemMedia: systemMediaBridge(),
@@ -179,6 +192,19 @@ export function usePlayer() {
     state.value = next
   })
 
+  /**
+   * The listener's own level, mirrored into a ref.
+   *
+   * The snapshot carries it too, but the snapshot also changes four times a
+   * second for the playhead; binding a slider to it would repaint the control
+   * on every timeupdate. This follows the preference instead, which only moves
+   * when the level does.
+   */
+  const volumeState = shallowRef<VolumeState>(volumePreference.get())
+  volumePreference.subscribe((next) => {
+    volumeState.value = next
+  })
+
   /** Tiers for the current song: the resolution's menu, else the last probe. */
   const tiers = ref<QualityOffer[]>([])
   /** Plan the signed-in account holds; a locked row names what it needs. */
@@ -237,8 +263,14 @@ export function usePlayer() {
     next: () => instance.next(),
     previous: () => instance.previous(),
     seek: (seconds: number) => instance.seek(seconds),
+    /** The listener's own level, 0..1, plus its mute flag. */
+    volume: readonly(volumeState),
+    /** Icon tier for the level, so every surface picks the same glyph. */
+    volumeTier: computed(() => volumeTier(volumeState.value)),
     setVolume: (value: number) => instance.setVolume(value),
     setMuted: (value: boolean) => instance.setMuted(value),
+    toggleMuted: () => instance.toggleMuted(),
+    nudgeVolume: (step?: number) => instance.nudgeVolume(step),
     setRepeat: (mode: 'off' | 'all' | 'one') => instance.setRepeat(mode),
     setShuffle: (enabled: boolean) => instance.setShuffle(enabled),
     stop: () => instance.stop(),
@@ -254,13 +286,14 @@ export function usePlayer() {
  * no-op until hydration binds the real engine.
  */
 function idleSnapshot(): PlayerSnapshot {
+  const level = volumePreference.get()
   return {
     status: 'idle',
     track: null,
     position: 0,
     duration: 0,
-    volume: 1,
-    muted: false,
+    volume: level.volume,
+    muted: level.muted,
     activeId: null,
     error: null,
     quality: null,
@@ -268,6 +301,7 @@ function idleSnapshot(): PlayerSnapshot {
 }
 
 function inertPlayer() {
+  const level = volumePreference.get()
   return {
     state: readonly(shallowRef<PlayerSnapshot>(idleSnapshot())),
     quality: qualityPreference,
@@ -285,8 +319,12 @@ function inertPlayer() {
     next: async () => {},
     previous: async () => {},
     seek: () => {},
+    volume: readonly(shallowRef<VolumeState>(level)),
+    volumeTier: computed(() => volumeTier(level)),
     setVolume: () => {},
     setMuted: () => {},
+    toggleMuted: () => {},
+    nudgeVolume: () => {},
     setRepeat: () => {},
     setShuffle: () => {},
     stop: () => {},

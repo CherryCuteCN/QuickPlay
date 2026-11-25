@@ -18,6 +18,11 @@ import {
   type QualityPreference,
 } from '../model/quality'
 import type { PlayerListener, PlayerSnapshot, PlayerStatus, PlayerTrack } from '../model/state'
+import {
+  createVolumePreference,
+  type VolumePreference,
+  type VolumeState,
+} from '../model/volume'
 import type { AudioElementLike } from '../platform/audio'
 import {
   createMediaSession,
@@ -60,8 +65,16 @@ export type StreamResolver = (track: PlayerTrack, quality: AudioQuality) => Prom
 export interface PlayerOptions extends QueueOptions {
   /** Builds the audio element. Defaults to `new Audio()` when a DOM exists. */
   createAudio?: () => AudioElementLike
-  /** Initial volume, 0..1. Defaults to 1. */
-  volume?: number
+  /**
+   * The listener's own playback level. Pass a shared `VolumePreference` to keep
+   * one level across surfaces (settings, capsule, OS panel), or a bare level to
+   * start from.
+   *
+   * This is a gain on our stream, independent of the machine's output volume:
+   * the system mixer can be changed at any time without moving this, and it in
+   * turn never touches the system mixer.
+   */
+  volume?: VolumePreference | Partial<VolumeState> | number
   /** Called when a track finishes and the queue has no next track. */
   onEnded?: (track: PlayerTrack) => void
   /**
@@ -100,8 +113,15 @@ export interface Player {
   previous(): Promise<void>
   /** Jumps to a position in seconds, clamped to the known duration. */
   seek(position: number): void
+  /** Sets the stream gain, 0..1. Persists and notifies other surfaces. */
   setVolume(volume: number): void
   setMuted(muted: boolean): void
+  /** Flips mute without losing the level. */
+  toggleMuted(): void
+  /** Moves the level by `step` (default {@link VOLUME_STEP}), clamped to 0..1. */
+  nudgeVolume(step?: number): void
+  /** The level preference object shared with the settings surface. */
+  readonly volume: VolumePreference
   setRepeat(mode: RepeatMode): void
   setShuffle(enabled: boolean): void
   /** The listener's selected level, and what the current stream actually is. */
@@ -155,13 +175,28 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   const quality = typeof options.quality === 'object' && options.quality !== null
     ? options.quality
     : createQualityPreference({ initial: options.quality })
+  /**
+   * One level for the whole app.
+   *
+   * A caller can hand in its own preference so settings, the capsule, and the
+   * OS panel share it; passing a bare number or `{ volume, muted }` only seeds
+   * a private one. Either way the engine never keeps a second copy of the gain
+   * — the preference is the single source, which is what stops a settings slider
+   * and a capsule slider from drifting apart.
+   */
+  const volumePreference: VolumePreference = isVolumePreference(options.volume)
+    ? options.volume
+    : createVolumePreference({
+        initial: typeof options.volume === 'number'
+          ? { volume: options.volume }
+          : options.volume,
+      })
+  const level: VolumeState = volumePreference.get()
 
   let status: PlayerStatus = 'idle'
   let track: PlayerTrack | null = null
   let position = 0
   let duration = 0
-  let volume = clamp(options.volume ?? 1)
-  let muted = false
   let error: string | null = null
   let outcome: QualityOutcome | null = null
   let destroyed = false
@@ -187,9 +222,24 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   let retryRefill: ReturnType<typeof setTimeout> | null = null
   let snapshot: PlayerSnapshot = build()
 
-  audio.volume = volume
-  audio.muted = muted
+  audio.volume = level.volume
+  audio.muted = level.muted
   audio.preload = 'auto'
+
+  /**
+   * Applies a level change to the element and the snapshot.
+   *
+   * Subscribed rather than pushed from each setter: the preference is shared, so
+   * the change can originate anywhere — this engine, a settings window, or the
+   * OS media panel — and every one of them has to reach the same element.
+   */
+  const stopWatchingVolume = volumePreference.subscribe((next) => {
+    if (destroyed)
+      return
+    audio.volume = next.volume
+    audio.muted = next.muted
+    emit()
+  })
 
   const session: MediaSession = createMediaSession({
     system: options.systemMedia,
@@ -208,17 +258,19 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       seek: (positionMs) => {
         seek(positionMs / 1000)
       },
+      volume: requested => volumePreference.setExternal(requested),
     },
   })
 
   function build(): PlayerSnapshot {
+    const current = volumePreference.get()
     return {
       status,
       track,
       position,
       duration,
-      volume,
-      muted,
+      volume: current.volume,
+      muted: current.muted,
       activeId: track?.id ?? null,
       error,
       quality: outcome,
@@ -235,11 +287,12 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   function publish() {
     if (destroyed)
       return
+    const current = volumePreference.get()
     session.sync({
       status: sessionStatus(),
       positionMs: Math.max(0, Math.round(position * 1000)),
-      volume,
-      muted,
+      volume: current.volume,
+      muted: current.muted,
       shuffle: queue.shuffle,
       repeat: queue.repeat,
       canNext: hasNext(),
@@ -632,16 +685,23 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     next: nextTrack,
     previous: previousTrack,
     seek,
+    // The element and the snapshot follow from the subscription above, so these
+    // only move the shared level and let it fan out. Setting a level clears mute:
+    // a control that shows 60% while nothing is heard reads as broken, so any
+    // surface that raises the level is asking for sound.
     setVolume(next) {
-      volume = clamp(next)
-      audio.volume = volume
-      emit()
+      volumePreference.setExternal(next)
     },
     setMuted(next) {
-      muted = next
-      audio.muted = next
-      emit()
+      volumePreference.setMuted(next)
     },
+    toggleMuted() {
+      volumePreference.toggleMuted()
+    },
+    nudgeVolume(step) {
+      volumePreference.nudge(step)
+    },
+    volume: volumePreference,
     setRepeat(mode) {
       queue.setRepeat(mode)
       emit()
@@ -667,6 +727,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       destroyed = true
       generation += 1
       cancelRefill()
+      stopWatchingVolume()
       audio.removeEventListener('timeupdate', onTimeUpdate)
       audio.removeEventListener('loadedmetadata', onLoadedMetadata)
       audio.removeEventListener('playing', onPlaying)
@@ -682,6 +743,23 @@ export function createPlayer(options: PlayerOptions = {}): Player {
 
 function clamp(value: number, min = 0, max = 1): number {
   return Math.min(Math.max(value, min), max)
+}
+
+/**
+ * Whether a `volume` option is a live preference rather than a seed value.
+ *
+ * Structural rather than `instanceof`, because the preference can cross a
+ * package boundary (the renderer builds one and hands it to the engine) and an
+ * object that answers these four calls is interchangeable regardless of where it
+ * was constructed.
+ */
+function isVolumePreference(value: PlayerOptions['volume']): value is VolumePreference {
+  if (typeof value !== 'object' || value === null)
+    return false
+  const candidate = value as Partial<VolumePreference>
+  return typeof candidate.get === 'function'
+    && typeof candidate.set === 'function'
+    && typeof candidate.subscribe === 'function'
 }
 
 /**
