@@ -28,10 +28,14 @@ export type {
 export {
   artworkUrl,
   createQualityPreference,
+  deliveredLabel,
+  nextQuality,
   preferredQuality,
   QUALITY_STORAGE_KEY,
   qualityLabel,
   readSavedQuality,
+  selectableQualities,
+  tierOfQuality,
   toAudioQuality,
   toTrack,
 } from './model'

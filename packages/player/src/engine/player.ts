@@ -6,9 +6,14 @@
  * (usually `() => new Audio()`), so the same code runs in tests with a stub.
  */
 
-import type { AudioQuality } from '@quickplay/providers/quality'
+import type { AudioQuality, QualityOffer } from '@quickplay/providers/quality'
+import {
+  audioQualities,
+  cycleAudioQuality,
+} from '@quickplay/providers/quality'
 import {
   createQualityPreference,
+  selectableQualities,
   type QualityOutcome,
   type QualityPreference,
 } from '../model/quality'
@@ -32,6 +37,14 @@ export interface ResolvedStream {
   format?: string | null
   /** Levels reachable for this track, best first. */
   available?: AudioQuality[]
+  /**
+   * The platform's full tier menu for this track, best first.
+   *
+   * Carries the platform's own tier names and the plan each one needs, so the
+   * capsule can label the current stream and a picker can show locked rows with
+   * their plan instead of hiding them.
+   */
+  tiers?: QualityOffer[]
 }
 
 /**
@@ -98,6 +111,21 @@ export interface Player {
    * level and playback continues from the same position.
    */
   setQuality(quality: AudioQuality): Promise<void>
+  /**
+   * Steps to the next level this track can actually play, in a direction.
+   *
+   * This is what a compact control uses: one button walks the track's reachable
+   * ladder instead of opening a menu, and it never lands on a rung the account
+   * cannot stream. Returns the level it settled on.
+   */
+  cycleQuality(step?: number): Promise<AudioQuality>
+  /**
+   * The platform's quality menu for the current track, best first.
+   *
+   * Empty before the first resolution or when the provider describes no tiers.
+   * A picker renders this so locked rows can name the plan they need.
+   */
+  getTiers(): QualityOffer[]
   /** Stops playback and clears the queue. */
   stop(): void
   /** Releases the audio element. The player is unusable afterwards. */
@@ -313,6 +341,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       bitrateKbps: resolved.bitrateKbps ?? null,
       format: resolved.format ?? null,
       available: resolved.available ?? [],
+      tiers: resolved.tiers ?? [],
     }
     return resolved
   }
@@ -621,6 +650,15 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     getQuality: () => outcome,
     quality,
     setQuality: changeQuality,
+    async cycleQuality(step = 1) {
+      // Before the first resolution there is no menu yet, so walk the whole
+      // ladder; afterwards only the rungs this track can actually play.
+      const rungs = resolveCandidates(outcome)
+      const next = cycleAudioQuality(rungs, quality.get(), step)
+      await changeQuality(next)
+      return quality.get()
+    },
+    getTiers: () => outcome?.tiers ?? [],
     stop,
     destroy() {
       destroyed = true
@@ -641,4 +679,17 @@ export function createPlayer(options: PlayerOptions = {}): Player {
 
 function clamp(value: number, min = 0, max = 1): number {
   return Math.min(Math.max(value, min), max)
+}
+
+/**
+ * The ladder a quality control may step through.
+ *
+ * Before the first resolution there is no menu, so the whole ladder is offered;
+ * afterwards only what this track can stream, which keeps the control from
+ * stepping onto a rung the account can never play.
+ */
+function resolveCandidates(outcome: QualityOutcome | null): AudioQuality[] {
+  if (outcome && outcome.tiers.length > 0)
+    return selectableQualities(outcome.tiers)
+  return [...audioQualities].reverse()
 }

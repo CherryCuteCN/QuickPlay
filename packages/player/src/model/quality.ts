@@ -9,14 +9,23 @@
  * A request is not a promise. A free account asking for lossless gets 320 kbps,
  * and the engine must still report the truth — so every resolution carries both
  * the requested level and the delivered one.
+ *
+ * It also carries the platform's *tier menu*: the provider probes each tier for
+ * the current song and says which ones exist, which ones this account may
+ * stream, and which plan each locked one costs. That menu is what a quality
+ * picker renders — a locked row with "VIP" beside it, not a silently failing
+ * option.
  */
 
 import {
   audioQualities,
+  cycleAudioQuality,
   DEFAULT_AUDIO_QUALITY,
   isAudioQuality,
   normalizeAudioQuality,
+  reachableQualities,
   type AudioQuality,
+  type QualityOffer,
 } from '@quickplay/providers/quality'
 
 /** What the engine asked for and what it got back. */
@@ -31,6 +40,15 @@ export interface QualityOutcome {
   format: string | null
   /** Levels the provider said were reachable for this track, best first. */
   available: AudioQuality[]
+  /**
+   * The platform's full tier menu for this track, best first.
+   *
+   * Every row says whether the master carries the tier, whether this account
+   * may stream it, and which plan it needs — so a picker can show the tiers the
+   * listener cannot have instead of hiding them. Empty when the provider does
+   * not describe its tiers.
+   */
+  tiers: QualityOffer[]
 }
 
 /**
@@ -48,6 +66,7 @@ export type ResolveQuality = (
   bitrateKbps: number | null
   format: string | null
   available: AudioQuality[]
+  tiers?: QualityOffer[]
 } | null>
 
 export interface QualityPreferenceOptions {
@@ -167,4 +186,50 @@ export function qualityLabel(quality: AudioQuality): string {
 /** Normalizes any provider tier name or native code the caller has lying around. */
 export function toAudioQuality(value: unknown, fallback: AudioQuality = DEFAULT_AUDIO_QUALITY): AudioQuality {
   return normalizeAudioQuality(value) ?? fallback
+}
+
+/**
+ * The rungs a picker may offer for a track: best first, playable only.
+ *
+ * Falls back to the whole ladder when the provider described no tiers, because
+ * a provider that does not say what exists cannot be second-guessed — the
+ * resolution itself still degrades safely.
+ */
+export function selectableQualities(tiers: readonly QualityOffer[]): AudioQuality[] {
+  const playable = reachableQualities(tiers)
+  return playable.length > 0 ? playable : [...audioQualities].reverse()
+}
+
+/** The tier row for one rung, when the platform described it. */
+export function tierOfQuality(tiers: readonly QualityOffer[], quality: AudioQuality): QualityOffer | null {
+  return tiers.find(tier => tier.quality === quality) ?? null
+}
+
+/**
+ * The label to paint beside the current stream.
+ *
+ * Prefers the platform's own name for the delivered tier ("SQ 无损") over the
+ * generic ladder word, since that is the string a QQ Music listener recognises.
+ */
+export function deliveredLabel(outcome: QualityOutcome | null): string | null {
+  if (!outcome)
+    return null
+  const tier = tierOfQuality(outcome.tiers, outcome.delivered)
+  if (tier)
+    return tier.label
+  return outcome.bitrateKbps ? `${outcome.bitrateKbps} kbps` : null
+}
+
+/**
+ * Steps to the next playable rung for the current track.
+ *
+ * Wraps at both ends, so a compact control can walk 流畅 → 标准 → 高品质 →
+ * 无损 → 流畅 with one button instead of opening a menu.
+ */
+export function nextQuality(
+  tiers: readonly QualityOffer[],
+  current: AudioQuality,
+  step = 1,
+): AudioQuality {
+  return cycleAudioQuality(selectableQualities(tiers), current, step)
 }

@@ -10,6 +10,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import { createPlayer } from '../../packages/player/src/engine/player'
+import type { AudioQuality } from '../../packages/providers/src/music/quality'
 import type { PlayerTrack } from '../../packages/player/src/model/state'
 import type { AudioElementLike } from '../../packages/player/src/platform/audio'
 import type { ResolvedStream } from '../../packages/player/src/engine/player'
@@ -69,7 +70,7 @@ function track(id: string): PlayerTrack {
 }
 
 function setup(options: {
-  resolve?: (id: string) => Promise<ResolvedStream | null>
+  resolve?: (id: string, quality: AudioQuality) => Promise<ResolvedStream | null>
   audio?: FakeAudio
 } = {}) {
   const audio = options.audio ?? new FakeAudio()
@@ -79,7 +80,7 @@ function setup(options: {
     resolve: options.resolve
       ? async (source, quality) => {
           resolveCalls.push(`${source.id}@${quality}`)
-          return options.resolve!(source.id)
+          return options.resolve!(source.id, quality)
         }
       : undefined,
   })
@@ -275,6 +276,49 @@ describe('createPlayer', () => {
 
     expect(player.getSnapshot().status).toBe('paused')
     expect(audio.pauseCalls).toBeGreaterThan(0)
+  })
+
+  it('carries the platform tier menu into the snapshot', async () => {
+    const tiers = [
+      { id: 'flac', quality: 'lossless' as const, label: 'SQ 无损', bitrateKbps: null, format: 'flac', membership: 'vip' as const, available: true, reachable: false },
+      { id: '320', quality: 'high' as const, label: 'HQ 320kbps', bitrateKbps: 320, format: 'mp3', membership: 'vip' as const, available: true, reachable: true },
+      { id: '128', quality: 'standard' as const, label: '标准 128kbps', bitrateKbps: 128, format: 'mp3', membership: 'free' as const, available: true, reachable: true },
+    ]
+    const { player } = setup({
+      resolve: async () => ({ url: 'https://example.test/a.mp3', delivered: 'high', tiers }),
+    })
+
+    await player.play(track('a'))
+
+    // A locked tier stays in the menu: the row and its plan are the explanation,
+    // and hiding it would look like the platform is broken.
+    expect(player.getTiers()).toHaveLength(3)
+    expect(player.getSnapshot().quality?.tiers).toHaveLength(3)
+    expect(player.getTiers().find(tier => tier.id === 'flac')?.membership).toBe('vip')
+  })
+
+  it('cycles only through the levels the track can play', async () => {
+    const tiers = [
+      { id: 'flac', quality: 'lossless' as const, label: 'SQ', bitrateKbps: null, format: 'flac', membership: 'vip' as const, available: true, reachable: false },
+      { id: '320', quality: 'high' as const, label: 'HQ', bitrateKbps: 320, format: 'mp3', membership: 'vip' as const, available: true, reachable: true },
+      { id: '128', quality: 'standard' as const, label: '标准', bitrateKbps: 128, format: 'mp3', membership: 'free' as const, available: true, reachable: true },
+    ]
+    const { player } = setup({
+      resolve: async (_source, quality) => ({
+        url: 'https://example.test/a.mp3',
+        delivered: quality,
+        tiers,
+      }),
+    })
+
+    await player.play(track('a'))
+
+    // standard → high, skipping the locked lossless rung entirely.
+    expect(await player.cycleQuality()).toBe('high')
+    // high wraps back to standard rather than landing on the VIP tier.
+    expect(await player.cycleQuality()).toBe('standard')
+    // Stepping backwards wraps the other way.
+    expect(await player.cycleQuality(-1)).toBe('high')
   })
 
   it('advances the queue on ended and stops at the tail', async () => {

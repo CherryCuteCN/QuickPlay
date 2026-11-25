@@ -8,10 +8,14 @@
 export type { PlayerListener, PlayerSnapshot, PlayerStatus, PlayerTrack } from './state'
 export {
   createQualityPreference,
+  deliveredLabel,
+  nextQuality,
   preferredQuality,
   QUALITY_STORAGE_KEY,
   qualityLabel,
   readSavedQuality,
+  selectableQualities,
+  tierOfQuality,
   toAudioQuality,
 } from './quality'
 export type {
