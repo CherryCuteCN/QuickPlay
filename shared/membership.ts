@@ -34,3 +34,18 @@ export function membershipRank(level: Membership): number {
 export function meetsMembership(held: Membership | null | undefined, needed: Membership): boolean {
   return membershipRank(held ?? DEFAULT_MEMBERSHIP) >= membershipRank(needed)
 }
+
+/**
+ * How often a renewal contract charges.
+ *
+ * Kept in sync with `packages/providers/src/music/account.ts`, duplicated for the
+ * same reason as the ladder above: this file is bundled into the sandboxed
+ * preload, which cannot resolve workspace packages at runtime.
+ */
+export const renewalPeriods = ['month', 'quarter', 'year'] as const
+
+export type RenewalPeriod = (typeof renewalPeriods)[number]
+
+export function isRenewalPeriod(value: unknown): value is RenewalPeriod {
+  return typeof value === 'string' && (renewalPeriods as readonly string[]).includes(value)
+}

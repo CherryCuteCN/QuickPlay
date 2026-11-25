@@ -3,16 +3,28 @@
 import {
   DEFAULT_MEMBERSHIP,
   isMembership,
+  isRenewalPeriod,
   meetsMembership,
   membershipLevels,
   membershipRank,
+  renewalPeriods,
   type Membership,
+  type RenewalPeriod,
 } from '../../../../shared/membership.js'
 
-export { DEFAULT_MEMBERSHIP, isMembership, meetsMembership, membershipLevels, membershipRank }
-export type { Membership }
+export {
+  DEFAULT_MEMBERSHIP,
+  isMembership,
+  isRenewalPeriod,
+  meetsMembership,
+  membershipLevels,
+  membershipRank,
+  renewalPeriods,
+}
+export type { Membership, RenewalPeriod }
 
-export const QQMUSIC_STATUS = 'quickplay:qqmusic:status'
+export const QQMUSIC_CACHED_STATUS = 'quickplay:qqmusic:cached-status'
+export const QQMUSIC_REFRESH_STATUS = 'quickplay:qqmusic:refresh-status'
 export const QQMUSIC_START = 'quickplay:qqmusic:start'
 export const QQMUSIC_POLL = 'quickplay:qqmusic:poll'
 export const QQMUSIC_CANCEL = 'quickplay:qqmusic:cancel'
@@ -148,6 +160,22 @@ export interface QQMusicAuthStatus {
   nickname: string | null
   /** Plan behind the saved credential; `free` when signed out. */
   membership: Membership
+  /**
+   * When the held plan lapses, epoch milliseconds; `null` when signed out or
+   * when QQ did not report an end date.
+   *
+   * `null` is deliberately not "expired": an open-ended package and an
+   * undisclosed date look the same upstream, and the settings row must not
+   * claim either.
+   */
+  expiresAt: number | null
+  /**
+   * True when the plan renews by itself (连续包月/包季/包年), false when it will
+   * lapse, `null` when QQ did not disclose the renewal contract.
+   */
+  autoRenew: boolean | null
+  /** Billing period of the renewal; `null` when not reported. */
+  renewPeriod: RenewalPeriod | null
 }
 
 /** Where a hook point came from, so the marker can be honest about accuracy. */

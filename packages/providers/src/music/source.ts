@@ -5,6 +5,7 @@
  * behind that call; it does not choose the provider itself.
  */
 
+import type { AccountStatus } from './account'
 import type {
   Artist,
   ArtistSongsQuery,
@@ -43,4 +44,12 @@ export interface MusicSource {
   /** The platform's quality menu for one song, plans included. */
   qualities(id: string): Promise<QualityOffers>
   play(id: string, quality?: PlayQuality): Promise<Playback | null>
+  /**
+   * The signed-in account's plan, end date, and renewal state.
+   *
+   * Every provider answers this — signed out is `free` with both optional facts
+   * `null` — so a settings screen can render one account row without knowing
+   * which platform it is talking to.
+   */
+  account(): Promise<AccountStatus>
 }

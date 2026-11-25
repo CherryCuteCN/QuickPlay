@@ -71,8 +71,22 @@ onMounted(async () => {
   const api = window.quickplay?.providers.qqmusic
   if (!api)
     return
+  // The plan decides which tiers are marked as reachable here, so it has to be
+  // current — the same cached-then-refresh order the providers page uses.
   try {
-    const status = await api.status()
+    const cached = await api.cachedStatus()
+    if (cached) {
+      signedIn.value = cached.signedIn
+      membership.value = cached.membership
+    }
+  }
+  catch {
+    // Nothing cached yet on a cold start; the lookup below fills it in.
+  }
+  try {
+    // Forced for the same reason as the providers page: entering a settings page
+    // means "show me now", and the client's ten-minute cache exists for playback.
+    const status = await api.refreshStatus()
     signedIn.value = status.signedIn
     membership.value = status.membership
   }

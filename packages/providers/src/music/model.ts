@@ -5,6 +5,7 @@
  * meaningful together with the source that issued it.
  */
 
+import type { AccountStatus } from './account'
 import type { Membership } from './membership'
 import type { HighlightPoint } from './highlight'
 import type { AudioQuality, QualityOffer, QualityRequest, QualityShortfall } from './quality'
@@ -288,6 +289,13 @@ export type MusicRequest =
   | { action: 'highlight', id: string }
   | { action: 'qualities', id: string }
   | { action: 'play', id: string, quality?: PlayQuality }
+  /**
+   * The signed-in account's plan, its end date, and whether it renews.
+   *
+   * Separate from `qualities` because it answers about the *account*, not about
+   * one track: the settings page asks it once, while a quality menu is per song.
+   */
+  | { action: 'account' }
 
 export interface MusicResultMap {
   search: SearchResult
@@ -300,6 +308,7 @@ export interface MusicResultMap {
   highlight: Highlight
   qualities: QualityOffers
   play: Playback | null
+  account: AccountStatus
 }
 
 export type MusicResult<R extends MusicRequest> = MusicResultMap[R['action']]

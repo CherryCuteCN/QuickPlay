@@ -36,6 +36,7 @@ import {
   type AudioQuality,
 } from '../music/quality'
 import { DEFAULT_MEMBERSHIP } from '../music/membership'
+import { FREE_SUBSCRIPTION, type AccountStatus } from '../music/account'
 import type { MusicSource } from '../music/source'
 import { mergeDeclaredSizes, qualityOffers } from './api/play'
 import type { QQMusicClient } from './client'
@@ -68,7 +69,20 @@ export function createQQMusicSource(client: QQMusicClient): MusicSource {
     highlight: id => highlight(client, id),
     qualities: id => qualities(client, id),
     play: (id, quality) => play(client, id, quality),
+    account: () => account(client),
   }
+}
+
+/**
+ * The account row a settings screen renders: plan, end date, renewal state.
+ *
+ * A lookup that fails degrades to the guest answer instead of throwing — the
+ * same rule the quality menu follows, so a network blip never blanks out the
+ * account section.
+ */
+async function account(client: QQMusicClient): Promise<AccountStatus> {
+  const subscription = await client.getAccount().catch(() => FREE_SUBSCRIPTION)
+  return { provider: PROVIDER, ...subscription }
 }
 
 async function search(client: QQMusicClient, query: SearchQuery): Promise<SearchResult> {

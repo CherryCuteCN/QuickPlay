@@ -12,12 +12,13 @@ import * as searchApi from './api/search'
 import * as singerApi from './api/singer'
 import * as songApi from './api/song'
 import { hookOf } from './api/highlight'
-import { fetchAccountMembership } from './api/user'
+import { fetchAccountSubscription } from './api/user'
 import type { PageOptions, PlaylistWatcherHandle, PlaylistWatchOptions } from './api/options'
 import { QQMusicQrLogin } from './auth'
 import * as session from './auth/session'
 import type { QQMusicCredential } from './credential'
 import type { QQRequestContext } from './http'
+import { FREE_SUBSCRIPTION, type AccountSubscription } from '../music/account'
 import type { Membership } from '../music/membership'
 import type { Highlight } from '../music/model'
 import type { QualityOffer } from '../music/quality'
@@ -39,10 +40,14 @@ export {batchMusicuCalls} from './http'
 /**
  * How long an account's plan is reused before asking upstream again.
  *
- * Plans change on renewal or re-login, both of which are hours apart, while
- * playback and the quality menu ask on every track — so the window is generous
- * on purpose. It only ever over-reports: a plan that expires inside the window
- * still fails the vkey probe, which is the check that decides what plays.
+ * Playback and the quality menu read the plan per track, so this window is what
+ * keeps that from becoming a request per row — and it is generous because a plan
+ * changes on renewal or re-login, both hours apart. It only ever over-reports: a
+ * plan that expires inside the window still fails the vkey probe, which is the
+ * check that decides what plays.
+ *
+ * The settings row bypasses this entirely with `refresh: true`, because entering
+ * that page is the listener asking to see the current state.
  */
 const MEMBERSHIP_TTL_MS = 10 * 60_000
 
@@ -60,7 +65,7 @@ export class QQMusicClient {
   private readonly timeoutMs: number
   private readonly fetchImpl: typeof fetch | undefined
   /** Cached plan lookup; a membership only changes on re-login or renewal. */
-  private plan: { uin: string, membership: Membership, at: number } | null = null
+  private plan: { uin: string, subscription: AccountSubscription, at: number } | null = null
 
   constructor(options: QQMusicClientOptions = {}) {
     this.credential = options.credential ?? null
@@ -171,33 +176,41 @@ export class QQMusicClient {
     return play.getPlayOptions(this.context(), songmid, mediaMid)
   }
 
-  /**
-   * The signed-in account's plan: `free`, `vip` or `svip`.
-   *
-   * Cached for {@link MEMBERSHIP_TTL_MS} because every playback and every
-   * quality menu would otherwise pay for the same round trip, and a plan does
-   * not change mid-session except on renewal or re-login.
-   *
-   * Only a successful lookup is cached. A failed one must not be remembered: a
-   * transient network error would otherwise pin the account to `free` for the
-   * whole window, which is indistinguishable from a plan that was never bought.
-   */
+/**
+ * The signed-in account's plan, its end date, and whether it renews.
+ *
+ * Cached for {@link MEMBERSHIP_TTL_MS} because every playback and every
+ * quality menu would otherwise pay for the same round trip, and none of it
+ * changes mid-session except on renewal or re-login.
+ *
+ * Only a successful lookup is cached. A failed one must not be remembered: a
+ * transient network error would otherwise pin the account to `free` for the
+ * whole window, which is indistinguishable from a plan that was never bought.
+ *
+ * `refresh` bypasses the cache for a caller that cannot wait out the window —
+ * the settings row, after the listener renews or cancels a plan upstream.
+ */
+async getAccount(refresh = false): Promise<AccountSubscription> {
+  const uin = this.credential?.uin ?? ''
+  if (!uin)
+    return FREE_SUBSCRIPTION
+  const now = Date.now()
+  if (!refresh && this.plan && this.plan.uin === uin && now - this.plan.at < MEMBERSHIP_TTL_MS)
+    return this.plan.subscription
+  try {
+    const subscription = await fetchAccountSubscription(this.context())
+    this.plan = { uin, subscription, at: now }
+    return subscription
+  }
+  catch {
+    // Serve a stale answer rather than downgrade the listener to `free`.
+    return this.plan?.uin === uin ? this.plan.subscription : FREE_SUBSCRIPTION
+  }
+}
+
+  /** The account's plan alone, for callers that only badge a tier. */
   async getMembership(): Promise<Membership> {
-    const uin = this.credential?.uin ?? ''
-    if (!uin)
-      return 'free'
-    const now = Date.now()
-    if (this.plan && this.plan.uin === uin && now - this.plan.at < MEMBERSHIP_TTL_MS)
-      return this.plan.membership
-    try {
-      const membership = await fetchAccountMembership(this.context())
-      this.plan = { uin, membership, at: now }
-      return membership
-    }
-    catch {
-      // Serve a stale answer rather than downgrade the listener to `free`.
-      return this.plan?.uin === uin ? this.plan.membership : 'free'
-    }
+    return (await this.getAccount()).membership
   }
 
   /**

@@ -1,5 +1,6 @@
 import { app } from 'electron'
 import { restoreChrome } from './modules/chrome/main.js'
+import { DIAG_ACCOUNT_ARGUMENT, runAccountDiagnostic } from './diag/account.js'
 import { installHost, registerPrivilegedScheme } from './modules/host/index.js'
 import { installMedia } from './modules/media/index.js'
 import { installPlayer } from './modules/windows/player.js'
@@ -35,6 +36,13 @@ function boot(): void {
 
   if (process.platform === 'win32')
     app.setAppUserModelId('app.quickplay.desktop')
+
+  // A development aid, so it runs before the tray and windows are installed and
+  // exits without ever showing a window. It is not reachable from the app UI.
+  if (isAccountDiagnostic()) {
+    void runAccountDiagnostic()
+    return
+  }
 
   app.on('second-instance', (_event, commandLine) => {
     // No home page exists yet, so a plain second launch opens nothing; only
@@ -74,7 +82,17 @@ function boot(): void {
   })
 }
 
-if (!app.requestSingleInstanceLock())
+/**
+ * The account diagnostic must run even while the dev app is open, so it skips
+ * the single-instance lock that would otherwise make this second launch exit
+ * immediately. It reads the same saved credential file, so running twice
+ * concurrently is harmless.
+ */
+function isAccountDiagnostic(): boolean {
+  return process.argv.includes(DIAG_ACCOUNT_ARGUMENT)
+}
+
+if (!isAccountDiagnostic() && !app.requestSingleInstanceLock())
   app.quit()
 else
   boot()

@@ -12,17 +12,18 @@ import { ipcMain } from 'electron'
 import {
   isQualityRequest,
   QQMUSIC_CANCEL,
+  QQMUSIC_CACHED_STATUS,
   QQMUSIC_HIGHLIGHT,
   QQMUSIC_PLAY,
   QQMUSIC_POLL,
   QQMUSIC_QUALITIES,
+  QQMUSIC_REFRESH_STATUS,
   QQMUSIC_REVOKE,
   QQMUSIC_START,
-  QQMUSIC_STATUS,
 } from './contract.js'
 import { resolveHighlight, resolvePlayback, resolveQualities } from './play.js'
 import { cancelLogin, pollLogin, startLogin } from './session.js'
-import { clearSaved, publicStatus } from './store.js'
+import { cachedStatus, clearSaved, publicStatus } from './store.js'
 
 let installed = false
 
@@ -36,7 +37,11 @@ export function installQQMusic(): void {
     return
   installed = true
 
-  ipcMain.handle(QQMUSIC_STATUS, () => publicStatus())
+  // The last answer, without a network call. Lets the settings row paint before
+  // the round trip finishes.
+  ipcMain.handle(QQMUSIC_CACHED_STATUS, () => cachedStatus())
+  // Forces a trip upstream, for a timer tick or a listener asking for fresh data.
+  ipcMain.handle(QQMUSIC_REFRESH_STATUS, () => publicStatus())
   ipcMain.handle(QQMUSIC_START, () => startLogin())
   ipcMain.handle(QQMUSIC_POLL, () => pollLogin())
   ipcMain.handle(QQMUSIC_CANCEL, () => {

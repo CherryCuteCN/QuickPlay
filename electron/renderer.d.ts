@@ -27,7 +27,10 @@ export interface QuickPlayDesktop {
   }
   providers: {
     qqmusic: {
-      status: () => Promise<QQMusicAuthStatus>
+      /** The last answer from memory, no network call; null before the first. */
+      cachedStatus: () => Promise<QQMusicAuthStatus | null>
+      /** Forces a fresh lookup, for a timer tick or a manual refresh. */
+      refreshStatus: () => Promise<QQMusicAuthStatus>
       start: () => Promise<QQMusicQrImage>
       poll: () => Promise<QQMusicPollResult>
       cancel: () => Promise<void>

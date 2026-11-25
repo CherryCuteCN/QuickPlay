@@ -80,6 +80,8 @@ function run(source: MusicSource, request: MusicRequest): Promise<MusicResultMap
       return source.qualities(request.id)
     case 'play':
       return source.play(request.id, request.quality)
+    case 'account':
+      return source.account()
     default: {
       const unknown: never = request
       throw new MusicApiError(source.provider, 'unsupported', `unsupported action: ${(unknown as MusicRequest).action}`)

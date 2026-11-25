@@ -37,8 +37,11 @@ export async function pollLogin(): Promise<QQMusicPollResult> {
   if (qrGeneration !== generation || qrLogin !== login)
     return { event: 'expired', nickname: null }
 
+  // The QR answer often carries no nickname, so the profile is asked once here.
+  // A just-signed-in login has no stored name yet, which is what makes this safe
+  // to route through `nicknameFor` (its TTL branch simply falls through).
   const nickname = result.event === 'done' && result.credential
-    ? await nicknameFor(result.credential, cleanNickname(result.nickname))
+    ? await nicknameFor({ credential: result.credential, nickname: cleanNickname(result.nickname) })
     : cleanNickname(result.nickname)
   if (result.event === 'done' && result.credential) {
     writeSaved(result.credential, nickname)

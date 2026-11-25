@@ -111,7 +111,15 @@
         "refresh": "Refresh QR code",
         "close": "Close",
         "error": "Sign-in failed. Try again",
-        "unavailable": "Sign-in is available in the desktop app"
+        "unavailable": "Sign-in is available in the desktop app",
+        "expiresOn": "Expires {date}",
+        "expiredOn": "Expired {date}",
+        "renewOn": "Auto-renews monthly",
+        "renewOnQuarter": "Auto-renews quarterly",
+        "renewOnYear": "Auto-renews yearly",
+        "renewOff": "Will not renew",
+        "renewUnknownPeriod": "Auto-renews",
+        "refreshStatus": "Refresh membership info"
       }
     },
     "about": {

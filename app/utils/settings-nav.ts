@@ -38,6 +38,10 @@ export function clientBundleIcons(): string[] {
     'i-lucide-lock',
     'i-lucide-crown',
     'i-lucide-gauge',
+    // Rendered by the providers page next to the plan's end date and renewal.
+    'i-lucide-calendar-clock',
+    'i-lucide-repeat',
+    'i-lucide-refresh-cw',
     ...searchBundleIcons(),
     ...playerBundleIcons(),
   ]

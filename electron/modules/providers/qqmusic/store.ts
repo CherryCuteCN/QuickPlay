@@ -3,13 +3,14 @@ import { dirname, join } from 'node:path'
 import {
   deserializeCredential,
   fetchQQMusicNickname,
+  FREE_SUBSCRIPTION,
   QQMusicClient,
   serializeCredential,
-  type Membership,
   type QQMusicCredential,
 } from '@quickplay/providers'
 import { app, safeStorage } from 'electron'
 import type { QQMusicAuthStatus } from './contract.js'
+import { createSingleFlight } from './single-flight.js'
 
 const AUTH_FILE = 'qqmusic-auth.json'
 const MAX_AUTH_FILE_CHARS = 65_536
@@ -17,7 +18,19 @@ const MAX_AUTH_FILE_CHARS = 65_536
 interface SavedLogin {
   credential: QQMusicCredential
   nickname: string | null
+  /** Epoch ms the nickname was last confirmed upstream; absent on old files. */
+  nicknameAt?: number
 }
+
+/**
+ * How long a stored nickname is trusted before it is re-read.
+ *
+ * A display name changes rarely, but it does change — and the row would show the
+ * old one forever, because the saved value used to win unconditionally. A day is
+ * short enough to notice a rename and long enough that opening settings does not
+ * cost a profile request every time.
+ */
+const NICKNAME_TTL_MS = 24 * 60 * 60_000
 
 let loaded = false
 let saved: SavedLogin | null = null
@@ -90,11 +103,15 @@ function readSaved(): SavedLogin | null {
   if (!secret || typeof secret !== 'object')
     return null
 
-  const body = secret as { credential?: unknown, nickname?: unknown }
+  const body = secret as { credential?: unknown, nickname?: unknown, nicknameAt?: unknown }
   const credential = deserializeCredential(body.credential)
   if (!credential)
     return null
-  saved = { credential, nickname: cleanNickname(body.nickname) }
+  saved = {
+    credential,
+    nickname: cleanNickname(body.nickname),
+    nicknameAt: typeof body.nicknameAt === 'number' ? body.nicknameAt : undefined,
+  }
   return saved
 }
 
@@ -102,6 +119,7 @@ export function writeSaved(credential: QQMusicCredential, nickname: string | nul
   const secret = JSON.stringify({
     credential: serializeCredential(credential),
     nickname,
+    nicknameAt: Date.now(),
   })
   const encrypted = safeStorage.isEncryptionAvailable()
   const payload = encrypted
@@ -112,7 +130,7 @@ export function writeSaved(credential: QQMusicCredential, nickname: string | nul
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(tmp, JSON.stringify({ version: 1, encrypted, payload }), { mode: 0o600 })
   renameSync(tmp, file)
-  saved = { credential, nickname }
+  saved = { credential, nickname, nicknameAt: Date.now() }
   loaded = true
 }
 
@@ -120,41 +138,127 @@ export function clearSaved(): void {
   rmSync(authPath(), { force: true })
   saved = null
   loaded = true
-}
-
-export async function nicknameFor(credential: QQMusicCredential, current: string | null): Promise<string | null> {
-  if (current)
-    return current
-  return cleanNickname(await fetchQQMusicNickname(credential))
+  // The cached client holds the previous account's plan, and any lookup already
+  // in flight belongs to that account too — drop both so a sign-out followed by
+  // a sign-in cannot serve the old listener's tier.
+  status = null
+  statusFlight.reset()
 }
 
 /**
- * Public account status: who is signed in and which plan they hold.
+ * The one client the status path uses.
+ *
+ * It has to be a single instance: `QQMusicClient` caches the account lookup for
+ * a generous window, and constructing a new client per call — which an earlier
+ * version did — made that cache dead weight, so every settings visit paid for
+ * two upstream requests.
+ */
+let client: QQMusicClient | null = null
+
+function statusClient(credential: QQMusicCredential): QQMusicClient {
+  if (!client)
+    client = new QQMusicClient({ credential })
+  else
+    client.setCredential(credential)
+  return client
+}
+
+/**
+ * The last answer, so the settings row can paint immediately.
+ *
+ * Without it the page showed nothing until two network round trips finished.
+ * Entering the page always re-asks upstream, so this only fills the gap while
+ * that runs: a stale-but-painted row beats a blank one, and it is replaced within
+ * the same second.
+ */
+let status: { at: number, value: QQMusicAuthStatus } | null = null
+
+/**
+ * The display name, re-read once it is older than {@link NICKNAME_TTL_MS}.
+ *
+ * It used to short-circuit on any saved value, so a rename never reached the row.
+ * A profile lookup that fails falls back to the stored name: showing a slightly
+ * old name beats showing none.
+ *
+ * Files written before `nicknameAt` existed have a stored name but no timestamp.
+ * Those are treated as fresh and stamped, rather than re-fetched: the name was
+ * captured at sign-in, and re-reading it on every refresh tick for every existing
+ * user is exactly the cost this TTL exists to avoid.
+ */
+export async function nicknameFor(login: SavedLogin): Promise<string | null> {
+  if (login.nickname && login.nicknameAt === undefined) {
+    // Adopt the unknown-age name as fresh; next check happens a day from now.
+    writeSaved(login.credential, login.nickname)
+    return login.nickname
+  }
+  if (login.nickname && Date.now() - (login.nicknameAt ?? 0) < NICKNAME_TTL_MS)
+    return login.nickname
+  try {
+    return cleanNickname(await fetchQQMusicNickname(login.credential)) ?? login.nickname
+  }
+  catch {
+    return login.nickname
+  }
+}
+
+/**
+ * The lookup currently in flight, if any.
+ *
+ * Two callers can ask at almost the same moment: the settings pages each refresh
+ * on mount, and switching between them tears one down and mounts the other, so a
+ * listener clicking through the sidebar fires a burst of asks for the same
+ * account. Sharing one in-flight lookup turns that burst into a single pair of
+ * upstream requests — the result is identical for everyone waiting, and it also
+ * means no second response can arrive late and overwrite a newer one.
+ */
+const statusFlight = createSingleFlight<QQMusicAuthStatus>()
+
+/**
+ * Public account status: who is signed in, which plan they hold, when it ends
+ * and whether it renews.
  *
  * The plan is reported because the quality menu is built from it — the settings
  * page shows "VIP" beside the account, and the capsule can explain a locked
- * tier without asking again. A plan lookup that fails degrades to `free`
- * instead of failing the status call.
+ * tier without asking again. The end date and renewal flag are reported because
+ * "am I still subscribed, and will it charge me again" is the other half of the
+ * account row, and both live in the same upstream payload. A lookup that fails
+ * degrades to `free` (with both extras unknown) instead of failing the status
+ * call.
+ *
+ * Always a trip upstream: this backs the settings row, whose only two triggers
+ * are entering the page and pressing refresh, and both mean "ask now". Playback
+ * reads the plan through the catalog layer instead, where the client's cache is
+ * exactly what it wants.
  */
-export async function publicStatus(): Promise<QQMusicAuthStatus> {
-  const login = readSaved()
-  if (!login)
-    return { signedIn: false, nickname: null, membership: 'free' }
-  const nickname = await nicknameFor(login.credential, login.nickname)
-  if (nickname && nickname !== login.nickname)
-    writeSaved(login.credential, nickname)
-  const membership = await membershipOf(login.credential)
-  return { signedIn: true, nickname, membership }
+export function publicStatus(): Promise<QQMusicAuthStatus> {
+  return statusFlight.run(loadStatus)
 }
 
-/** Reads the saved credential's plan without caching it across accounts. */
-async function membershipOf(credential: QQMusicCredential): Promise<Membership> {
-  try {
-    return await new QQMusicClient({ credential }).getMembership()
+async function loadStatus(): Promise<QQMusicAuthStatus> {
+  const login = readSaved()
+  if (!login) {
+    status = null
+    return { signedIn: false, nickname: null, ...FREE_SUBSCRIPTION }
   }
-  catch {
-    return 'free'
-  }
+  const nickname = await nicknameFor(login)
+  // Only persist when it actually changed, so a steady account does not rewrite
+  // the encrypted file on every refresh.
+  if (nickname !== login.nickname)
+    writeSaved(login.credential, nickname)
+  const subscription = await statusClient(login.credential).getAccount(true)
+  const value: QQMusicAuthStatus = { signedIn: true, nickname, ...subscription }
+  status = { at: Date.now(), value }
+  return value
+}
+
+/**
+ * The last answer without touching the network, or `null` before the first one.
+ *
+ * Lets the settings row render instantly on open and then update in place; a
+ * blank row that fills in two seconds later is the thing this avoids.
+ */
+export function cachedStatus(): QQMusicAuthStatus | null {
+  return status?.value ?? null
 }
 
 /** The saved credential, for host code that has to call upstream itself. */

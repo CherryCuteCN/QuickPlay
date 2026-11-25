@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { providers, type Membership } from '@quickplay/providers'
+import { providers } from '@quickplay/providers'
+import { subscriptionLines, type SubscriptionSummary } from '~/utils/subscription'
 
 definePageMeta({ layout: 'settings' })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 type Phase = 'idle' | 'loading' | 'waiting' | 'scanned' | 'done' | 'expired' | 'refused' | 'error' | 'unavailable'
 
@@ -13,10 +14,16 @@ const revoking = ref(false)
 const confirmRevoke = ref(false)
 const qrUrl = ref('')
 const phase = ref<Phase>('idle')
-const status = ref<{ signedIn: boolean, nickname: string | null, membership: Membership }>({
+// Local state only; the real status arrives from the desktop bridge below.
+// Typed as the loose summary shape because a main process built before the
+// subscription facts existed sends neither `expiresAt` nor `autoRenew`.
+const status = ref<SubscriptionSummary & { signedIn: boolean, nickname: string | null }>({
   signedIn: false,
   nickname: null,
   membership: 'free',
+  expiresAt: null,
+  autoRenew: null,
+  renewPeriod: null,
 })
 const dialogEl = ref<HTMLElement | null>(null)
 const revokeEl = ref<HTMLElement | HTMLElement[] | null>(null)
@@ -64,6 +71,51 @@ function delay(ms: number) {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
 
+/**
+ * The plan's end date, and one sentence about the renewal beside it.
+ *
+ * Split from `renewal` because the two answer different questions: "how long is
+ * this good for" and "will it charge me again". The renewal sentence is one
+ * clause, not a list of facts.
+ */
+const expiryLine = computed(() => {
+  const { expiry } = subscriptionLines(status.value)
+  if (!expiry)
+    return ''
+  const date = new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }).format(expiry.at)
+  return t(expiry.expired ? 'settings.providers.qqmusic.expiredOn' : 'settings.providers.qqmusic.expiresOn', { date })
+})
+
+const renewal = computed(() => subscriptionLines(status.value).renewal)
+
+/**
+ * The renewal as one sentence: `自动续费（连续包季）`.
+ *
+ * The billing cycle is part of the sentence rather than a separate fact, because
+ * "连续包月" on a quarterly contract would understate the next charge threefold.
+ * Which app charges it is deliberately absent: QQ Music does not disclose that,
+ * and the row stops where the data does.
+ */
+const renewalText = computed(() => {
+  const value = renewal.value
+  if (!value)
+    return ''
+  if (!value.enabled)
+    return t('settings.providers.qqmusic.renewOff')
+  switch (value.period) {
+    case 'month':
+      return t('settings.providers.qqmusic.renewOn')
+    case 'quarter':
+      return t('settings.providers.qqmusic.renewOnQuarter')
+    case 'year':
+      return t('settings.providers.qqmusic.renewOnYear')
+    default:
+      // No period reported: say it renews, without inventing a billing cycle.
+      return t('settings.providers.qqmusic.renewUnknownPeriod')
+  }
+})
+
+
 async function follow(current: number) {
   const api = window.quickplay?.providers.qqmusic
   if (!api)
@@ -89,10 +141,12 @@ async function follow(current: number) {
       phase.value = 'idle'
       // Re-read the whole status rather than assuming `free`: the account that
       // just signed in may well hold a plan, and the quality page depends on it.
+      // Forced, because the cached answer still describes whoever was signed in
+      // before this login.
       const api = window.quickplay?.providers.qqmusic
       status.value = api
-        ? await api.status()
-        : { signedIn: true, nickname: result.nickname, membership: 'free' }
+        ? await api.refreshStatus()
+        : { signedIn: true, nickname: result.nickname, membership: 'free', expiresAt: null, autoRenew: null, renewPeriod: null }
       return
     }
     if (result.event === 'expired' || result.event === 'refused')
@@ -146,7 +200,7 @@ async function revoke() {
   revoking.value = true
   try {
     await api.revoke()
-    status.value = { signedIn: false, nickname: null, membership: 'free' }
+    status.value = { signedIn: false, nickname: null, membership: 'free', expiresAt: null, autoRenew: null, renewPeriod: null }
     confirmRevoke.value = false
   }
   finally {
@@ -201,16 +255,84 @@ watch(confirmRevoke, (value) => {
   }
 })
 
+/**
+ * Re-reads the account, keeping the previous row on screen while it runs.
+ *
+ * The status call is two upstream requests, so a failure must not blank out a
+ * perfectly good row — the last known answer stays until a new one arrives.
+ *
+ * Always forced, because both callers mean "ask upstream now": entering the page
+ * (which is how leaving and returning refreshes it) and pressing the button. The
+ * client's ten-minute cache exists for playback, where the plan is read per
+ * track; a settings row that silently redrew a ten-minute-old answer would make
+ * both of those gestures feel broken.
+ *
+ * There is no timer on purpose. This is a settings pane, not a dashboard, and a
+ * plan changes at most once a day.
+ */
+async function refreshStatus() {
+  const api = window.quickplay?.providers.qqmusic
+  if (!api)
+    return
+  try {
+    status.value = await api.refreshStatus()
+  }
+  catch {
+    // A refresh that fails only costs freshness; the row keeps its last values.
+  }
+}
+
 onMounted(async () => {
   try {
     const api = window.quickplay?.providers.qqmusic
-    if (api)
-      status.value = await api.status()
+    if (!api)
+      return
+    // Paint the last answer first, so the row is never blank while the network
+    // round trip runs.
+    const cached = await api.cachedStatus()
+    if (cached)
+      status.value = cached
+    await refreshStatus()
   }
   finally {
     ready.value = true
   }
 })
+
+/** True while a manual refresh is in flight, so the button shows it and cannot double-fire. */
+const refreshing = ref(false)
+
+/**
+ * One full turn of the refresh icon.
+ *
+ * The button stays in its spinning state for a whole number of these, because
+ * removing the animation mid-turn snaps the glyph back to its starting angle —
+ * a visible jerk exactly when the button becomes clickable again. Ending on a
+ * revolution boundary means the icon is always at 0°, so it simply stops.
+ *
+ * It also sets a floor on how long the feedback lasts: a fast upstream answer
+ * would otherwise complete the whole interaction in under a frame, reading as
+ * nothing having happened.
+ */
+const REFRESH_SPIN_MS = 700
+
+async function refreshNow() {
+  if (refreshing.value)
+    return
+  refreshing.value = true
+  const startedAt = Date.now()
+  try {
+    await refreshStatus()
+  }
+  finally {
+    const elapsed = Date.now() - startedAt
+    const turns = Math.max(1, Math.ceil(elapsed / REFRESH_SPIN_MS))
+    const settle = turns * REFRESH_SPIN_MS - elapsed
+    if (settle > 0)
+      await delay(settle)
+    refreshing.value = false
+  }
+}
 
 onBeforeUnmount(() => {
   token += 1
@@ -260,8 +382,38 @@ onBeforeUnmount(() => {
               />
               <span class="qp-provider-meta-text">{{ accountMeta }}</span>
             </span>
+            <!-- When the plan ends and whether it renews by itself: the other
+                 half of "am I still subscribed", and the reason a plan can
+                 vanish without the listener having cancelled anything. -->
+            <span v-if="expiryLine" class="qp-provider-meta qp-provider-note">
+              <UIcon name="i-lucide-calendar-clock" class="size-3.5" aria-hidden="true" />
+              <span class="qp-provider-meta-text">{{ expiryLine }}</span>
+            </span>
+            <span v-if="renewalText" class="qp-provider-meta qp-provider-note">
+              <UIcon name="i-lucide-repeat" class="size-3.5" aria-hidden="true" />
+              <span class="qp-provider-meta-text">{{ renewalText }}</span>
+            </span>
           </span>
           <span v-if="signedIn" ref="revokeEl" class="qp-qq-actions">
+            <!-- A listener who just renewed upstream should not have to wait for
+                 the timer, or reload the window, to see the new date. -->
+            <button
+              type="button"
+              class="qp-qq-refresh-status"
+              :class="{ 'is-busy': refreshing }"
+              :disabled="!ready || refreshing"
+              :title="t('settings.providers.qqmusic.refreshStatus')"
+              :aria-label="t('settings.providers.qqmusic.refreshStatus')"
+              :aria-busy="refreshing"
+              @click="refreshNow"
+            >
+              <UIcon
+                name="i-lucide-refresh-cw"
+                class="qp-qq-refresh-icon size-3.5"
+                :class="{ 'is-spinning': refreshing }"
+                aria-hidden="true"
+              />
+            </button>
             <button
               v-if="!confirmRevoke"
               type="button"
@@ -437,6 +589,13 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
+/* The end date and renewal line sit below the account name, slightly quieter
+   than it: it is reference information, not the reason to look at the row. */
+.qp-provider-note {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
 .qp-qq-check {
   flex: none;
   color: var(--ui-primary);
@@ -502,8 +661,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--ui-border);
   border-radius: 999px;
   background: transparent;
-  color: var(--ui-text);
-  font: inherit;
+  color: var(--ui-text);  font: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -525,9 +683,99 @@ onBeforeUnmount(() => {
 .qp-qq-login:focus-visible,
 .qp-qq-revoke:focus-visible,
 .qp-qq-close:focus-visible,
-.qp-qq-refresh:focus-visible {
+.qp-qq-refresh:focus-visible,
+.qp-qq-refresh-status:focus-visible {
   outline: 2px solid var(--ui-primary);
   outline-offset: 2px;
+}
+
+/* A quiet icon button: refreshing is a small "is this still true" action, not a
+   primary one, so it sits beside the revoke button without competing with it. */
+.qp-qq-refresh-status {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-text-muted);
+  cursor: pointer;
+  /* The press and the hover tint animate so the button feels like a button; the
+     icon's own rotation is handled separately on `.qp-qq-refresh-icon`. */
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    border-color 140ms ease;
+}
+
+.qp-qq-refresh-status:hover:not(:disabled) {
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text);
+}
+
+/* While a refresh runs the button is disabled to block a second click, but the
+   spinner is the *feedback* — dimming it with the normal disabled rule makes a
+   working button read as an unavailable one. So only a press that is refused
+   for another reason (not ready yet) fades the control. */
+.qp-qq-refresh-status:disabled {
+  cursor: default;
+}
+
+.qp-qq-refresh-status:disabled:not(.is-busy) {
+  opacity: 0.45;
+}
+
+/* A faint primary ring confirms the click registered even before the request
+   goes out, and on a cache hit it is what the listener actually sees. */
+.qp-qq-refresh-status.is-busy {
+  border-color: var(--ui-primary);
+  color: var(--ui-text);
+}
+
+.qp-qq-refresh-icon {
+  /* Explicit origin and start angle: on removal the icon sits at 0°, so the
+     spin ends without a snap instead of unwinding from a random angle. */
+  transform: rotate(0deg);
+  transform-origin: 50% 50%;
+}
+
+.qp-qq-refresh-icon.is-spinning {
+  animation: qp-qq-refresh-spin 700ms linear infinite;
+}
+
+@keyframes qp-qq-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Reduced motion still needs to say "working". A slow opacity breathe reads as
+   activity without spinning, which is the part motion-sensitive listeners opt
+   out of. */
+@media (prefers-reduced-motion: reduce) {
+  .qp-qq-refresh-icon.is-spinning {
+    animation: qp-qq-refresh-breathe 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes qp-qq-refresh-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.qp-qq-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .qp-qq-layer {
