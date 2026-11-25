@@ -86,6 +86,14 @@ html.dark.qp-glass {
   --qp-chip-hover: rgb(15 15 25 / 10%);
   --qp-track: rgb(15 15 25 / 12%);
   --qp-fill: rgb(15 15 25 / 78%);
+  /* The chorus dot and the ring that separates it from the track underneath.
+     Neutral rather than an accent: the pill has no single highlight colour (the
+     album's own tint owns that role), and a coloured mark would compete with the
+     played portion for the same 3px. The ring is the capsule's own surface, so
+     the dot reads as resting on the bar rather than bleeding into it — the bar
+     sits over translucent glass, so an opaque ring is what keeps it crisp. */
+  --qp-hook-mark: rgb(15 15 25 / 82%);
+  --qp-hook-ring: rgb(252 252 253 / 92%);
   --qp-button-bg: #1c1c1e;
   --qp-button-ink: #ffffff;
   /* Resting strength of the album halo; a playing pill breathes around it. */
@@ -121,6 +129,11 @@ html.dark.qp-glass .qp-capsule {
   --qp-chip-hover: rgb(255 255 255 / 15%);
   --qp-track: rgb(255 255 255 / 16%);
   --qp-fill: rgb(255 255 255 / 80%);
+  /* Same roles as light mode, re-toned: a light dot that stays visible over the
+     16% track without out-shouting the 80% fill beside it, ringed in the pill's
+     own dark surface so it keeps a crisp edge on either side of the playhead. */
+  --qp-hook-mark: rgb(255 255 255 / 90%);
+  --qp-hook-ring: rgb(30 32 39 / 92%);
   --qp-button-bg: #f7f7f9;
   --qp-button-ink: #16171b;
 
@@ -870,6 +883,37 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   transition: transform 240ms linear;
 }
 
+/* The chorus start: one dot on the rail — the whole feature. A filled circle
+   rather than a line, because a line on a 3px track reads as a seam in the bar
+   while a dot reads as a landmark you can aim at. It sits above the fill so it
+   stays legible once the playhead has passed it, and has no hit area of its own:
+   the rail underneath owns the whole seek gesture. */
+.qp-capsule-hook {
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--qp-hook-mark);
+  /* A ring in the surface colour, so the dot reads as sitting *on* the bar
+     instead of being dissolved into it by its own 12% track. The thumb gets the
+     same treatment from its shadow. */
+  box-shadow: 0 0 0 1.5px var(--qp-hook-ring);
+  opacity: 0.72;
+  transform: translate(-50%, -50%) scale(1);
+  transition: opacity 150ms ease, transform 150ms ease;
+  pointer-events: none;
+}
+
+/* On the bar's own hover the dot joins the thumb and the hover ghost in coming
+   forward: touching the rail is the one moment its landmarks must be readable. */
+.qp-capsule-seek:hover .qp-capsule-hook,
+.qp-capsule-seek.is-scrubbing .qp-capsule-hook,
+.qp-capsule-seek:focus-visible .qp-capsule-hook {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.35);
+}
+
 .qp-capsule-seek.is-scrubbing .qp-capsule-fill {
   transition: none;
 }
@@ -939,6 +983,24 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   transform: translateX(-50%);
   white-space: nowrap;
   pointer-events: none;
+}
+
+/* Near the chorus mark the bubble names what it is. The time keeps its place on
+   the right so the pair reads as one label, and the extra line is avoided: a
+   taller bubble would sit over the row's own clock. */
+.qp-capsule-bubble.is-hook {
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
+}
+
+.qp-capsule-bubble-label {
+  font-weight: 560;
+  opacity: 0.72;
+}
+
+.qp-capsule-bubble-time {
+  font-weight: 620;
 }
 
 /* ---- motion -------------------------------------------------------------- */
@@ -1082,6 +1144,7 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   .qp-capsule-button,
   .qp-capsule-thumb,
   .qp-capsule-hover,
+  .qp-capsule-hook,
   .qp-capsule-track,
   .qp-capsule-fill,
   .qp-capsule-seek {

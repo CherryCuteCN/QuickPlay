@@ -12,6 +12,7 @@ import { ipcMain } from 'electron'
 import {
   isAudioQuality,
   QQMUSIC_CANCEL,
+  QQMUSIC_HIGHLIGHT,
   QQMUSIC_PLAY,
   QQMUSIC_POLL,
   QQMUSIC_QUALITIES,
@@ -19,7 +20,7 @@ import {
   QQMUSIC_START,
   QQMUSIC_STATUS,
 } from './contract.js'
-import { resolvePlayback, resolveQualities } from './play.js'
+import { resolveHighlight, resolvePlayback, resolveQualities } from './play.js'
 import { cancelLogin, pollLogin, startLogin } from './session.js'
 import { clearSaved, publicStatus } from './store.js'
 
@@ -48,6 +49,11 @@ export function installQQMusic(): void {
     if (typeof rawId !== 'string' || rawId.length === 0 || rawId.length > 128)
       return null
     return resolveQualities(rawId)
+  })
+  ipcMain.handle(QQMUSIC_HIGHLIGHT, async (_event, rawId: unknown) => {
+    if (typeof rawId !== 'string' || rawId.length === 0 || rawId.length > 128)
+      return null
+    return resolveHighlight(rawId)
   })
   ipcMain.handle(QQMUSIC_PLAY, async (_event, rawId: unknown, rawQuality: unknown) => {
     if (typeof rawId !== 'string' || rawId.length === 0 || rawId.length > 128)

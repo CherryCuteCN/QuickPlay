@@ -19,6 +19,7 @@ export const QQMUSIC_CANCEL = 'quickplay:qqmusic:cancel'
 export const QQMUSIC_REVOKE = 'quickplay:qqmusic:revoke'
 export const QQMUSIC_PLAY = 'quickplay:qqmusic:play'
 export const QQMUSIC_QUALITIES = 'quickplay:qqmusic:qualities'
+export const QQMUSIC_HIGHLIGHT = 'quickplay:qqmusic:highlight'
 
 /**
  * Shared quality ladder, re-exported here so this contract file stays free of
@@ -113,6 +114,25 @@ export interface QQMusicAuthStatus {
   nickname: string | null
   /** Plan behind the saved credential; `free` when signed out. */
   membership: Membership
+}
+
+/** Where a hook point came from, so the marker can be honest about accuracy. */
+export type QQMusicHighlightSource = 'platform' | 'lyric'
+
+/**
+ * Where the chorus starts on one track, in seconds — what the capsule marks on
+ * its seek bar.
+ *
+ * A single position, deliberately: a marker needs a start and nothing else, and
+ * every platform can answer with one number whether it declares the hook or
+ * derives it from lyrics.
+ */
+export interface QQMusicHighlight {
+  songId: string
+  /** Chorus start in seconds from the top of the track. */
+  at: number
+  /** `platform` when QQ declared the position, `lyric` when it was derived. */
+  source: QQMusicHighlightSource
 }
 
 export interface QQMusicQrImage {

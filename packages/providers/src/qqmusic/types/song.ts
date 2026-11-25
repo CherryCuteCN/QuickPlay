@@ -36,6 +36,17 @@ export interface QQMusicSong {
    * the account not being allowed to stream it.
    */
   sizes: Partial<Record<QQMusicPlayQuality, number | null>>
+  /**
+   * The moment QQ itself picked as the track's hook, in seconds.
+   *
+   * This is what the platform's own preview players start at: `try_begin` in
+   * `track_info.file`, which practically always opens on the first line of the
+   * chorus. Only the start is kept — `try_end` is where the preview *stops*,
+   * which is a different question from where the chorus starts, and a marker
+   * only needs the latter. Null when the payload carries no usable position,
+   * which happens for catalogue entries with no interval.
+   */
+  hookAt: number | null
   /** Raw pay flags the membership gate was read from. */
   pay?: Record<string, unknown>
 }

@@ -6,6 +6,7 @@
  */
 
 import type { Membership } from './membership'
+import type { HighlightPoint } from './highlight'
 import type { AudioQuality, QualityOffer } from './quality'
 
 export const providerIds = ['qqmusic'] as const
@@ -51,6 +52,15 @@ export interface Song {
   duration: number | null
   /** Plan required to play at all. `free` when anyone can stream it. */
   membership: Membership
+  /**
+   * Where the chorus starts, when the provider's song payload already carries it.
+   *
+   * This is here so a list can mark the hook without one request per row, and
+   * it is null-able on purpose: providers are not required to ship it inline,
+   * and {@link Highlight} via the `highlight` action is the call that always
+   * answers (by falling back to the lyric track).
+   */
+  highlight: HighlightPoint | null
 }
 
 export interface LyricLine {
@@ -64,6 +74,19 @@ export interface Lyric {
   provider: ProviderId
   songId: string
   lines: LyricLine[]
+}
+
+/**
+ * The hook point of one song — where the chorus starts.
+ *
+ * `highlight` is null when the provider has neither a declared position nor
+ * lyrics to derive one from. That is a real answer, not an error: a seek bar
+ * simply draws no marker.
+ */
+export interface Highlight {
+  provider: ProviderId
+  songId: string
+  highlight: HighlightPoint | null
 }
 
 export interface Playlist {
@@ -241,6 +264,7 @@ export type MusicRequest =
   | ({ action: 'playlist', id: string } & PageQuery)
   | { action: 'artist', id: string }
   | ({ action: 'artistSongs', id: string } & ArtistSongsQuery)
+  | { action: 'highlight', id: string }
   | { action: 'qualities', id: string }
   | { action: 'play', id: string, quality?: PlayQuality }
 
@@ -252,6 +276,7 @@ export interface MusicResultMap {
   playlist: Playlist
   artist: Artist
   artistSongs: SongPage
+  highlight: Highlight
   qualities: QualityOffers
   play: Playback | null
 }

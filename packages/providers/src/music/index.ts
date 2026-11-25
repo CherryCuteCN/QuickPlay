@@ -6,6 +6,7 @@ export type {
   ArtistRef,
   ArtistSongOrder,
   ArtistSongsQuery,
+  Highlight,
   Lyric,
   LyricLine,
   MusicRequest,
@@ -46,6 +47,8 @@ export {
   reachableQualities,
 } from './quality'
 export { providerIds } from './model'
+export { chorusFromLyrics } from './highlight'
+export type { ChorusOptions, HighlightPoint, HighlightSource, TimedTextLine } from './highlight'
 export {
   compareMembership,
   DEFAULT_MEMBERSHIP,

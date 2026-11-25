@@ -9,6 +9,7 @@ import type {
   ArtistHit,
   ArtistRef,
   ArtistSongsQuery,
+  Highlight,
   Lyric,
   MvHit,
   PageQuery,
@@ -61,6 +62,7 @@ export function createQQMusicSource(client: QQMusicClient): MusicSource {
     playlist: (id, page) => playlist(client, id, page),
     artist: id => artist(client, id),
     artistSongs: (id, query) => artistSongs(client, id, query),
+    highlight: id => highlight(client, id),
     qualities: id => qualities(client, id),
     play: (id, quality) => play(client, id, quality),
   }
@@ -100,6 +102,16 @@ async function song(client: QQMusicClient, id: string): Promise<Song | null> {
 
 async function lyric(client: QQMusicClient, id: string): Promise<Lyric> {
   return mapLyric(id, await client.getLyric(id))
+}
+
+/**
+ * The chorus start for one track.
+ *
+ * Delegates to the client so this adapter and the desktop bridge share one
+ * priority order (platform position, then lyric fallback) instead of drifting.
+ */
+async function highlight(client: QQMusicClient, id: string): Promise<Highlight> {
+  return client.getHighlight(id)
 }
 
 async function playlist(client: QQMusicClient, id: string, page?: PageQuery): Promise<Playlist> {
@@ -208,6 +220,9 @@ function mapSong(song: QQMusicSong): Song {
     album: song.album ? mapAlbumRef(song.album.mid, song.album.name) : null,
     duration: song.interval,
     membership: song.membership,
+    // The inline position is free to read (it arrives with the song payload), so
+    // a list can mark the hook without a request per row.
+    highlight: song.hookAt === null ? null : { at: song.hookAt, source: 'platform' },
   }
 }
 

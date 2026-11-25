@@ -1,6 +1,7 @@
 import { ipcRenderer } from 'electron'
 import {
   QQMUSIC_CANCEL,
+  QQMUSIC_HIGHLIGHT,
   QQMUSIC_PLAY,
   QQMUSIC_POLL,
   QQMUSIC_QUALITIES,
@@ -9,6 +10,7 @@ import {
   QQMUSIC_STATUS,
   type AudioQuality,
   type QQMusicAuthStatus,
+  type QQMusicHighlight,
   type QQMusicPlayback,
   type QQMusicPollResult,
   type QQMusicQrImage,
@@ -22,6 +24,7 @@ export function installQQMusicPreload(): {
   cancel: () => Promise<void>
   revoke: () => Promise<void>
   qualities: (songId: string) => Promise<QQMusicQualityMenu | null>
+  highlight: (songId: string) => Promise<QQMusicHighlight | null>
   play: (songId: string, quality?: AudioQuality) => Promise<QQMusicPlayback | null>
 } {
   return {
@@ -42,6 +45,9 @@ export function installQQMusicPreload(): {
     },
     qualities(songId: string): Promise<QQMusicQualityMenu | null> {
       return ipcRenderer.invoke(QQMUSIC_QUALITIES, songId)
+    },
+    highlight(songId: string): Promise<QQMusicHighlight | null> {
+      return ipcRenderer.invoke(QQMUSIC_HIGHLIGHT, songId)
     },
     play(songId: string, quality: AudioQuality = 'standard'): Promise<QQMusicPlayback | null> {
       return ipcRenderer.invoke(QQMUSIC_PLAY, songId, quality)

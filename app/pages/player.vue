@@ -5,7 +5,7 @@ import { compareAudioQuality, type AudioQuality } from '@quickplay/providers'
 import type { PlayPayload } from '#shared/player'
 import { motionReduced } from '~/utils/motion'
 import { lockedReasonKey, sortTiers, tierDetail } from '~/utils/quality'
-import { playTrackPayload, usePlayer } from '~/composables/usePlayer'
+import { loadHighlight, playTrackPayload, usePlayer, type HighlightPoint } from '~/composables/usePlayer'
 
 definePageMeta({ layout: 'player' })
 
@@ -34,6 +34,28 @@ const payload = shallowRef<PlayPayload | null>(null)
 const failure = ref(false)
 const busy = ref(false)
 
+/** The current track's hook point, null while unknown or when the platform has none. */
+const highlight = shallowRef<HighlightPoint | null>(null)
+/** Guards against a slow answer for the previous song landing on the new one. */
+let highlightTicket = 0
+
+/**
+ * Asks the provider where this track's chorus starts.
+ *
+ * Deliberately fire-and-forget relative to playback: the hook is a nicety on the
+ * seek bar, and a track must start even if this never answers. A failed lookup
+ * leaves no marker rather than an error, and a late answer for a song that is no
+ * longer playing is dropped — the bar has a single marker and it must belong to
+ * the track under it.
+ */
+async function refreshHighlight(next: PlayPayload): Promise<void> {
+  const ticket = ++highlightTicket
+  const found = await loadHighlight(next.provider, next.id).catch(() => null)
+  if (ticket !== highlightTicket || payload.value?.id !== next.id)
+    return
+  highlight.value = found
+}
+
 const pill = ref<HTMLElement | null>(null)
 const rail = ref<HTMLElement | null>(null)
 
@@ -43,6 +65,20 @@ const scrubRatio = ref(0)
 /** Pointer over the rail without a drag: the bar reports what is under it. */
 const hovering = ref(false)
 const hoverRatio = ref(0)
+
+/**
+ * Where this track's chorus starts, as a fraction of its duration.
+ *
+ * A provider reports the hook as an absolute position in seconds — that is the
+ * one thing every platform can agree on — while a seek bar works in ratios. The
+ * conversion happens here, once, so the template never divides by a duration
+ * that might still be 0 while the stream is loading.
+ */
+const hookRatio = computed(() => {
+  if (!highlight.value || duration.value <= 0)
+    return null
+  return Math.min(Math.max(highlight.value.at / duration.value, 0), 1)
+})
 
 const coverFailed = ref(false)
 
@@ -124,6 +160,20 @@ const previewing = computed(() => hasTrack.value && duration.value > 0 && (scrub
 const previewRatio = computed(() => (scrubbing.value ? scrubRatio.value : hoverRatio.value))
 
 const previewTime = computed(() => formatTime(previewRatio.value * duration.value))
+
+/**
+ * Whether the pointer is close enough to the chorus mark that the bubble can
+ * name it.
+ *
+ * The window is a fraction of the bar rather than a time: the mark is 2px wide,
+ * and requiring a pixel-exact hover would make it undiscoverable. Two percent of
+ * the rail is roughly a thumb's width on the pill.
+ */
+const nearHook = computed(() => {
+  if (hookRatio.value === null)
+    return false
+  return Math.abs(previewRatio.value - hookRatio.value) <= 0.02
+})
 
 const cover = computed(() => {
   if (coverFailed.value)
@@ -575,9 +625,13 @@ async function load(next: PlayPayload): Promise<void> {
 
   // `PLAYER_TRACK` also arrives after a page reload, so an already-live song
   // must not restart from the top of its stream. Picking it again in search is
-  // a resume — the listener asked for that song, not for its first second.
-  if (same && (state.value.status === 'playing' || state.value.status === 'loading'))
+  // a resume — the listener asked for that song, not for its first second. The
+  // hook point still has to be fetched: a reloaded page has no marker yet.
+  if (same && (state.value.status === 'playing' || state.value.status === 'loading')) {
+    if (!highlight.value)
+      void refreshHighlight(next)
     return
+  }
   if (same && state.value.status === 'paused') {
     await resume()
     return
@@ -588,13 +642,22 @@ async function load(next: PlayPayload): Promise<void> {
   failure.value = false
   busy.value = true
   panel.value = null
+  // The previous song's hook must not be drawn over the new one's bar while the
+  // platform is still answering; a stale marker is worse than none.
+  highlight.value = null
   try {
     const ok = await playTrackPayload(next)
     failure.value = !ok
     // Ask the platform what this track can stream at, so the picker can show
-    // every tier (locks and plans included) before anything is switched.
-    if (ok)
-      await refreshTiers(next.id)
+    // every tier (locks and plans included) before anything is switched. The
+    // hook point rides along: it needs a lyric/detail round trip of its own, so
+    // it must never hold up playback.
+    if (ok) {
+      await Promise.all([
+        refreshTiers(next.id),
+        refreshHighlight(next),
+      ])
+    }
   }
   catch {
     failure.value = true
@@ -808,6 +871,16 @@ onScopeDispose(() => {
         <span class="qp-capsule-track" aria-hidden="true">
           <span class="qp-capsule-fill" :style="{ transform: `scaleX(${ratio})` }" />
         </span>
+        <!-- The chorus start: one dot on the bar, which is the whole feature.
+             A circle rather than a line — a line on a 3px track reads as a seam
+             in the bar, a dot reads as a landmark to aim at. It has no hit area
+             of its own: clicking it seeks like any other point on the rail. -->
+        <span
+          v-if="hookRatio !== null"
+          class="qp-capsule-hook"
+          :style="{ left: `${hookRatio * 100}%` }"
+          aria-hidden="true"
+        />
         <!-- A quiet ghost of the target under the pointer, so the bar answers
              before the click. It never moves the playhead: the fill and the
              thumb keep showing what is actually playing. -->
@@ -823,14 +896,23 @@ onScopeDispose(() => {
         <Transition name="qp-bubble">
           <!-- Clamped to the rail's own ends: a bubble half outside the capsule
                would be clipped by the window, so near either edge it stops and
-               reads fully instead of hanging off the bar. -->
+               reads fully instead of hanging off the bar. Hovering the chorus
+               mark trades the bare time for the time *and* its name, so the
+               mark explains itself on the one surface that has room. -->
           <span
             v-if="previewing"
             class="qp-capsule-bubble"
+            :class="nearHook ? 'is-hook' : ''"
             :style="{ left: `clamp(24px, ${previewRatio * 100}%, calc(100% - 24px))` }"
             aria-hidden="true"
           >
-            {{ previewTime }}
+            <template v-if="nearHook">
+              <span class="qp-capsule-bubble-label">{{ t('player.highlight') }}</span>
+              <span class="qp-capsule-bubble-time">{{ previewTime }}</span>
+            </template>
+            <template v-else>
+              {{ previewTime }}
+            </template>
           </span>
         </Transition>
       </div>

@@ -8,6 +8,7 @@ export {
   compareAudioQuality,
   compareMembership,
   createMusicApi,
+  chorusFromLyrics,
   cycleAudioQuality,
   DEFAULT_AUDIO_QUALITY,
   DEFAULT_MEMBERSHIP,
@@ -40,6 +41,10 @@ export type {
   ArtistSongsQuery,
   AudioQuality,
   AudioQualityInfo,
+  ChorusOptions,
+  Highlight,
+  HighlightPoint,
+  HighlightSource,
   Lyric,
   LyricLine,
   Membership,
@@ -66,6 +71,7 @@ export type {
   Song,
   SongPage,
   Suggestions,
+  TimedTextLine,
 } from './music'
 
 export * from './qqmusic'

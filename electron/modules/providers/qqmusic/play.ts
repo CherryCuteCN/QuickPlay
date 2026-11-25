@@ -30,7 +30,7 @@ import {
   type QQMusicPlayOption,
   type QualityOffer,
 } from '@quickplay/providers'
-import type { QQMusicPlayback, QQMusicQualityMenu, QualityTierInfo } from './contract.js'
+import type { QQMusicHighlight, QQMusicPlayback, QQMusicQualityMenu, QualityTierInfo } from './contract.js'
 import { savedCredential } from './store.js'
 
 let music: QQMusicClient | null = null
@@ -186,4 +186,28 @@ export async function resolvePlayback(
 export async function availableQualities(songId: string): Promise<AudioQuality[]> {
   const menu = await resolveQualities(songId)
   return menu?.tiers.filter(tier => tier.reachable).map(tier => tier.quality) ?? []
+}
+
+/**
+ * Where the chorus starts on one track, for the capsule's seek bar.
+ *
+ * The provider already answers this with its priority chain — QQ's own position
+ * first, its timed lyric track second — so this only validates the id and
+ * flattens the answer into the preload-safe shape. Null means "this track has no
+ * hook point", which the bar draws as no marker.
+ */
+export async function resolveHighlight(songId: string): Promise<QQMusicHighlight | null> {
+  if (!/^[0-9A-Za-z]+$/.test(songId))
+    return null
+  const answer = await client().getHighlight(songId).catch(() => null)
+  const point = answer?.highlight
+  if (!point)
+    return null
+  return {
+    songId,
+    // A marker at a negative time would draw outside the bar; clamping is the
+    // only correction a single position needs.
+    at: Math.max(0, point.at),
+    source: point.source,
+  }
 }

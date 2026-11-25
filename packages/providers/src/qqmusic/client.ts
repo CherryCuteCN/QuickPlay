@@ -11,6 +11,7 @@ import * as lists from './api/playlist'
 import * as searchApi from './api/search'
 import * as singerApi from './api/singer'
 import * as songApi from './api/song'
+import { hookOf } from './api/highlight'
 import { fetchAccountMembership } from './api/user'
 import type { PageOptions, PlaylistWatcherHandle, PlaylistWatchOptions } from './api/options'
 import { QQMusicQrLogin } from './auth'
@@ -18,6 +19,7 @@ import * as session from './auth/session'
 import type { QQMusicCredential } from './credential'
 import type { QQRequestContext } from './http'
 import type { Membership } from '../music/membership'
+import type { Highlight } from '../music/model'
 import type { QualityOffer } from '../music/quality'
 import type {
   QQMusicLyric,
@@ -239,6 +241,23 @@ export class QQMusicClient {
    */
   async getLyric(songmid: string): Promise<QQMusicLyric> {
     return songApi.getLyric(this.context(), songmid)
+  }
+
+  /**
+   * Where the chorus starts on one track, in seconds.
+   *
+   * The platform's own position (`try_begin`) is authoritative when present; the
+   * timed lyric track is the fallback. Both are fetched together so the rare
+   * fallback case does not pay a second round trip.
+   */
+  async getHighlight(songmid: string): Promise<Highlight> {
+    if (!songmid)
+      return { provider: 'qqmusic', songId: songmid, highlight: null }
+    const [song, lyric] = await Promise.all([
+      this.getSongInfo(songmid).catch(() => null),
+      this.getLyric(songmid).catch(() => null),
+    ])
+    return { provider: 'qqmusic', songId: songmid, highlight: hookOf(song, lyric) }
   }
 
   /** Singer basic info: name, avatar and introduction. */

@@ -42,8 +42,23 @@ export function normalizeSizes(file: Json): Partial<Record<QQMusicPlayQuality, n
   return sizes
 }
 
-export function normalizeSong(value: unknown): QQMusicSong | null {
-  const record = asObject(value)
+/**
+ * The platform's own hook position, in seconds.
+ *
+ * `try_begin` is where QQ's preview players start, and it is normally the first
+ * line of the chorus — which makes it the one hook signal a provider can hand
+ * over without guessing. `try_end` is deliberately ignored: it marks where the
+ * preview *stops*, not where the chorus ends, and a single marker only needs the
+ * start. A catalogue entry with no interval reports 0, which yields null.
+ */
+export function normalizeHook(file: Json): number | null {
+  const hookMs = asNumber(file.try_begin)
+  if (hookMs === null || !Number.isFinite(hookMs) || hookMs <= 0)
+    return null
+  return hookMs / 1000
+}
+
+export function normalizeSong(value: unknown): QQMusicSong | null {  const record = asObject(value)
   // Some endpoints nest the song payload under a `song` key.
   const song = asObject(record.song ?? record)
   const mid = asString(song.mid) ?? asString(song.songmid)
@@ -65,6 +80,7 @@ export function normalizeSong(value: unknown): QQMusicSong | null {
     mediaMid: asString(file.media_mid) ?? asString(song.media_mid),
     membership: membershipFromPay(pay),
     sizes: normalizeSizes(file),
+    hookAt: normalizeHook(file),
     pay,
   }
 }

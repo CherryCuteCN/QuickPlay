@@ -25,7 +25,7 @@ import {
   toTrack,
   volumeTier,
 } from '@quickplay/player'
-import type { AudioQuality, Membership, QualityOffer, Song } from '@quickplay/providers'
+import type { AudioQuality, HighlightPoint, Membership, QualityOffer, Song } from '@quickplay/providers'
 import type { PlayPayload } from '#shared/player'
 import { qualityPreference as sharedQualityPreference } from '~/utils/quality-preference'
 import { volumePreference as sharedVolumePreference } from '~/utils/volume-preference'
@@ -37,6 +37,15 @@ export interface PlayRequest {
   /** Overrides the saved level for this one request. */
   quality?: AudioQuality
 }
+
+/**
+ * A hook point in the shape every surface can draw from.
+ *
+ * Re-stated as an alias rather than a new interface: the provider model already
+ * says exactly what a marker needs (a position plus its provenance), and a
+ * second copy here would be one more place for the two to drift.
+ */
+export type { HighlightPoint }
 
 let player: Player | null = null
 
@@ -180,6 +189,31 @@ export async function loadQualities(songId: string): Promise<{ tiers: QualityOff
     return { tiers: [], membership: 'free' }
   const menu = await bridge.providers.qqmusic.qualities(songId)
   return { tiers: menu?.tiers ?? [], membership: menu?.accountMembership ?? 'free' }
+}
+
+/**
+ * Where a track's chorus starts, for any provider.
+ *
+ * This is the one entry point a progress bar calls, and it is provider-neutral on
+ * purpose: the caller passes the id it already holds, gets a position in seconds,
+ * and never learns which platform answered or how. The per-provider ranking (a
+ * declared excerpt before a lyric guess) lives behind the bridge, so adding a
+ * platform means adding a branch here — not editing every surface that draws a
+ * marker.
+ *
+ * Null is a valid answer and means "no hook point": the bar then draws nothing.
+ */
+export async function loadHighlight(provider: string, songId: string): Promise<HighlightPoint | null> {
+  const bridge = window.quickplay
+  if (!bridge || !songId)
+    return null
+  if (provider === 'qqmusic') {
+    const found = await bridge.providers.qqmusic.highlight(songId)
+    if (!found)
+      return null
+    return { at: found.at, source: found.source }
+  }
+  return null
 }
 
 export function usePlayer() {
