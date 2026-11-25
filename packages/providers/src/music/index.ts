@@ -27,15 +27,18 @@ export type {
   SongPage,
   Suggestions,
 } from './model'
-export type { AudioQuality, AudioQualityInfo, QualityOffer, QualityTier } from './quality'
+export type { AudioQuality, AudioQualityInfo, QualityOffer, QualityTier, QualityRequest, QualityShortfall } from './quality'
 export {
   audioQualities,
   audioQualityInfo,
+  AUTO_QUALITY,
+  autoOffer,
   bestAudioQuality,
   bestOffer,
   compareAudioQuality,
   cycleAudioQuality,
   DEFAULT_AUDIO_QUALITY,
+  DEFAULT_QUALITY_REQUEST,
   isAudioQuality,
   normalizeAudioQuality,
   offerOf,
@@ -43,6 +46,7 @@ export {
   preferredOfferQuality,
   qualityFromBitrate,
   qualityRank,
+  qualityShortfall,
   reachableOffers,
   reachableQualities,
 } from './quality'

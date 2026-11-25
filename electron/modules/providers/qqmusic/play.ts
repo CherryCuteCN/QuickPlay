@@ -17,16 +17,19 @@
 
 import {
   audioQualities,
+  autoOffer,
   compareAudioQuality,
-  DEFAULT_AUDIO_QUALITY,
+  DEFAULT_QUALITY_REQUEST,
   normalizeAudioQuality,
   planAudioQuality,
+  qualityShortfall,
   QQMusicClient,
   mergeDeclaredSizes,
   qualityOffers,
   reachableOffers,
   type AudioQuality,
   type Membership,
+  type QualityRequest,
   type QQMusicPlayOption,
   type QualityOffer,
 } from '@quickplay/providers'
@@ -68,6 +71,7 @@ function tierInfos(offers: readonly QualityOffer[]): QualityTierInfo[] {
       membership: offer.membership,
       available: offer.available,
       reachable: offer.reachable,
+      declaredBytes: offer.declaredBytes ?? null,
     }))
 }
 
@@ -135,13 +139,16 @@ export async function resolveQualities(songId: string): Promise<QQMusicQualityMe
  *
  * The plan walks from the requested rung outward, so the result is always
  * playable when the song is playable at all, and `delivered` says which rung
- * that was.
+ * that was. `auto` asks for the track's own best stereo tier, which is why a
+ * catalogue without masters plays at its ceiling without reporting a downgrade.
  */
 export async function resolvePlayback(
   songId: string,
-  quality: AudioQuality = DEFAULT_AUDIO_QUALITY,
+  quality: QualityRequest = DEFAULT_QUALITY_REQUEST,
 ): Promise<QQMusicPlayback | null> {
-  const requested = normalizeAudioQuality(quality) ?? DEFAULT_AUDIO_QUALITY
+  if (!/^[0-9A-Za-z]+$/.test(songId))
+    return null
+  const requested: QualityRequest = isKnownRequest(quality) ? quality : DEFAULT_QUALITY_REQUEST
   const probed = await probe(songId)
   if (!probed)
     return null
@@ -151,9 +158,15 @@ export async function resolvePlayback(
   if (playable.size === 0)
     return null
 
+  // `auto` targets this track's ceiling; an explicit pick is taken at its word
+  // and reported honestly if it could not be met.
+  const target: AudioQuality = requested === 'auto'
+    ? (autoOffer(probed.offers)?.quality ?? reachable[0]!.quality)
+    : requested
+
   // Best first, which is how the snapshot badge and a settings screen read it.
   const available = audioQualities.filter(rung => playable.has(rung)).reverse()
-  const attempts = planAudioQuality(requested, [...playable])
+  const attempts = planAudioQuality(target, [...playable])
 
   for (const rung of attempts) {
     // Each rung now maps onto exactly one native tier (SQ, Hi-Res, the master
@@ -168,7 +181,9 @@ export async function resolvePlayback(
     return {
       url: option.url,
       requested,
+      target,
       delivered: rung,
+      shortfall: qualityShortfall(target, rung, probed.offers),
       deliveredTierId: offer.id,
       bitrateKbps: offer.bitrateKbps,
       format: offer.format,
@@ -180,6 +195,11 @@ export async function resolvePlayback(
     }
   }
   return null
+}
+
+/** Accepts a canonical rung or `auto`; anything else falls back to the default. */
+function isKnownRequest(value: unknown): value is QualityRequest {
+  return value === 'auto' || normalizeAudioQuality(value) !== null
 }
 
 /** Levels a song is known to reach, for a settings screen that wants to offer only those. */

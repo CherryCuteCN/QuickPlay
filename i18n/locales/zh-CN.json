@@ -28,11 +28,12 @@
     "quality": {
       "title": "音质",
       "group": "首选音质",
-      "hint": "每个平台有自己的档位名称。会员等级不够的档位会自动降级到能播的最高一档。",
+      "hint": "每个平台有自己的档位名称。会员等级不够、或这首歌本身没有该档位时，会自动落到能播的最高一档。",
       "account": "当前会员",
       "accountFree": "未登录，只能播放免费档位",
       "accountHint": "会员等级决定平台愿意给你哪几档音质。到「提供商」里登录后即可解锁其余档位。",
       "levels": {
+        "auto": "跟随平台",
         "low": "流畅",
         "standard": "标准",
         "high": "高品质",
@@ -42,6 +43,7 @@
         "atmos": "臻品全景声"
       },
       "rungs": {
+        "auto": "按歌曲上限自动选择",
         "low": "96 kbps AAC",
         "standard": "128 kbps MP3",
         "high": "320 kbps MP3",
@@ -57,6 +59,7 @@
       },
       "locked": {
         "missing": "该歌曲没有此音质",
+        "unknown": "平台未提供",
         "unavailable": "暂不可用",
         "vip": "需要绿钻",
         "svip": "需要超级会员"
@@ -174,12 +177,17 @@
       "current": "正在播放",
       "level": "首选音质",
       "auto": "跟随平台",
-      "autoHint": "在歌曲与会员都允许的档位里取最高一档",
+      "autoHint": "取这首歌和会员都允许的最高一档，没有母带的歌也能按它的上限播放",
       "empty": "这首歌的档位还在获取",
       "delivered": "当前 {label}",
-      "degraded": "选择的是 {requested}，实际为 {delivered}",
+      "shortfall": {
+        "account": "想听 {requested}，会员等级只到 {delivered}",
+        "library": "这首歌最高只有 {delivered}，没有 {requested} 版本",
+        "mix": "这首歌只有空间音频混音，已切到 {delivered}"
+      },
       "locked": {
         "missing": "该歌曲没有此音质",
+        "unknown": "平台未提供",
         "unavailable": "暂不可用",
         "vip": "需要绿钻",
         "svip": "需要超级会员"

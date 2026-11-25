@@ -10,7 +10,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import { createPlayer } from '../../packages/player/src/engine/player'
-import type { AudioQuality } from '../../packages/providers/src/music/quality'
+import type { QualityRequest } from '../../packages/providers/src/music/quality'
 import type { PlayerTrack } from '../../packages/player/src/model/state'
 import { createRepeatPreference } from '../../packages/player/src/model/repeat'
 import type { RepeatPreference } from '../../packages/player/src/model/repeat'
@@ -74,7 +74,7 @@ function track(id: string): PlayerTrack {
 }
 
 function setup(options: {
-  resolve?: (id: string, quality: AudioQuality) => Promise<ResolvedStream | null>
+  resolve?: (id: string, quality: QualityRequest) => Promise<ResolvedStream | null>
   audio?: FakeAudio
   volume?: number | { volume: number, muted?: boolean }
   volumePreference?: VolumePreference
@@ -131,11 +131,13 @@ describe('createPlayer', () => {
     expect(seen.length).toBe(afterPlay)
   })
 
-  it('records requested and delivered quality separately', async () => {
+  it('records requested, target and delivered quality separately', async () => {
     const { player } = setup({
       resolve: async () => ({
         url: 'https://example.test/a.mp3',
+        target: 'lossless',
         delivered: 'high',
+        shortfall: 'account',
         bitrateKbps: 320,
         format: 'mp3',
         available: ['lossless', 'high'],
@@ -145,9 +147,64 @@ describe('createPlayer', () => {
     await player.play(track('a'))
     const outcome = player.getQuality()
 
-    expect(outcome?.requested).toBe('standard')
+    // The default request follows the platform, and the host resolves that to
+    // this track's own ceiling — which is the rung a shortfall message names.
+    expect(outcome?.requested).toBe('auto')
+    expect(outcome?.target).toBe('lossless')
     expect(outcome?.delivered).toBe('high')
+    expect(outcome?.shortfall).toBe('account')
     expect(outcome?.bitrateKbps).toBe(320)
+  })
+
+  it('asks for the platform ceiling by default', async () => {
+    const { player, resolveCalls } = setup({
+      resolve: async () => ({ url: 'https://example.test/a.mp3', delivered: 'hires' }),
+    })
+
+    await player.play(track('a'))
+
+    // A fixed default (128 kbps) silently capped every listener who never
+    // opened settings, even on an account with a 24-bit master.
+    expect(resolveCalls).toEqual(['a@auto'])
+  })
+
+  it('keeps a per-track pick out of the shared preference and drops it on the next song', async () => {
+    const { player, resolveCalls } = setup({
+      resolve: async (_id, quality) => ({
+        url: 'https://example.test/a.mp3',
+        delivered: quality === 'auto' ? 'high' : quality,
+      }),
+    })
+    player.queue.replace([track('a'), track('b')])
+
+    await player.playIndex(0)
+    await player.setQuality('lossless')
+
+    // The pick applies to this song; the standing preference is untouched, so a
+    // later track is not held to a master it may not have.
+    expect(player.quality.get()).toBe('auto')
+    expect(resolveCalls).toContain('a@lossless')
+
+    await player.next()
+    expect(resolveCalls.at(-1)).toBe('b@auto')
+    expect(player.getQuality()?.requested).toBe('auto')
+  })
+
+  it('re-resolves the current track when the shared preference changes', async () => {
+    const { player, resolveCalls } = setup({
+      resolve: async (_id, quality) => ({ url: 'https://example.test/a.mp3', delivered: quality === 'auto' ? 'high' : quality }),
+    })
+    await player.play(track('a'))
+
+    // The settings page edits this preference; without following it here the
+    // row looked broken while something was already playing.
+    player.quality.set('standard')
+    // The subscription re-resolves asynchronously (a fresh signed url), so give
+    // the pending promise chain a tick to land.
+    await new Promise(resolve => setTimeout(resolve, 0))
+
+    expect(resolveCalls.at(-1)).toBe('a@standard')
+    expect(player.getQuality()?.requested).toBe('standard')
   })
 
   it('fails when the resolver returns nothing', async () => {
@@ -315,7 +372,9 @@ describe('createPlayer', () => {
     const { player } = setup({
       resolve: async (_source, quality) => ({
         url: 'https://example.test/a.mp3',
-        delivered: quality,
+        // A stub provider cannot resolve `auto` itself, so it reports the rung
+        // it actually served — which is what a real host does too.
+        delivered: quality === 'auto' ? 'standard' : quality,
         tiers,
       }),
     })

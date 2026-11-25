@@ -28,11 +28,12 @@
     "quality": {
       "title": "Audio quality",
       "group": "Preferred level",
-      "hint": "Each platform names its own tiers. A level your plan can't stream falls back to the best one it can.",
+      "hint": "Each platform names its tiers differently. When your plan or the song itself does not reach a tier, playback drops to the best one that is available.",
       "account": "Account plan",
       "accountFree": "Not signed in — free tiers only",
       "accountHint": "The plan decides which tiers a platform will serve. Sign in under Providers to unlock the rest.",
       "levels": {
+        "auto": "Follow the platform",
         "low": "Low",
         "standard": "Standard",
         "high": "High",
@@ -42,6 +43,7 @@
         "atmos": "Spatial"
       },
       "rungs": {
+        "auto": "The song's own ceiling",
         "low": "96 kbps AAC",
         "standard": "128 kbps MP3",
         "high": "320 kbps MP3",
@@ -57,6 +59,7 @@
       },
       "locked": {
         "missing": "Not on this track",
+        "unknown": "Not reported by the platform",
         "unavailable": "Unavailable",
         "vip": "Needs VIP",
         "svip": "Needs Super VIP"
@@ -174,12 +177,17 @@
       "current": "Playing",
       "level": "Preferred level",
       "auto": "Follow the platform",
-      "autoHint": "Pick the best tier both the track and the account allow",
+      "autoHint": "Take the best tier this song and account allow — a track with no master plays at its own ceiling",
       "empty": "This song's tiers are still loading",
       "delivered": "Delivered {label}",
-      "degraded": "Asked for {requested}, got {delivered}",
+      "shortfall": {
+        "account": "You asked for {requested}; your plan tops out at {delivered}",
+        "library": "This song only goes up to {delivered} — there is no {requested} version",
+        "mix": "This song only has a spatial mix, so it plays at {delivered}"
+      },
       "locked": {
         "missing": "Not on this track",
+        "unknown": "Not reported by the platform",
         "unavailable": "Unavailable",
         "vip": "Needs VIP",
         "svip": "Needs Super VIP"

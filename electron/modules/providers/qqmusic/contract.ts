@@ -39,6 +39,23 @@ export function isAudioQuality(value: unknown): value is AudioQuality {
 }
 
 /**
+ * The "follow the platform" request, mirroring `AUTO_QUALITY` in the providers
+ * package. Most tracks have no tape master, so requesting a fixed rung would
+ * report ordinary catalogue gaps as downgrades.
+ */
+export const AUTO_QUALITY = 'auto' as const
+
+/** What a listener may ask for: a fixed rung, or the platform's own ceiling. */
+export type QualityRequest = AudioQuality | typeof AUTO_QUALITY
+
+export function isQualityRequest(value: unknown): value is QualityRequest {
+  return value === AUTO_QUALITY || isAudioQuality(value)
+}
+
+/** Why a request did not arrive at the requested rung. */
+export type QualityShortfall = 'account' | 'library' | 'mix'
+
+/**
  * One platform tier as the picker shows it.
  *
  * `label` is the platform's own name ("SQ 无损", "高品质 HQ 320kbps"), which is
@@ -60,10 +77,18 @@ export interface QualityTierInfo {
   bitDepth: number | null
   /** Plan required to stream this tier. `free` when open to all. */
   membership: Membership
-  /** True when the track's master carries this tier at all. */
+  /** True when the track's master is known to carry this tier at all. */
   available: boolean
   /** True when the signed-in account can stream it right now. */
   reachable: boolean
+  /**
+   * File size the platform declared for this tier, in bytes.
+   *
+   * `null` is "the platform did not say", which is not the same as `0` ("this
+   * master carries no such file") — a locked row claiming the latter without
+   * evidence is the misleading answer this field exists to prevent.
+   */
+  declaredBytes: number | null
 }
 
 /** The quality menu for one song. */
@@ -87,10 +112,19 @@ export interface QQMusicQualityMenu {
  */
 export interface QQMusicPlayback {
   url: string
-  /** Level that was asked for. */
-  requested: AudioQuality
-  /** Level actually served. Differs when the account cannot reach `requested`. */
+  /** What was asked for: a fixed rung, or `auto` for the track's own ceiling. */
+  requested: QualityRequest
+  /**
+   * The concrete rung the request settled on.
+   *
+   * `auto` resolves to the track's best stereo tier before anything is probed,
+   * so the renderer can report "Hi-Res" rather than an opaque "auto".
+   */
+  target: AudioQuality
+  /** Level actually served. Differs when the account or the library caps it. */
   delivered: AudioQuality
+  /** Why `delivered` is below `target`, null when nothing was lost. */
+  shortfall: QualityShortfall | null
   /** Platform tier id of the delivered stream, e.g. `hires`. */
   deliveredTierId: string | null
   /** Nominal bitrate of the delivered stream, null when unknown. */

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import gsap from 'gsap'
 import { VOLUME_STEP } from '@quickplay/player'
-import { compareAudioQuality, type AudioQuality } from '@quickplay/providers'
+import { type AudioQuality, type QualityOffer, type QualityRequest } from '@quickplay/providers'
 import type { PlayPayload } from '#shared/player'
 import { motionReduced } from '~/utils/motion'
-import { lockedReasonKey, sortTiers, tierDetail } from '~/utils/quality'
+import { isActionableShortfall, lockedReasonKey, offersPlan, shortfallNoteKey, sortTiers, tierDetail } from '~/utils/quality'
 import { loadHighlight, playTrackPayload, usePlayer, type HighlightPoint } from '~/composables/usePlayer'
 
 definePageMeta({ layout: 'player' })
@@ -21,7 +21,7 @@ const {
   tiers,
   accountMembership,
   refreshTiers,
-  quality,
+  request,
   setQuality,
   volume: level,
   volumeTier,
@@ -113,10 +113,10 @@ const outcome = computed(() => state.value.quality)
 /**
  * The badge beside the clock.
  *
- * A stream is described by what *arrived*, not by what was asked for: a free
- * account that selected lossless is hearing 320 kbps, and the badge has to say
- * so. When the delivered rung is below the request the badge carries a warning
- * tone instead of pretending the setting took effect.
+ * A stream is described by what *arrived*, not by what was asked for. The badge
+ * only turns amber when the account was the reason: a song that simply has no
+ * tape master is the normal case across most of a catalogue, and flagging it
+ * would teach the listener to ignore the one warning they can act on.
  *
  * The capsule names the canonical rung ("Lossless"), not the platform's own tier
  * string ("SQ 无损 FLAC"): that string belongs in the sheet, where there is room
@@ -129,7 +129,9 @@ const qualityBadge = computed(() => {
     return null
   return {
     label: t(`player.quality.levels.${live.delivered}`),
-    degraded: compareAudioQuality(live.delivered, live.requested) < 0,
+    // Only a plan shortfall is worth a warning; the tier sheet states the other
+    // two plainly, because the catalogue decided them, not the listener.
+    degraded: isActionableShortfall(live.shortfall),
   }
 })
 
@@ -205,19 +207,43 @@ const panel = ref<'quality' | 'volume' | null>(null)
 const sheetTiers = computed(() => sortTiers(tiers.value))
 
 /**
- * The selected preference, mirrored into a ref.
+ * The request in force for the current track, mirrored into a ref.
  *
- * `quality.get()` is a plain getter, so a level picked from the sheet (or from
- * another window) would not repaint the button until the next resolution. This
- * subscription keeps the label honest in between.
+ * Deliberately *not* the shared preference: a level picked from the tier sheet
+ * belongs to that song, so reading `quality.get()` here would paint a global
+ * choice over a per-track decision and claim the next song was capped for it.
  */
-const selectedLevel = ref<AudioQuality>(quality.get())
-quality.subscribe((next) => {
-  selectedLevel.value = next
+const selectedRequest = computed<QualityRequest>(() => request.value)
+
+/**
+ * The label the button carries.
+ *
+ * What arrived wins once anything has resolved. Before that, `auto` reads as
+ * "follow the platform" rather than as an arbitrary rung — naming a level the
+ * listener never picked would be a claim about the stream we do not have yet.
+ */
+const currentLabel = computed(() => {
+  if (qualityBadge.value)
+    return qualityBadge.value.label
+  if (selectedRequest.value === 'auto')
+    return t('player.quality.auto')
+  return t(`player.quality.levels.${selectedRequest.value}`)
 })
 
-/** The label the button shows before anything has resolved. */
-const currentLabel = computed(() => qualityBadge.value?.label ?? t(`player.quality.levels.${selectedLevel.value}`))
+/** True when the sheet is following the platform rather than a fixed rung. */
+const followingPlatform = computed(() => selectedRequest.value === 'auto')
+
+/** The note under the tier list, or null when the stream arrived as asked. */
+const shortfallText = computed(() => {
+  const live = outcome.value
+  const key = shortfallNoteKey(live?.shortfall)
+  if (!key || !live)
+    return null
+  return t(key, {
+    requested: t(`player.quality.levels.${live.target}`),
+    delivered: t(`player.quality.levels.${live.delivered}`),
+  })
+})
 
 /** Percentage for the slider and the level readout beside it. */
 const volumePercent = computed(() => Math.round(level.value.volume * 100))
@@ -431,11 +457,24 @@ watch(sheetTiers, () => {
   tweenHeight(sheetHeight(sheetNode))
 })
 
-async function pick(entry: { quality: AudioQuality, reachable: boolean }): Promise<void> {
+/**
+ * Applies a tier to the track that is playing.
+ *
+ * This is a statement about *this* song, so it goes through the engine's
+ * track-scoped override rather than the shared preference — picking "SQ 无损"
+ * here used to lock every later track to a master most of them do not have.
+ */
+async function pick(entry: QualityOffer): Promise<void> {
   if (!entry.reachable)
     return
   panel.value = null
   await setQuality(entry.quality)
+}
+
+/** Hands the current track back to the platform's own ceiling. */
+async function followPlatform(): Promise<void> {
+  panel.value = null
+  await setQuality('auto')
 }
 
 /** Label for a locked row: why it is locked, or nothing when it is playable. */
@@ -444,8 +483,10 @@ function lockText(entry: Parameters<typeof lockedReasonKey>[0]): string | null {
   return key ? t(key) : null
 }
 
-function planText(entry: Parameters<typeof sortTiers>[0][number]): string | null {
-  return entry.membership === 'free' ? null : t(`player.quality.plans.${entry.membership}`)
+function planText(entry: QualityOffer): string | null {
+  // Only advertise a plan the platform could actually honour: a tier this song
+  // does not have is not unlocked by subscribing.
+  return offersPlan(entry) ? t(`player.quality.plans.${entry.membership}`) : null
 }
 
 /**
@@ -991,6 +1032,29 @@ onScopeDispose(() => {
             </button>
           </div>
 
+          <!-- "Follow the platform" is a choice in its own right, not a reset:
+               it is what makes a song without a master play at its own ceiling
+               instead of reporting a downgrade the listener cannot act on. -->
+          <button
+            type="button"
+            class="qp-capsule-tier qp-capsule-auto"
+            :class="followingPlatform ? 'is-current' : ''"
+            role="option"
+            :aria-selected="followingPlatform"
+            @click="followPlatform"
+          >
+            <span class="qp-capsule-tier-copy">
+              <span class="qp-capsule-tier-name">{{ t('player.quality.auto') }}</span>
+              <span class="qp-capsule-tier-detail">{{ t('player.quality.autoHint') }}</span>
+            </span>
+            <UIcon
+              v-if="followingPlatform"
+              name="i-lucide-check"
+              class="qp-capsule-tier-check"
+              aria-hidden="true"
+            />
+          </button>
+
           <ul v-if="sheetTiers.length > 0" class="qp-capsule-tiers" role="listbox">
             <li v-for="entry in sheetTiers" :key="entry.id" role="presentation">
               <button
@@ -1036,11 +1100,8 @@ onScopeDispose(() => {
             {{ t('player.quality.empty') }}
           </p>
 
-          <p v-if="qualityBadge?.degraded" class="qp-capsule-sheet-note">
-            {{ t('player.quality.degraded', {
-              requested: t(`player.quality.levels.${outcome?.requested}`),
-              delivered: t(`player.quality.levels.${outcome?.delivered}`),
-            }) }}
+          <p v-if="shortfallText" class="qp-capsule-sheet-note">
+            {{ shortfallText }}
           </p>
         </div>
 

@@ -8,13 +8,13 @@ import {
   QQMUSIC_REVOKE,
   QQMUSIC_START,
   QQMUSIC_STATUS,
-  type AudioQuality,
   type QQMusicAuthStatus,
   type QQMusicHighlight,
   type QQMusicPlayback,
   type QQMusicPollResult,
   type QQMusicQrImage,
   type QQMusicQualityMenu,
+  type QualityRequest,
 } from './contract.js'
 
 export function installQQMusicPreload(): {
@@ -25,7 +25,7 @@ export function installQQMusicPreload(): {
   revoke: () => Promise<void>
   qualities: (songId: string) => Promise<QQMusicQualityMenu | null>
   highlight: (songId: string) => Promise<QQMusicHighlight | null>
-  play: (songId: string, quality?: AudioQuality) => Promise<QQMusicPlayback | null>
+  play: (songId: string, quality?: QualityRequest) => Promise<QQMusicPlayback | null>
 } {
   return {
     status(): Promise<QQMusicAuthStatus> {
@@ -49,7 +49,7 @@ export function installQQMusicPreload(): {
     highlight(songId: string): Promise<QQMusicHighlight | null> {
       return ipcRenderer.invoke(QQMUSIC_HIGHLIGHT, songId)
     },
-    play(songId: string, quality: AudioQuality = 'standard'): Promise<QQMusicPlayback | null> {
+    play(songId: string, quality: QualityRequest = 'auto'): Promise<QQMusicPlayback | null> {
       return ipcRenderer.invoke(QQMUSIC_PLAY, songId, quality)
     },
   }

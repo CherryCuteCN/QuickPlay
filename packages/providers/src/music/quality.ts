@@ -21,7 +21,7 @@
  * falls back to the caller's default instead of silently downgrading a stream.
  */
 
-import type { Membership } from './membership'
+import { meetsMembership, type Membership } from './membership'
 
 /**
  * The canonical ladder, ordered worst to best.
@@ -41,6 +41,40 @@ export type AudioQuality = (typeof audioQualities)[number]
 
 /** Used whenever a caller does not pick a level. Matches every provider's default. */
 export const DEFAULT_AUDIO_QUALITY: AudioQuality = 'standard'
+
+/**
+ * The "follow the platform" request.
+ *
+ * A track's ceiling is the *library*, not the listener: plenty of songs have no
+ * tape master, or top out at HQ, and a service that only ever offers a fixed
+ * rung turns that ordinary fact into a permanent "you were downgraded" warning.
+ * `auto` asks for the best rung this track and this account can actually reach,
+ * so a catalogue without masters simply plays at its own ceiling with no
+ * complaint — while an explicit pick still reports honestly when it was capped.
+ */
+export const AUTO_QUALITY = 'auto' as const
+
+/** What a listener can ask for: a fixed rung, or the platform's own ceiling. */
+export type QualityRequest = AudioQuality | typeof AUTO_QUALITY
+
+/**
+ * The default request, and deliberately not a rung.
+ *
+ * A fixed default (`standard`) silently capped every listener who never opened
+ * settings at 128 kbps, even on a super-member account with a 24-bit master
+ * available. Following the platform is the only default that is never wrong.
+ */
+export const DEFAULT_QUALITY_REQUEST: QualityRequest = AUTO_QUALITY
+
+/**
+ * Why a request did not arrive at the requested rung.
+ *
+ * Three genuinely different situations that a single "degraded" flag conflates:
+ * the account was refused (something a listener can fix by subscribing), the
+ * library has no such master (nothing anyone can fix — the normal case), or the
+ * only remaining mix is a spatial one (a different mix, not a worse file).
+ */
+export type QualityShortfall = 'account' | 'library' | 'mix'
 
 export interface AudioQualityInfo {
   quality: AudioQuality
@@ -112,10 +146,26 @@ export interface QualityTier {
  * from. Only `available && reachable` is a tier worth offering.
  */
 export interface QualityOffer extends QualityTier {
-  /** True when the track's master carries this tier at all. */
+  /**
+   * True when the track's master is *known* to carry this tier.
+   *
+   * False covers both "the platform said this master has no such file" and
+   * "the platform said nothing" — use {@link declaredBytes} when the difference
+   * matters, because telling a listener "this song has no lossless version"
+   * when the platform only failed to answer is a claim nobody can support.
+   */
   available: boolean
   /** True when the signed-in account can actually stream it right now. */
   reachable: boolean
+  /**
+   * File size the platform declared for this tier, in bytes.
+   *
+   * The three states are genuinely different and must not be collapsed:
+   * a number is the master's real size, `0` is the platform saying "this
+   * master carries no such file", and `null` is "nobody told us". Null is the
+   * one a picker must never render as a locked row.
+   */
+  declaredBytes?: number | null
 }
 
 /**
@@ -272,11 +322,75 @@ export function planAudioQuality(
 
   const below = audioQualities
     .filter(quality => compareAudioQuality(quality, requested) < 0 && available.has(quality))
-    .reverse()
+    // Best first, but the spatial mix goes to the very end: it is a *different
+    // mix*, not a better file, so a "master" request on a track that only has a
+    // surround render should still land on 320 kbps stereo, which every device
+    // can play, instead of switching the listener into surround.
+    .sort((left, right) => {
+      const spatial = spatialWeight(left) - spatialWeight(right)
+      return spatial !== 0 ? spatial : compareAudioQuality(right, left)
+    })
   const above = audioQualities
     .filter(quality => compareAudioQuality(quality, requested) > 0 && available.has(quality))
 
   return [requested, ...below, ...above]
+}
+
+/** Sorts a spatial rung after every stereo one of the same fidelity. */
+function spatialWeight(quality: AudioQuality): number {
+  return quality === 'atmos' ? 1 : 0
+}
+
+/**
+ * The rung `auto` lands on: the best playable one that is not a spatial mix.
+ *
+ * A spatial render only plays correctly through a surround path, so following
+ * the platform must not silently move a listener onto one. Null when the track
+ * has nothing playable at all.
+ */
+export function autoOffer(offers: readonly QualityOffer[]): QualityOffer | null {
+  return reachableOffers(offers).find(offer => offer.quality !== 'atmos') ?? null
+}
+
+/**
+ * Why a stream did not arrive at the requested rung, or null when it did.
+ *
+ * This is the difference between three situations a single "degraded" flag
+ * conflates: the account was refused (fixable by subscribing), the library has
+ * no such master (the normal case for most songs, and nothing anyone can fix),
+ * and the only remaining option was a different mix.
+ *
+ * `auto` never reports a shortfall: its request *is* "whatever this track
+ * reaches", so the catalogue's own ceiling is not a downgrade.
+ */
+export function qualityShortfall(
+  requested: QualityRequest,
+  delivered: AudioQuality,
+  offers: readonly QualityOffer[],
+  held?: Membership | null,
+): QualityShortfall | null {
+  if (requested === AUTO_QUALITY)
+    return null
+  if (compareAudioQuality(delivered, requested) >= 0)
+    return null
+  // A spatial render is not a worse file of the same mix; saying "degraded"
+  // about it would be a different claim entirely.
+  if (delivered === 'atmos')
+    return 'mix'
+
+  const same = offers.filter(offer => offer.quality === requested)
+  // A tier on this rung that the master has and the account was refused.
+  if (same.some(offer => offer.available))
+    return 'account'
+  // The platform explicitly reported no file for this rung.
+  if (same.some(offer => offer.declaredBytes === 0))
+    return 'library'
+  // The platform said nothing about this rung. Blame the plan only when the
+  // plan is *known* and cannot buy it anyway; otherwise we genuinely do not
+  // know, and an unknown reason must not be dressed up as either answer.
+  if (held !== undefined && same.length > 0 && same.every(offer => !meetsMembership(held, offer.membership)))
+    return 'account'
+  return null
 }
 
 /**
@@ -299,10 +413,11 @@ export function bestOffer(offers: readonly QualityOffer[]): QualityOffer | null 
  *
  * Preferring the best reachable master means a VIP account simply gets the
  * best file, while a free account lands on the best rung its plan can stream
- * instead of selecting something that can never play.
+ * instead of selecting something that can never play. The spatial mix is
+ * skipped, exactly as `auto` skips it: it is a different mix, not a better one.
  */
 export function preferredOfferQuality(offers: readonly QualityOffer[]): AudioQuality {
-  return bestOffer(offers)?.quality ?? DEFAULT_AUDIO_QUALITY
+  return autoOffer(offers)?.quality ?? bestOffer(offers)?.quality ?? DEFAULT_AUDIO_QUALITY
 }
 
 /**

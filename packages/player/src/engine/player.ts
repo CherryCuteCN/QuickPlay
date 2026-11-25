@@ -6,7 +6,7 @@
  * (usually `() => new Audio()`), so the same code runs in tests with a stub.
  */
 
-import type { AudioQuality, QualityOffer } from '@quickplay/providers/quality'
+import type { AudioQuality, QualityOffer, QualityRequest, QualityShortfall } from '@quickplay/providers/quality'
 import {
   audioQualities,
   cycleAudioQuality,
@@ -41,8 +41,12 @@ import { openStream, type StreamHandle } from './stream'
 /** A resolved stream plus what the provider actually served. */
 export interface ResolvedStream {
   url: string
+  /** The rung the request resolved to; `auto` is resolved by the host. */
+  target?: AudioQuality
   /** Level actually delivered. Defaults to the requested level. */
   delivered?: AudioQuality
+  /** Why the stream landed below `target`, null when nothing was lost. */
+  shortfall?: QualityShortfall | null
   /** Platform tier id of the delivered stream (e.g. `hires`), when known. */
   deliveredTierId?: string | null
   bitrateKbps?: number | null
@@ -65,7 +69,7 @@ export interface ResolvedStream {
  * Lives in the host because the credential does: the renderer only ever holds a
  * signed url. Called on every start, every retry, and every quality change.
  */
-export type StreamResolver = (track: PlayerTrack, quality: AudioQuality) => Promise<ResolvedStream | null>
+export type StreamResolver = (track: PlayerTrack, quality: QualityRequest) => Promise<ResolvedStream | null>
 
 export interface PlayerOptions extends Omit<QueueOptions, 'repeat'> {
   /** Builds the audio element. Defaults to `new Audio()` when a DOM exists. */
@@ -91,7 +95,7 @@ export interface PlayerOptions extends Omit<QueueOptions, 'repeat'> {
    * The listener's chosen level. Pass a shared `QualityPreference` to keep one
    * setting across surfaces, or a bare level to start from.
    */
-  quality?: QualityPreference | AudioQuality
+  quality?: QualityPreference | QualityRequest
   /**
    * How playback continues when a track ends. Pass a shared
    * `RepeatPreference` to keep one choice across surfaces, or a bare mode to
@@ -152,10 +156,17 @@ export interface Player {
   /** The level preference object shared with the settings surface. */
   readonly quality: QualityPreference
   /**
-   * Changes the selected level. The current track is re-resolved at the new
-   * level and playback continues from the same position.
+   * Changes the level for **the track that is playing now**.
+   *
+   * Deliberately not a preference write: picking "SQ 无损" in a song's own tier
+   * sheet is a statement about that song, and globalising it made every other
+   * track that has no such master report a permanent downgrade. The settings
+   * page changes the shared preference instead, which every track without an
+   * override follows.
+   *
+   * Pass `auto` to hand the track back to the platform's own ceiling.
    */
-  setQuality(quality: AudioQuality): Promise<void>
+  setQuality(quality: QualityRequest): Promise<void>
   /**
    * Steps to the next level this track can actually play, in a direction.
    *
@@ -234,6 +245,23 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   let duration = 0
   let error: string | null = null
   let outcome: QualityOutcome | null = null
+  /**
+   * A level chosen for the current track only.
+   *
+   * Cleared on every track change. Without it, picking "SQ 无损" from one song's
+   * tier sheet would be written to the shared preference and every later track
+   * without a lossless master would report a downgrade the listener never asked
+   * for.
+   */
+  let trackQualityOverride: QualityRequest | null = null
+  /**
+   * A level chosen while nothing was playing.
+   *
+   * The catalog resolves a stream at a specific level *before* it hands the
+   * track over, so the choice has to survive the gap until `start` can attribute
+   * it to the song it was made for. Consumed once, then forgotten.
+   */
+  let pendingQuality: QualityRequest | null = null
   let destroyed = false
   let retries = 0
   let stream: StreamHandle | null = null
@@ -290,6 +318,21 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       return
     queue.setRepeat(next)
     emit()
+  })
+
+  /**
+   * Follows a preference change from another surface (the settings page).
+   *
+   * Without this, changing the preferred level there only affected the *next*
+   * track, which made the settings row look broken while something was already
+   * playing. A track that carries its own override keeps it — that pick was a
+   * statement about that song, and clobbering it would undo the listener's
+   * explicit choice.
+   */
+  const stopWatchingQuality = quality.subscribe(() => {
+    if (destroyed || !track || trackQualityOverride !== null)
+      return
+    void applyQuality()
   })
 
   const session: MediaSession = createMediaSession({
@@ -396,6 +439,11 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     retries = 0
     cancelRefill()
     track = next
+    // A level picked for the previous song does not follow into the next one:
+    // it was a statement about that track, not a preference. One picked before
+    // anything was playing belongs to this track and is consumed here.
+    trackQualityOverride = pendingQuality
+    pendingQuality = null
     position = 0
     duration = next.duration ?? 0
     outcome = null
@@ -404,7 +452,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     // Everything goes through the resolver: it is the only thing that knows the
     // selected level, and it also hands back what the provider really served.
     const resolved = options.resolve
-      ? await resolveTrack(next, quality.get())
+      ? await resolveTrack(next, requestFor(trackQualityOverride))
       : { url: next.url }
     if (current !== generation)
       return
@@ -428,23 +476,39 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   }
 
   /**
+   * What to ask the host for: this track's override, else the shared preference.
+   *
+   * Resolution order matters. A per-track pick wins for that song only; the
+   * preference is the standing answer for every track that has none, which is
+   * how the settings page governs playback without stamping one song's choice
+   * onto the rest of the queue.
+   */
+  function requestFor(override: QualityRequest | null): QualityRequest {
+    return override ?? quality.get()
+  }
+
+  /**
    * Resolves a stream and records the outcome.
    *
-   * The snapshot must carry both the requested and delivered levels: a provider
-   * that silently capped the request is exactly the case a quality badge exists
-   * to show, so this never assumes they match.
+   * The snapshot must carry both the request and what was delivered: a provider
+   * that capped the request is exactly the case a quality badge exists to show,
+   * so this never assumes they match. `auto` is resolved by the host into a
+   * concrete `target`, which is the rung a "asked for X" message must name.
    */
-  async function resolveTrack(target: PlayerTrack, requested: AudioQuality): Promise<ResolvedStream | null> {
+  async function resolveTrack(target: PlayerTrack, request: QualityRequest): Promise<ResolvedStream | null> {
     if (!options.resolve)
       return { url: target.url }
-    const resolved = await options.resolve(target, requested).catch(() => null)
+    const resolved = await options.resolve(target, request).catch(() => null)
     if (!resolved?.url) {
       outcome = null
       return null
     }
+    const delivered = resolved.delivered ?? (request === 'auto' ? 'standard' : request)
     outcome = {
-      requested,
-      delivered: resolved.delivered ?? requested,
+      requested: request,
+      target: resolved.target ?? delivered,
+      delivered,
+      shortfall: resolved.shortfall ?? null,
       deliveredTierId: resolved.deliveredTierId ?? null,
       bitrateKbps: resolved.bitrateKbps ?? null,
       format: resolved.format ?? null,
@@ -536,7 +600,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     const resumeAt = position
     const target = track
     try {
-      const fresh = await resolveTrack(target, quality.get())
+      const fresh = await resolveTrack(target, requestFor(trackQualityOverride))
       if (current !== generation || destroyed)
         return
       if (!fresh?.url) {
@@ -558,17 +622,35 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   /**
    * Switches level mid-track.
    *
+   * The pick applies to *this* track only: it is stored as an override rather
+   * than written into the shared preference, so the next song plays at whatever
+   * the settings page says instead of inheriting a choice made for another
+   * master.
+   */
+  async function changeQuality(next: QualityRequest): Promise<void> {
+    if (track === null) {
+      // Nothing is playing: remember the pick for the track about to start.
+      pendingQuality = next
+      return
+    }
+    // Compare against what the playing track actually asked for rather than the
+    // shared preference: the preference may already have moved, and reading it
+    // here would mistake a real change for a no-op.
+    if (next === outcome?.requested)
+      return
+    trackQualityOverride = next
+    await applyQuality()
+  }
+
+  /**
+   * Re-resolves the current track at the request in force.
+   *
    * The stream is re-resolved rather than re-buffered at the same url, because
    * a different level is a different file on the provider's side. Playback
    * resumes at the same position and the paused/playing state is preserved, so
    * a listener switching quality does not lose their place or their pause.
    */
-  async function changeQuality(next: AudioQuality): Promise<void> {
-    const before = quality.get()
-    quality.set(next)
-    if (quality.get() === before)
-      return
-    emit()
+  async function applyQuality(): Promise<void> {
     if (!track || !options.resolve)
       return
     const resumeAt = position
@@ -578,7 +660,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     cancelRefill()
     error = null
     setStatus('loading')
-    const resolved = await resolveTrack(track, quality.get())
+    const resolved = await resolveTrack(track, requestFor(trackQualityOverride))
     if (current !== generation || destroyed)
       return
     if (!resolved?.url) {
@@ -630,6 +712,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     releaseStream()
     queue.clear()
     track = null
+    trackQualityOverride = null
     position = 0
     duration = 0
     error = null
@@ -781,9 +864,10 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       // Before the first resolution there is no menu yet, so walk the whole
       // ladder; afterwards only the rungs this track can actually play.
       const rungs = resolveCandidates(outcome)
-      const next = cycleAudioQuality(rungs, quality.get(), step)
+      const current = outcome?.target ?? rungs[0]!
+      const next = cycleAudioQuality(rungs, current, step)
       await changeQuality(next)
-      return quality.get()
+      return next
     },
     getTiers: () => outcome?.tiers ?? [],
     stop,
@@ -793,6 +877,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       cancelRefill()
       stopWatchingVolume()
       stopWatchingRepeat()
+      stopWatchingQuality()
       audio.removeEventListener('timeupdate', onTimeUpdate)
       audio.removeEventListener('loadedmetadata', onLoadedMetadata)
       audio.removeEventListener('playing', onPlaying)

@@ -660,6 +660,16 @@ html.dark.qp-glass .qp-capsule-quality.is-degraded {
   opacity: 0.55;
 }
 
+/* "Follow the platform" sits above the tier list and is always a choice, so it
+   is the one row with a pointer cursor and a rule separating it from the menu
+   it governs. */
+.qp-capsule-auto {
+  flex: none;
+  cursor: pointer;
+  border-bottom: 1px solid var(--ui-border);
+  border-radius: 10px 10px 0 0;
+}
+
 .qp-capsule-tier-copy {
   display: flex;
   min-width: 0;

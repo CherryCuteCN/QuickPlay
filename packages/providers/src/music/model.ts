@@ -7,7 +7,7 @@
 
 import type { Membership } from './membership'
 import type { HighlightPoint } from './highlight'
-import type { AudioQuality, QualityOffer } from './quality'
+import type { AudioQuality, QualityOffer, QualityRequest, QualityShortfall } from './quality'
 
 export const providerIds = ['qqmusic'] as const
 
@@ -26,7 +26,7 @@ export type SearchType = 'song' | 'artist' | 'album' | 'playlist' | 'mv'
  * Every provider maps this onto its own file formats and tier names; the
  * vocabulary and the alias table live in `./quality`.
  */
-export type PlayQuality = AudioQuality
+export type PlayQuality = QualityRequest
 
 export type ArtistSongOrder = 'hot' | 'latest'
 
@@ -220,9 +220,30 @@ export interface Playback {
   provider: ProviderId
   songId: string
   url: string
-  quality: AudioQuality
-  /** Level of the returned stream. Never better than `quality`. */
+  /**
+   * What the caller asked for: a fixed rung, or `auto` for the track's ceiling.
+   *
+   * Echoed verbatim, so a caller reading `quality === 'auto'` knows it never
+   * asked for a specific tier. The rung it resolved to is the engine's target.
+   */
+  quality: PlayQuality
+  /**
+   * The rung the request resolved to.
+   *
+   * `auto` has no rung of its own, so this is where the platform ceiling lands —
+   * the value a "you asked for X, this song tops out at Y" message must name.
+   */
+  target: AudioQuality
+  /** Level of the returned stream. Never better than {@link target}. */
   delivered: AudioQuality
+  /**
+   * Why `delivered` is below the resolved request, or null when nothing was lost.
+   *
+   * `account` is fixable by subscribing; `library` is the ordinary "this song
+   * has no such master"; `mix` means a different mix was served. An `auto`
+   * request never reports one.
+   */
+  shortfall: QualityShortfall | null
   /**
    * Platform tier id of the returned stream, e.g. `hires`.
    *

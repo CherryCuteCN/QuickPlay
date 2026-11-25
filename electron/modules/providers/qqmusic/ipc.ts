@@ -10,7 +10,7 @@
 
 import { ipcMain } from 'electron'
 import {
-  isAudioQuality,
+  isQualityRequest,
   QQMUSIC_CANCEL,
   QQMUSIC_HIGHLIGHT,
   QQMUSIC_PLAY,
@@ -58,9 +58,9 @@ export function installQQMusic(): void {
   ipcMain.handle(QQMUSIC_PLAY, async (_event, rawId: unknown, rawQuality: unknown) => {
     if (typeof rawId !== 'string' || rawId.length === 0 || rawId.length > 128)
       return null
-    // Unknown levels fall back to the default instead of failing the call: a
-    // stale setting from an older build must not stop playback.
-    const quality = isAudioQuality(rawQuality) ? rawQuality : 'standard'
+    // Unknown levels fall back to "follow the platform" instead of failing the
+    // call: a stale setting from an older build must not stop playback.
+    const quality = isQualityRequest(rawQuality) ? rawQuality : 'auto'
     return resolvePlayback(rawId, quality)
   })
 }

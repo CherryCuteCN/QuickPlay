@@ -1,11 +1,13 @@
 // Display helpers for the quality ladder.
 //
 // The ladder, the alias table, and the platform tier shape all live in
-// `@quickplay/providers`; this file only decides how they read on screen. One
-// rule drives all of it: never show a level without saying what it costs, and
-// never offer a tier the account cannot stream as if it were a choice.
+// `@quickplay/providers`; this file only decides how they read on screen. Two
+// rules drive all of it: never show a level without saying what it costs, and
+// never blame the listener for something the catalogue decided — "this song has
+// no master" and "your plan cannot stream the master" are different sentences,
+// and only one of them is worth a warning.
 
-import { audioQualityInfo, type Membership, type QualityOffer } from '@quickplay/providers'
+import { audioQualityInfo, type Membership, type QualityOffer, type QualityShortfall } from '@quickplay/providers'
 import { membershipWeight, tierUnlocked } from './membership'
 
 /** A tier's own line in a picker: its container and, when known, what it delivers. */
@@ -30,9 +32,12 @@ function formatRate(hz: number): string {
 /**
  * What to paint beside a locked tier.
  *
- * Distinguishes "your plan cannot stream this" from "this track has no such
- * master": both leave a row unselectable, but only the first is something a
- * listener can fix by subscribing, and telling them otherwise is a dark pattern.
+ * Four answers that leave a row unselectable for four different reasons:
+ * the platform reported no such file, the platform never said, the plan is too
+ * weak, or the tier exists and the plan covers it yet the provider still
+ * refused. Only the plan ones are the listener's to fix, so only those get a
+ * subscription badge — and "no such file" is only claimed when the platform
+ * actually reported a zero size, never inferred from silence.
  *
  * Returns a key under `player.quality`, which is where both the capsule and the
  * settings page read their quality labels from.
@@ -40,14 +45,63 @@ function formatRate(hz: number): string {
 export function lockedReasonKey(tier: QualityOffer, held: Membership | null | undefined): string | null {
   if (tier.reachable)
     return null
-  if (!tier.available)
+  // The file table explicitly reported no file for this tier: the song simply
+  // has no such master, and no plan changes that.
+  if (tier.declaredBytes === 0)
     return 'player.quality.locked.missing'
-  if (!tierUnlocked(tier, held))
-    return tier.membership === 'svip' ? 'player.quality.locked.svip' : 'player.quality.locked.vip'
-  // Available and the plan covers it, yet the provider refused to sign it: the
-  // master exists but this account still cannot stream it (regional rights, a
-  // purchase-only album). The honest label is "unavailable".
-  return 'player.quality.locked.unavailable'
+  if (tier.available)
+    return tierUnlocked(tier, held) ? 'player.quality.locked.unavailable' : planKey(tier.membership)
+  // The platform never reported a size for this tier. If the account cannot buy
+  // it anyway, the plan is the honest explanation; otherwise the reason is
+  // genuinely unknown and must not be dressed up as either answer.
+  return tierUnlocked(tier, held) ? 'player.quality.locked.unknown' : planKey(tier.membership)
+}
+
+/**
+ * Whether a locked row should still advertise the plan it costs.
+ *
+ * A tier the song does not have is not something a subscription can unlock, so
+ * painting "Super VIP" beside "not on this track" is an offer the platform
+ * cannot honour.
+ */
+export function offersPlan(tier: QualityOffer): boolean {
+  if (tier.membership === 'free')
+    return false
+  return tier.declaredBytes !== 0
+}
+
+function planKey(membership: Membership): string {
+  return membership === 'svip' ? 'player.quality.locked.svip' : 'player.quality.locked.vip'
+}
+
+/**
+ * Whether the stream fell short for a reason the listener can act on.
+ *
+ * A catalogue gap is not a warning: most songs have no tape master, and
+ * amber-flagging every one of them trains the listener to ignore the badge that
+ * exists for the case they *can* fix.
+ */
+export function isActionableShortfall(shortfall: QualityShortfall | null | undefined): boolean {
+  return shortfall === 'account'
+}
+
+/**
+ * The note to show under the tier sheet, or null when nothing needs saying.
+ *
+ * `library` and `mix` are stated plainly and without alarm, because they
+ * describe the song rather than the account.
+ */
+export function shortfallNoteKey(shortfall: QualityShortfall | null | undefined): string | null {
+  switch (shortfall) {
+    case 'account':
+      return 'player.quality.shortfall.account'
+    case 'library':
+      return 'player.quality.shortfall.library'
+    case 'mix':
+      return 'player.quality.shortfall.mix'
+    default:
+      return null
+  }
 }
 
 /**

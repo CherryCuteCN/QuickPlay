@@ -1,6 +1,7 @@
 import type { ThemePreference } from './modules/chrome/contract.js'
 import type { MediaCommandEvent, MediaState } from './modules/media/contract.js'
-import type { AudioQuality, QQMusicAuthStatus, QQMusicHighlight, QQMusicPlayback, QQMusicPollResult, QQMusicQrImage, QQMusicQualityMenu } from './modules/providers/qqmusic/contract.js'
+import type { QQMusicAuthStatus, QQMusicHighlight, QQMusicPlayback, QQMusicPollResult, QQMusicQrImage, QQMusicQualityMenu, QualityRequest } from './modules/providers/qqmusic/contract.js'
+
 import type { DesktopShell } from './modules/shell/contract.js'
 import type { PlayPayload } from '../shared/player.js'
 import type { SearchPage, SearchRequest } from '../shared/search.js'
@@ -36,7 +37,7 @@ export interface QuickPlayDesktop {
       /** The chorus start of one song; null when the platform declares none. */
       highlight: (songId: string) => Promise<QQMusicHighlight | null>
       /** Resolves a time-limited stream url plus the cover the OS panel needs. */
-      play: (songId: string, quality?: AudioQuality) => Promise<QQMusicPlayback | null>
+      play: (songId: string, quality?: QualityRequest) => Promise<QQMusicPlayback | null>
     }
   }
   shortcuts: {

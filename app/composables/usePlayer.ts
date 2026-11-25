@@ -25,7 +25,7 @@ import {
   toTrack,
   volumeTier,
 } from '@quickplay/player'
-import type { AudioQuality, HighlightPoint, Membership, QualityOffer, Song } from '@quickplay/providers'
+import type { AudioQuality, HighlightPoint, Membership, QualityOffer, QualityRequest, Song } from '@quickplay/providers'
 import type { PlayPayload } from '#shared/player'
 import { qualityPreference as sharedQualityPreference } from '~/utils/quality-preference'
 import { repeatPreference as sharedRepeatPreference } from '~/utils/repeat-preference'
@@ -97,8 +97,12 @@ function systemMediaBridge(): SystemMediaBridge | undefined {
  * The engine calls this on every start, retry, and quality change, because
  * signed urls expire. The main process owns the credential and the provider's
  * quality ladder; this only adapts the reply to the engine's shape.
+ *
+ * `auto` travels through untouched: the host is the only side that can see this
+ * song's tier menu, so it is the only side that can say what "the platform's
+ * ceiling" means for this track.
  */
-async function resolveStream(track: PlayerTrack, quality: AudioQuality): Promise<ResolvedStream | null> {
+async function resolveStream(track: PlayerTrack, quality: QualityRequest): Promise<ResolvedStream | null> {
   if (track.provider !== 'qqmusic')
     return null
   const playback = await window.quickplay?.providers.qqmusic.play(track.id, quality)
@@ -106,7 +110,9 @@ async function resolveStream(track: PlayerTrack, quality: AudioQuality): Promise
     return null
   return {
     url: playback.url,
+    target: playback.target,
     delivered: playback.delivered,
+    shortfall: playback.shortfall,
     deliveredTierId: playback.deliveredTierId ?? null,
     bitrateKbps: playback.bitrateKbps,
     format: playback.format,
@@ -141,10 +147,10 @@ export async function playSong(request: PlayRequest): Promise<boolean> {
   if (!playback)
     return false
   const instance = engine()
-  // Keep the engine's preference in step with a per-request override, so a retry
-  // re-resolves at the level that actually started playing.
+  // A per-request override belongs to that request, not to every later track:
+  // the engine keeps it as a track-scoped pick and clears it on the next song.
   if (request.quality && request.quality !== qualityPreference.get())
-    instance.quality.set(request.quality)
+    await instance.setQuality(request.quality)
   const track = toTrack(
     { ...request.song, artwork: request.artwork ?? playback.artwork },
     playback.url,
@@ -254,6 +260,14 @@ export function usePlayer() {
   const tiers = ref<QualityOffer[]>([])
   /** Plan the signed-in account holds; a locked row names what it needs. */
   const accountMembership = ref<Membership>('free')
+  /**
+   * The request in force for the track that is playing.
+   *
+   * Mirrored from the engine's outcome rather than the shared preference: a
+   * level picked in the tier sheet applies to that song only, so reading the
+   * preference here would paint a global choice over a per-track decision.
+   */
+  const request = computed<QualityRequest>(() => state.value.quality?.requested ?? qualityPreference.get())
   let tierTicket = 0
 
   async function refreshTiers(songId: string | null): Promise<void> {
@@ -287,8 +301,15 @@ export function usePlayer() {
 
   return {
     state: readonly(state),
-    /** Selected level; changes take effect on the next track or immediately mid-stream. */
+    /**
+     * The standing preference, as the settings page edits it.
+     *
+     * Playback only falls back to this when the current track has no override
+     * of its own — see {@link request}.
+     */
     quality: qualityPreference,
+    /** The request in force for the current track (`auto` or a fixed rung). */
+    request,
     /** Every tier for the current song, platform names and plans included. */
     tiers: readonly(tiers),
     /** Plan the signed-in account holds, so the picker can label locked rows. */
@@ -300,7 +321,8 @@ export function usePlayer() {
     /** The platform's own name for what is playing ("SQ 无损"). */
     deliveredLabel: computed(() => deliveredLabel(instance.getQuality())),
     play: playSong,
-    setQuality: (quality: AudioQuality) => instance.setQuality(quality),
+    /** Applies to the current track only; the standing preference is untouched. */
+    setQuality: (quality: QualityRequest) => instance.setQuality(quality),
     cycleQuality: (step = 1) => instance.cycleQuality(step),
     toggle: () => instance.toggle(),
     pause: () => instance.pause(),
@@ -363,6 +385,7 @@ function inertPlayer() {
   return {
     state: readonly(shallowRef<PlayerSnapshot>(idleSnapshot())),
     quality: qualityPreference,
+    request: computed<QualityRequest>(() => qualityPreference.get()),
     tiers: readonly(ref<QualityOffer[]>([])),
     accountMembership: readonly(ref<Membership>('free')),
     refreshTiers: async () => {},

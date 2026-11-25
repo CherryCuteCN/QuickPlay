@@ -21,19 +21,38 @@ import {
   audioQualities,
   cycleAudioQuality,
   DEFAULT_AUDIO_QUALITY,
-  isAudioQuality,
+  DEFAULT_QUALITY_REQUEST,
   normalizeAudioQuality,
   reachableQualities,
   type AudioQuality,
   type QualityOffer,
+  type QualityRequest,
+  type QualityShortfall,
 } from '@quickplay/providers/quality'
 
 /** What the engine asked for and what it got back. */
 export interface QualityOutcome {
-  /** Level the listener had selected. */
-  requested: AudioQuality
+  /**
+   * What the listener asked for: a fixed rung, or `auto` for the platform's own
+   * ceiling.
+   *
+   * This is the preference as chosen, not a resolved tier — {@link target} is
+   * where `auto` landed, which is what a "requested X" message must name.
+   */
+  requested: QualityRequest
+  /** The concrete rung `requested` resolved to (equal to it when it was fixed). */
+  target: AudioQuality
   /** Level of the stream that actually arrived. */
   delivered: AudioQuality
+  /**
+   * Why the stream landed below {@link target}, or null when nothing was lost.
+   *
+   * Only `account` is something the listener can act on. `library` is the
+   * ordinary "this song has no such master" that most of the catalogue answers
+   * with, and `mix` means a different mix was served — reporting either as a
+   * warning would blame the listener for the catalogue.
+   */
+  shortfall: QualityShortfall | null
   /**
    * Platform tier id of the delivered stream, e.g. `hires`.
    *
@@ -67,10 +86,14 @@ export interface QualityOutcome {
  */
 export type ResolveQuality = (
   trackId: string,
-  quality: AudioQuality,
+  quality: QualityRequest,
 ) => Promise<{
   url: string
+  /** The rung the request resolved to; `auto` is resolved by the host. */
+  target?: AudioQuality
   delivered: AudioQuality
+  /** Why the stream landed below `target`, null when nothing was lost. */
+  shortfall?: QualityShortfall | null
   /** Platform tier id of the delivered stream, when the provider names one. */
   deliveredTierId?: string | null
   bitrateKbps: number | null
@@ -81,7 +104,7 @@ export type ResolveQuality = (
 
 export interface QualityPreferenceOptions {
   /** Level to start at. Ignored when `storage` has a saved value. */
-  initial?: AudioQuality
+  initial?: QualityRequest
   /** Persists the choice. Defaults to `localStorage` when one exists. */
   storage?: QualityStorage | null
   /** Key the choice is saved under. */
@@ -97,14 +120,22 @@ export interface QualityStorage {
 export const QUALITY_STORAGE_KEY = 'quickplay-audio-quality'
 
 export interface QualityPreference {
-  /** The level playback should ask for. */
-  get(): AudioQuality
-  /** Changes the level. Takes effect on the next resolution, not mid-stream. */
-  set(quality: AudioQuality): void
+  /**
+   * What playback should ask for.
+   *
+   * `auto` (the default) means "this track's own best stereo tier"; anything
+   * else is a fixed rung the listener picked.
+   */
+  get(): QualityRequest
+  /**
+   * Changes the request. Takes effect on the next resolution, or immediately
+   * when it targets the track that is already playing.
+   */
+  set(request: QualityRequest): void
   /** True when the listener picked a level instead of inheriting the default. */
   isExplicit(): boolean
-  /** Subscribes to level changes. Returns an unsubscribe function. */
-  subscribe(listener: (quality: AudioQuality) => void): () => void
+  /** Subscribes to request changes. Returns an unsubscribe function. */
+  subscribe(listener: (request: QualityRequest) => void): () => void
 }
 
 function defaultStorage(): QualityStorage | null {
@@ -120,7 +151,7 @@ function defaultStorage(): QualityStorage | null {
 }
 
 /**
- * Reads the saved level.
+ * Reads the saved request.
  *
  * Anything unrecognised falls back to the default rather than throwing, because
  * this runs during startup and a corrupted value must not break playback.
@@ -128,40 +159,48 @@ function defaultStorage(): QualityStorage | null {
 export function readSavedQuality(
   storage: QualityStorage | null,
   key = QUALITY_STORAGE_KEY,
-): AudioQuality | null {
+): QualityRequest | null {
   if (!storage)
     return null
   try {
-    return normalizeAudioQuality(storage.getItem(key))
+    return normalizeQualityRequest(storage.getItem(key))
   }
   catch {
     return null
   }
 }
 
+/** Resolves any spelling onto a request (`auto` included); null when unknown. */
+export function normalizeQualityRequest(value: unknown): QualityRequest | null {
+  if (value === 'auto')
+    return 'auto'
+  return normalizeAudioQuality(value)
+}
+
 export function createQualityPreference(options: QualityPreferenceOptions = {}): QualityPreference {
   const storage = options.storage === undefined ? defaultStorage() : options.storage
   const key = options.storageKey ?? QUALITY_STORAGE_KEY
   const saved = readSavedQuality(storage, key)
-  let quality: AudioQuality = saved ?? (isAudioQuality(options.initial) ? options.initial : DEFAULT_AUDIO_QUALITY)
-  let explicit = saved !== null || isAudioQuality(options.initial)
-  const listeners = new Set<(quality: AudioQuality) => void>()
+  const initial = normalizeQualityRequest(options.initial)
+  let request: QualityRequest = saved ?? initial ?? DEFAULT_QUALITY_REQUEST
+  let explicit = saved !== null || initial !== null
+  const listeners = new Set<(request: QualityRequest) => void>()
 
   return {
-    get: () => quality,
+    get: () => request,
     set(next) {
-      const normalized = normalizeAudioQuality(next)
-      if (!normalized || normalized === quality)
+      const normalized = normalizeQualityRequest(next)
+      if (!normalized || normalized === request)
         return
-      quality = normalized
+      request = normalized
       explicit = true
       try {
         storage?.setItem(key, normalized)
       }
       catch {
-        // Quota or private mode: the session still uses the new level.
+        // Quota or private mode: the session still uses the new request.
       }
-      for (const listener of listeners) listener(quality)
+      for (const listener of listeners) listener(request)
     },
     isExplicit: () => explicit,
     subscribe(listener) {

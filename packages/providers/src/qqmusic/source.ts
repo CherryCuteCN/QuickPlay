@@ -16,6 +16,7 @@ import type {
   Playback,
   Playlist,
   PlaylistHit,
+  PlayQuality,
   QualityOffers,
   SearchHit,
   SearchQuery,
@@ -27,8 +28,10 @@ import type {
 } from '../music/model'
 import {
   audioQualities,
-  DEFAULT_AUDIO_QUALITY,
+  autoOffer,
+  DEFAULT_QUALITY_REQUEST,
   planAudioQuality,
+  qualityShortfall,
   reachableOffers,
   type AudioQuality,
 } from '../music/quality'
@@ -157,7 +160,7 @@ async function qualities(client: QQMusicClient, id: string): Promise<QualityOffe
   }
 }
 
-async function play(client: QQMusicClient, id: string, quality: AudioQuality = DEFAULT_AUDIO_QUALITY): Promise<Playback | null> {
+async function play(client: QQMusicClient, id: string, quality: PlayQuality = DEFAULT_QUALITY_REQUEST): Promise<Playback | null> {
   const [detail, file] = await Promise.all([
     client.getSongInfo(id).catch(() => null),
     client.getTrackFile(id).catch(() => null),
@@ -168,11 +171,19 @@ async function play(client: QQMusicClient, id: string, quality: AudioQuality = D
   const playable = new Set(reachable.map(offer => offer.quality))
   if (playable.size === 0) return null
 
+  // What to ask for: an explicit rung, or — for `auto` — this track's own best
+  // stereo ceiling. Following the platform is the default because most songs
+  // have no tape master, and a fixed rung would report every one of them as a
+  // downgrade the listener cannot act on.
+  const requested: AudioQuality = quality === 'auto'
+    ? (autoOffer(offers)?.quality ?? reachable[0]!.quality)
+    : quality
+
   // Walk the ladder from the requested rung outward: a free account asking for
   // lossless lands on high/standard, a low request on a lossless-only master
   // still gets audio, and the answer reports what was actually served.
   const available = audioQualities.filter(rung => playable.has(rung))
-  const attempts = planAudioQuality(quality, available)
+  const attempts = planAudioQuality(requested, available)
   for (const rung of attempts) {
     // Each rung maps onto exactly one native tier now, so the offer's own id is
     // the filename to play — SQ, Hi-Res, the master and the spatial mix each
@@ -185,8 +196,12 @@ async function play(client: QQMusicClient, id: string, quality: AudioQuality = D
       provider: PROVIDER,
       songId: id,
       url: option.url,
+      // `quality` echoes the request as asked (`auto` included); `target` is the
+      // rung it resolved to, which is what a shortfall message must name.
       quality,
+      target: requested,
       delivered: rung,
+      shortfall: qualityShortfall(requested, rung, offers),
       deliveredTierId: offer.id,
       bitrateKbps: offer.bitrateKbps,
       format: offer.format,

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import {
   audioQualities,
-  DEFAULT_AUDIO_QUALITY,
   DEFAULT_MEMBERSHIP,
+  DEFAULT_QUALITY_REQUEST,
   providerQualityTiers,
-  type AudioQuality,
   type Membership,
+  type QualityRequest,
   type QualityTier,
 } from '@quickplay/providers'
 import { membershipWeight } from '~/utils/membership'
@@ -16,14 +16,14 @@ definePageMeta({ layout: 'settings' })
 const { t } = useI18n()
 
 /**
- * The rungs, worst to best, as the picker offers them.
+ * Every option this page offers, best first.
  *
- * The chosen level is a *preference*, not a promise: a platform still degrades
- * to what the plan allows, and the capsule reports what actually arrived. That
- * is why this page also lists each platform's tiers with the plan they cost —
- * so "为什么无损没生效" has an answer before the listener asks.
+ * `auto` leads the list because it is the default and the only choice that is
+ * never wrong: it asks for whatever the track and the plan allow. The fixed
+ * rungs below it are for a listener who wants to cap the level — and each of
+ * them honestly reports when a song cannot reach it.
  */
-const rungs = audioQualities
+const requests: QualityRequest[] = ['auto', ...[...audioQualities].reverse()]
 
 const preference = qualityPreference()
 
@@ -31,7 +31,7 @@ const preference = qualityPreference()
 // know. Render the default on the first pass — server and client agree — and
 // swap in the real one after mount.
 const ready = ref(false)
-const selected = ref<AudioQuality>(DEFAULT_AUDIO_QUALITY)
+const selected = ref<QualityRequest>(DEFAULT_QUALITY_REQUEST)
 const membership = ref<Membership>(DEFAULT_MEMBERSHIP)
 const signedIn = ref(false)
 const group = ref<HTMLElement | null>(null)
@@ -81,23 +81,23 @@ onMounted(async () => {
   }
 })
 
-function choose(quality: AudioQuality, focus = false) {
-  selected.value = quality
-  preference.set(quality)
+function choose(request: QualityRequest, focus = false) {
+  selected.value = request
+  preference.set(request)
   if (focus)
-    group.value?.querySelector<HTMLElement>(`[data-quality="${quality}"]`)?.focus()
+    group.value?.querySelector<HTMLElement>(`[data-quality="${request}"]`)?.focus()
 }
 
 function onKey(event: KeyboardEvent) {
-  const index = rungs.indexOf(selected.value)
-  let next: AudioQuality | undefined
+  const index = requests.indexOf(selected.value)
+  let next: QualityRequest | undefined
   if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
     event.preventDefault()
-    next = rungs[(index + 1) % rungs.length]
+    next = requests[(index + 1) % requests.length]
   }
   else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
     event.preventDefault()
-    next = rungs[(index - 1 + rungs.length) % rungs.length]
+    next = requests[(index - 1 + requests.length) % requests.length]
   }
   if (next)
     choose(next, true)
@@ -132,22 +132,22 @@ function onKey(event: KeyboardEvent) {
         @keydown="onKey"
       >
         <button
-          v-for="rung in rungs"
-          :key="rung"
+          v-for="request in requests"
+          :key="request"
           type="button"
           role="radio"
           class="qp-quality-row"
-          :data-quality="rung"
-          :aria-checked="selected === rung"
-          :tabindex="ready && selected === rung ? 0 : -1"
-          @click="choose(rung)"
+          :data-quality="request"
+          :aria-checked="selected === request"
+          :tabindex="ready && selected === request ? 0 : -1"
+          @click="choose(request)"
         >
           <span class="qp-quality-copy">
-            <span class="qp-quality-name">{{ t(`settings.quality.levels.${rung}`) }}</span>
-            <span class="qp-quality-detail">{{ t(`settings.quality.rungs.${rung}`) }}</span>
+            <span class="qp-quality-name">{{ t(`settings.quality.levels.${request}`) }}</span>
+            <span class="qp-quality-detail">{{ t(`settings.quality.rungs.${request}`) }}</span>
           </span>
           <UIcon
-            v-if="ready && selected === rung"
+            v-if="ready && selected === request"
             name="i-lucide-check"
             class="size-4 shrink-0 text-primary"
             aria-hidden="true"

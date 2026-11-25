@@ -360,15 +360,19 @@ export function qualityOffers(
     const option = options.find(entry => entry.quality === tier.id)
     const size = sizes?.[tier.id] ?? null
     const served = typeof option?.url === 'string' && option.url.length > 0
-    // The file table is the authority on what the master carries: a tier it does
-    // not report (> 0) is one this track has no file for. The vkey probe alone
-    // can never prove absence — it only proves the account may not stream — so
-    // `served` always wins.
+    // The file table is the authority on what the master carries: a tier it
+    // reports as 0 is one this track has no file for. The vkey probe alone can
+    // never prove absence — it only proves the account may not stream — so
+    // `served` always wins. `size === null` is "nobody told us", which is
+    // deliberately *not* treated as absence.
     const listed = size !== null && size > 0
     return {
       ...tier,
       available: served || listed,
       reachable: served,
+      // Kept three-state so a picker can say "unknown" instead of claiming the
+      // song has no such master when the platform simply never answered.
+      declaredBytes: size,
     }
   })
 }
