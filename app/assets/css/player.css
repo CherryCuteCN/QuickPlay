@@ -227,18 +227,21 @@ html.dark.qp-glass .qp-capsule-cover {
   gap: 2px;
 }
 
-/* Title and source share the loud line; artist and clock share the quiet one.
-   Mixing all four on one line was what squeezed the artist to nothing — the
-   clock and the platform chip are fixed-width and win that fight every time. */
+/* The loud line is the title plus its tags, kept as one left-aligned group.
+   The title must not grow: a flex-grow here shoves the tags to the far edge of
+   the column, which is what left "Baby" stranded and the source chip floating
+   in the middle of the pill. It still shrinks, so a long title ellipsizes
+   before a tag does. */
 .qp-capsule-headline {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  overflow: hidden;
 }
 
 .qp-capsule-title {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   color: var(--ui-text-highlighted, #1c1c1e);
@@ -248,6 +251,15 @@ html.dark.qp-glass .qp-capsule-cover {
   line-height: 19px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Source and delivered level, same height so they read as one pair of tags
+   rather than a badge and a button that happened to sit nearby. */
+.qp-capsule-tags {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
 }
 
 .qp-capsule-meta {
@@ -292,16 +304,15 @@ html.dark.qp-glass .qp-capsule-cover {
   min-width: 0;
   flex: none;
   align-items: center;
-  gap: 4px;
-  margin-inline-start: 1px;
-  padding: 0 6px 0 4px;
+  gap: 3px;
+  padding: 0 7px 0 4px;
   border-radius: 999px;
   background: var(--qp-chip);
   color: var(--ui-text-muted);
   font-size: 10.5px;
-  font-weight: 550;
+  font-weight: 600;
   letter-spacing: 0;
-  line-height: 17px;
+  line-height: 18px;
 }
 
 /* A platform with a long name truncates inside its own pill rather than eating
@@ -427,38 +438,28 @@ html.dark.qp-glass .qp-capsule-cover {
 
 /* ---- quality ------------------------------------------------------------- */
 
-/* The delivered level, at the head of the transport cluster.
+/* The delivered level, paired with the source tag.
    It carries only the canonical rung ("Lossless"), which is short in every
-   locale, so it sizes to its text instead of being a fixed disc; the platform's
-   own tier string lives in the sheet. It stays a quiet chip until the pointer
-   arrives, because the pill's primary action is the play button. */
+   locale; the platform's own tier string lives in the sheet. Same metrics as
+   the source tag so the pair aligns, and quiet until the pointer arrives —
+   the pill's primary action is still the play button. */
 .qp-capsule-quality {
   display: inline-flex;
   flex: none;
   align-items: center;
-  padding: 0 8px;
+  padding: 0 7px;
   border: 0;
   border-radius: 999px;
   background: var(--qp-chip);
   color: var(--ui-text-muted);
   font: inherit;
   font-size: 10.5px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.01em;
-  line-height: 20px;
+  line-height: 18px;
   white-space: nowrap;
   cursor: default;
   transition: background-color 140ms ease, color 140ms ease;
-}
-
-/* A hairline between the level chip and the transport keys, so the chip is read
-   as track metadata rather than a fourth button. */
-.qp-capsule-divider {
-  width: 1px;
-  height: 14px;
-  flex: none;
-  margin-inline: 5px;
-  background: var(--ui-border);
 }
 
 .qp-capsule-quality:hover {

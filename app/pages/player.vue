@@ -73,8 +73,8 @@ const outcome = computed(() => state.value.quality)
  *
  * The capsule names the canonical rung ("Lossless"), not the platform's own tier
  * string ("SQ 无损 FLAC"): that string belongs in the sheet, where there is room
- * to list every tier beside its bitrate and plan. On the pill it is just noise
- * competing with the artist, so the chip stays as short as the level allows.
+ * to list every tier beside its bitrate and plan. On the pill the chip sits
+ * beside the source tag, so it stays as short as the level allows.
  */
 const qualityBadge = computed(() => {
   const live = outcome.value
@@ -417,14 +417,26 @@ onScopeDispose(() => {
         <span class="qp-capsule-copy">
           <span class="qp-capsule-headline">
             <span class="qp-capsule-title">{{ title }}</span>
-            <!-- The source sits with the title, not on the meta line: it is part
-                 of the track's identity, and keeping it there leaves the meta
-                 line to the artist and the clock alone. -->
-            <span v-if="providerLabel" class="qp-capsule-badge">
-              <span class="qp-capsule-mark" aria-hidden="true">
-                <QQIcon v-if="provider === 'qqmusic'" />
+            <!-- Source and level are one cluster, hugging the title. Pushing
+                 either of them toward the transport made a short title look
+                 stranded and turned the level chip into a stray button. -->
+            <span v-if="hasTrack" class="qp-capsule-tags">
+              <span v-if="providerLabel" class="qp-capsule-badge">
+                <span class="qp-capsule-mark" aria-hidden="true">
+                  <QQIcon v-if="provider === 'qqmusic'" />
+                </span>
+                <span>{{ providerLabel }}</span>
               </span>
-              <span>{{ providerLabel }}</span>
+              <button
+                type="button"
+                class="qp-capsule-quality"
+                :class="qualityBadge?.degraded ? 'is-degraded' : ''"
+                :aria-label="t('player.quality.open')"
+                :aria-expanded="sheetOpen"
+                @click="toggleSheet"
+              >
+                {{ currentLabel }}
+              </button>
             </span>
           </span>
           <span class="qp-capsule-meta">
@@ -439,23 +451,6 @@ onScopeDispose(() => {
         </span>
 
         <span class="qp-capsule-controls">
-          <!-- The delivered level. It is a button because that is where the tier
-               menu lives: the badge already names the current stream, so it is
-               the most obvious place to change it. The hairline keeps it out of
-               the transport cluster — without it the chip reads as a fourth
-               playback key. -->
-          <button
-            v-if="hasTrack"
-            type="button"
-            class="qp-capsule-quality"
-            :class="qualityBadge?.degraded ? 'is-degraded' : ''"
-            :aria-label="t('player.quality.open')"
-            :aria-expanded="sheetOpen"
-            @click="toggleSheet"
-          >
-            {{ currentLabel }}
-          </button>
-          <span v-if="hasTrack" class="qp-capsule-divider" aria-hidden="true" />
           <button
             type="button"
             class="qp-capsule-button"

@@ -32,11 +32,10 @@ import { attachCapsule, heldWindow, webPreferences } from './registry.js'
  *  12px row padding + 44px cover + 22px bottom lane for the seek bar, plus a few
  *  px of slack. The paddings are in `app/assets/css/player.css`.
  *
- *  Width is set by the copy column, not the artwork: the transport cluster and
- *  the quality chip take a fixed ~210px, so a 420px pill left the meta line
- *  ~110px — barely the clock, and the artist name was truncated away entirely.
- *  540px leaves the artist a readable run and still reads as a capsule rather
- *  than a bar. */
+ *  Width is set by the copy column, not the artwork: the transport cluster is a
+ *  fixed ~130px, and the source and level tags share the title line. A 420px
+ *  pill left the artist line barely the clock. 540px leaves that line a
+ *  readable run and still reads as a capsule rather than a bar. */
 const CAPSULE_WIDTH = 540
 const CAPSULE_HEIGHT = 84
 /**
