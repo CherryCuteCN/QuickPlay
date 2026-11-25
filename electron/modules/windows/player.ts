@@ -30,8 +30,14 @@ import { attachCapsule, heldWindow, webPreferences } from './registry.js'
 /** The pill's size. The window is exactly this, so no transparent gutter can
  *  swallow clicks meant for the Dock or the app behind it. Height = 2px border +
  *  12px row padding + 44px cover + 22px bottom lane for the seek bar, plus a few
- *  px of slack. The paddings are in `app/assets/css/player.css`. */
-const CAPSULE_WIDTH = 420
+ *  px of slack. The paddings are in `app/assets/css/player.css`.
+ *
+ *  Width is set by the copy column, not the artwork: the transport cluster and
+ *  the quality chip take a fixed ~210px, so a 420px pill left the meta line
+ *  ~110px — barely the clock, and the artist name was truncated away entirely.
+ *  540px leaves the artist a readable run and still reads as a capsule rather
+ *  than a bar. */
+const CAPSULE_WIDTH = 540
 const CAPSULE_HEIGHT = 84
 /**
  * How tall the capsule may become with the quality sheet open.
@@ -321,7 +327,9 @@ function resizeCapsule(win: BrowserWindow, requested: number): void {
 function place(win: BrowserWindow): void {
   const cursor = screen.getCursorScreenPoint()
   const area = screen.getDisplayNearestPoint(cursor).workArea
-  const width = CAPSULE_WIDTH
+  // The pill is wider than the search palette so the meta line can breathe, but
+  // a narrow display still gets to keep its margins: shrink rather than overflow.
+  const width = Math.min(CAPSULE_WIDTH, Math.max(320, area.width - EDGE_MARGIN * 2))
   const height = CAPSULE_HEIGHT
   const x = Math.round(area.x + (area.width - width) / 2)
   const y = Math.round(area.y + area.height - height - EDGE_MARGIN)

@@ -70,17 +70,19 @@ const outcome = computed(() => state.value.quality)
  * account that selected lossless is hearing 320 kbps, and the badge has to say
  * so. When the delivered rung is below the request the badge carries a warning
  * tone instead of pretending the setting took effect.
+ *
+ * The capsule names the canonical rung ("Lossless"), not the platform's own tier
+ * string ("SQ 无损 FLAC"): that string belongs in the sheet, where there is room
+ * to list every tier beside its bitrate and plan. On the pill it is just noise
+ * competing with the artist, so the chip stays as short as the level allows.
  */
 const qualityBadge = computed(() => {
   const live = outcome.value
   if (!live)
     return null
-  const tier = live.tiers.find(entry => entry.quality === live.delivered)
-  const degraded = compareAudioQuality(live.delivered, live.requested) < 0
   return {
-    label: tier?.label ?? t(`player.quality.levels.${live.delivered}`),
-    detail: tier ? tierDetail(tier) : '',
-    degraded,
+    label: t(`player.quality.levels.${live.delivered}`),
+    degraded: compareAudioQuality(live.delivered, live.requested) < 0,
   }
 })
 
@@ -413,7 +415,18 @@ onScopeDispose(() => {
         </span>
 
         <span class="qp-capsule-copy">
-          <span class="qp-capsule-title">{{ title }}</span>
+          <span class="qp-capsule-headline">
+            <span class="qp-capsule-title">{{ title }}</span>
+            <!-- The source sits with the title, not on the meta line: it is part
+                 of the track's identity, and keeping it there leaves the meta
+                 line to the artist and the clock alone. -->
+            <span v-if="providerLabel" class="qp-capsule-badge">
+              <span class="qp-capsule-mark" aria-hidden="true">
+                <QQIcon v-if="provider === 'qqmusic'" />
+              </span>
+              <span>{{ providerLabel }}</span>
+            </span>
+          </span>
           <span class="qp-capsule-meta">
             <span class="qp-capsule-artist">{{ statusText }}</span>
             <!-- The clock belongs with the track text: the seek bar stays a bare
@@ -422,32 +435,27 @@ onScopeDispose(() => {
               <span class="qp-capsule-sep" aria-hidden="true">·</span>
               <span class="qp-capsule-clock">{{ elapsed }} / {{ total }}</span>
             </template>
-            <!-- A badge, not another "·"-separated item: the platform reads at a
-                 glance instead of turning the meta line into a word run. -->
-            <span v-if="providerLabel" class="qp-capsule-badge">
-              <span class="qp-capsule-mark" aria-hidden="true">
-                <QQIcon v-if="provider === 'qqmusic'" />
-              </span>
-              <span>{{ providerLabel }}</span>
-            </span>
           </span>
         </span>
 
         <span class="qp-capsule-controls">
           <!-- The delivered level. It is a button because that is where the tier
                menu lives: the badge already names the current stream, so it is
-               the most obvious place to change it. -->
+               the most obvious place to change it. The hairline keeps it out of
+               the transport cluster — without it the chip reads as a fourth
+               playback key. -->
           <button
+            v-if="hasTrack"
             type="button"
             class="qp-capsule-quality"
             :class="qualityBadge?.degraded ? 'is-degraded' : ''"
             :aria-label="t('player.quality.open')"
             :aria-expanded="sheetOpen"
-            :disabled="!hasTrack"
             @click="toggleSheet"
           >
             {{ currentLabel }}
           </button>
+          <span v-if="hasTrack" class="qp-capsule-divider" aria-hidden="true" />
           <button
             type="button"
             class="qp-capsule-button"

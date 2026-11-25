@@ -227,7 +227,19 @@ html.dark.qp-glass .qp-capsule-cover {
   gap: 2px;
 }
 
+/* Title and source share the loud line; artist and clock share the quiet one.
+   Mixing all four on one line was what squeezed the artist to nothing — the
+   clock and the platform chip are fixed-width and win that fight every time. */
+.qp-capsule-headline {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
 .qp-capsule-title {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   color: var(--ui-text-highlighted, #1c1c1e);
   font-size: 14px;
@@ -250,14 +262,16 @@ html.dark.qp-glass .qp-capsule-cover {
 }
 
 .qp-capsule-artist {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* The separator, the clock, and the badge never truncate: losing them would
-   leave a stray middot or half a logo at the end of a long artist name. */
+/* The separator and the clock never truncate: losing them would leave a stray
+   middot at the end of a long artist name. The artist is the one thing on the
+   line that gives way, because it is the only part that can. */
 .qp-capsule-sep {
   flex: none;
   opacity: 0.4;
@@ -274,6 +288,8 @@ html.dark.qp-glass .qp-capsule-cover {
    surface instead of punching a coloured patch into it. */
 .qp-capsule-badge {
   display: inline-flex;
+  max-width: 96px;
+  min-width: 0;
   flex: none;
   align-items: center;
   gap: 4px;
@@ -286,6 +302,14 @@ html.dark.qp-glass .qp-capsule-cover {
   font-weight: 550;
   letter-spacing: 0;
   line-height: 17px;
+}
+
+/* A platform with a long name truncates inside its own pill rather than eating
+   the title's width. */
+.qp-capsule-badge > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .qp-capsule-mark {
@@ -403,16 +427,15 @@ html.dark.qp-glass .qp-capsule-cover {
 
 /* ---- quality ------------------------------------------------------------- */
 
-/* The delivered level, next to the transport controls.
-   It carries the platform's own tier name ("SQ 无损"), so it has to size to its
-   text rather than being a fixed disc — but it stays a quiet chip until the
-   pointer arrives, because the pill's primary action is the play button. */
+/* The delivered level, at the head of the transport cluster.
+   It carries only the canonical rung ("Lossless"), which is short in every
+   locale, so it sizes to its text instead of being a fixed disc; the platform's
+   own tier string lives in the sheet. It stays a quiet chip until the pointer
+   arrives, because the pill's primary action is the play button. */
 .qp-capsule-quality {
   display: inline-flex;
-  max-width: 84px;
   flex: none;
   align-items: center;
-  overflow: hidden;
   padding: 0 8px;
   border: 0;
   border-radius: 999px;
@@ -423,19 +446,24 @@ html.dark.qp-glass .qp-capsule-cover {
   font-weight: 650;
   letter-spacing: 0.01em;
   line-height: 20px;
-  text-overflow: ellipsis;
   white-space: nowrap;
   cursor: default;
   transition: background-color 140ms ease, color 140ms ease;
 }
 
-.qp-capsule-quality:hover:not(:disabled) {
-  background: var(--qp-chip-hover);
-  color: var(--ui-text-highlighted, #1c1c1e);
+/* A hairline between the level chip and the transport keys, so the chip is read
+   as track metadata rather than a fourth button. */
+.qp-capsule-divider {
+  width: 1px;
+  height: 14px;
+  flex: none;
+  margin-inline: 5px;
+  background: var(--ui-border);
 }
 
-.qp-capsule-quality:disabled {
-  opacity: 0.3;
+.qp-capsule-quality:hover {
+  background: var(--qp-chip-hover);
+  color: var(--ui-text-highlighted, #1c1c1e);
 }
 
 .qp-capsule-quality:focus-visible {
