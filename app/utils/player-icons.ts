@@ -8,6 +8,11 @@ export const playerIcons = [
   'i-lucide-skip-forward',
   'i-lucide-music',
   'i-lucide-x',
+  // The quality control: a gauge button, a locked row, and the plan badges.
+  'i-lucide-audio-lines',
+  'i-lucide-lock',
+  'i-lucide-crown',
+  'i-lucide-check',
 ] as const
 
 export function playerBundleIcons(): string[] {

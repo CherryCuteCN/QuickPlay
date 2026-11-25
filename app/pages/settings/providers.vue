@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { providers } from '@quickplay/providers'
+import { providers, type Membership } from '@quickplay/providers'
 
 definePageMeta({ layout: 'settings' })
 
@@ -13,9 +13,10 @@ const revoking = ref(false)
 const confirmRevoke = ref(false)
 const qrUrl = ref('')
 const phase = ref<Phase>('idle')
-const status = ref<{ signedIn: boolean, nickname: string | null }>({
+const status = ref<{ signedIn: boolean, nickname: string | null, membership: Membership }>({
   signedIn: false,
   nickname: null,
+  membership: 'free',
 })
 const dialogEl = ref<HTMLElement | null>(null)
 const revokeEl = ref<HTMLElement | HTMLElement[] | null>(null)
@@ -31,8 +32,12 @@ const accountName = computed(() => {
 const accountMeta = computed(() => {
   if (!signedIn.value)
     return t('settings.providers.qqmusic.summary')
+  // The plan is part of the account line, not a separate row: it is the reason
+  // some quality tiers stay locked, and it belongs where the account is named.
+  if (status.value.membership !== 'free')
+    return `${status.value.nickname ?? t('settings.providers.qqmusic.signedIn')} · ${t(`settings.quality.plans.${status.value.membership}`)}`
   if (status.value.nickname)
-    return t('settings.providers.qqmusic.name')
+    return `${status.value.nickname} · ${t('settings.quality.plans.free')}`
   return t('settings.providers.qqmusic.signedIn')
 })
 const canRefresh = computed(() => phase.value === 'expired' || phase.value === 'refused' || phase.value === 'error')
@@ -79,10 +84,15 @@ async function follow(current: number) {
     phase.value = result.event
     if (result.event === 'done') {
       token += 1
-      status.value = { signedIn: true, nickname: result.nickname }
       open.value = false
       qrUrl.value = ''
       phase.value = 'idle'
+      // Re-read the whole status rather than assuming `free`: the account that
+      // just signed in may well hold a plan, and the quality page depends on it.
+      const api = window.quickplay?.providers.qqmusic
+      status.value = api
+        ? await api.status()
+        : { signedIn: true, nickname: result.nickname, membership: 'free' }
       return
     }
     if (result.event === 'expired' || result.event === 'refused')
@@ -136,7 +146,7 @@ async function revoke() {
   revoking.value = true
   try {
     await api.revoke()
-    status.value = { signedIn: false, nickname: null }
+    status.value = { signedIn: false, nickname: null, membership: 'free' }
     confirmRevoke.value = false
   }
   finally {
@@ -230,7 +240,17 @@ onBeforeUnmount(() => {
             <QQIcon />
           </span>
           <span class="qp-provider-copy">
-            <span class="qp-provider-name">{{ accountName }}</span>
+            <span class="qp-provider-name">
+              {{ accountName }}
+              <span
+                v-if="signedIn && status.membership !== 'free'"
+                class="qp-provider-plan"
+                :data-plan="status.membership"
+              >
+                <UIcon name="i-lucide-crown" class="size-3" aria-hidden="true" />
+                {{ t(`settings.quality.plans.${status.membership}`) }}
+              </span>
+            </span>
             <span class="qp-provider-meta">
               <UIcon
                 v-if="signedIn"
@@ -364,6 +384,42 @@ onBeforeUnmount(() => {
   color: var(--ui-text-highlighted);
   font-size: 15px;
   font-weight: 600;
+}
+
+/* The plan rides on the account name: it is the reason a quality tier stays
+   locked, so it belongs where the account is named rather than in a separate
+   row a listener would have to go looking for. */
+.qp-provider-plan {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-start: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+
+.qp-provider-plan[data-plan='vip'] {
+  background: rgb(176 122 32 / 16%);
+  color: rgb(140 90 12);
+}
+
+.qp-provider-plan[data-plan='svip'] {
+  background: rgb(120 80 200 / 16%);
+  color: rgb(94 56 168);
+}
+
+.dark .qp-provider-plan[data-plan='vip'] {
+  background: rgb(244 196 108 / 16%);
+  color: rgb(244 208 140);
+}
+
+.dark .qp-provider-plan[data-plan='svip'] {
+  background: rgb(186 156 255 / 18%);
+  color: rgb(198 176 255);
 }
 
 .qp-provider-meta {

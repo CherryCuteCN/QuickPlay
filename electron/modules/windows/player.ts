@@ -16,7 +16,15 @@
 import { app, BrowserWindow, ipcMain, screen, type WebContents } from 'electron'
 import { isPlayPayload, type PlayPayload } from '../../../shared/player.js'
 import { loadRenderer } from '../host/load.js'
-import { PLAYER_HIDDEN, PLAYER_HIDE, PLAYER_PLAY, PLAYER_READY, PLAYER_SHOWN, PLAYER_TRACK } from '../player/contract.js'
+import {
+  PLAYER_HIDDEN,
+  PLAYER_HIDE,
+  PLAYER_PLAY,
+  PLAYER_READY,
+  PLAYER_RESIZE,
+  PLAYER_SHOWN,
+  PLAYER_TRACK,
+} from '../player/contract.js'
 import { attachCapsule, heldWindow, webPreferences } from './registry.js'
 
 /** The pill's size. The window is exactly this, so no transparent gutter can
@@ -25,6 +33,14 @@ import { attachCapsule, heldWindow, webPreferences } from './registry.js'
  *  px of slack. The paddings are in `app/assets/css/player.css`. */
 const CAPSULE_WIDTH = 420
 const CAPSULE_HEIGHT = 84
+/**
+ * How tall the capsule may become with the quality sheet open.
+ *
+ * The sheet lists every platform tier (QQ ships four), so it needs real room;
+ * the cap keeps the pill from covering the Dock or the app behind it on a short
+ * display.
+ */
+const CAPSULE_SHEET_HEIGHT = 300
 /** Breathing room between the pill and the work-area edge. */
 const EDGE_MARGIN = 14
 /** Must match the exit tween in `app/pages/player.vue`. */
@@ -95,6 +111,15 @@ export function installPlayer(): void {
       return
     concealPlayerWindow()
   })
+
+  ipcMain.on(PLAYER_RESIZE, (event, raw: unknown) => {
+    if (!isPlayerContents(event.sender) || typeof raw !== 'number' || !Number.isFinite(raw))
+      return
+    const win = heldWindow('player')
+    if (!win || win.isDestroyed() || !win.isVisible())
+      return
+    resizeCapsule(win, raw)
+  })
 }
 
 /** The shortcut's entry point: show the capsule, or hide it when it is up. */
@@ -143,6 +168,12 @@ function finishHide(win: BrowserWindow): void {
   win.hide()
   // A hidden topmost window can still paint over the lock screen on macOS.
   win.setAlwaysOnTop(false)
+  // Collapse back to the pill. The page closes its tier sheet on the exit cue,
+  // but a renderer that stopped painting before it could report a height would
+  // otherwise reopen as a tall empty window.
+  const bounds = win.getContentBounds()
+  if (bounds.height !== CAPSULE_HEIGHT)
+    win.setContentBounds({ ...bounds, height: CAPSULE_HEIGHT }, false)
 }
 
 /** Stops a running exit tween's hide. Returns true when one was in flight. */
@@ -262,6 +293,28 @@ function sendTrack(win: BrowserWindow): void {
   if (!current || win.isDestroyed() || win.webContents.isDestroyed())
     return
   win.webContents.send(PLAYER_TRACK, current)
+}
+
+/**
+ * Grows or shrinks the capsule for the tier sheet.
+ *
+ * The window is the pill, so the sheet cannot overflow it. The height is
+ * clamped to both the sheet cap and the display, and the bottom edge stays put:
+ * the pill is anchored to the Dock, so growing upward is the only direction that
+ * does not make it jump between the closed and open states.
+ */
+function resizeCapsule(win: BrowserWindow, requested: number): void {
+  const bounds = win.getContentBounds()
+  const area = screen.getDisplayMatching(bounds).workArea
+  const maxHeight = Math.max(CAPSULE_HEIGHT, Math.min(CAPSULE_SHEET_HEIGHT, area.height - EDGE_MARGIN * 2))
+  const height = Math.round(Math.min(Math.max(CAPSULE_HEIGHT, requested), maxHeight))
+  if (height === bounds.height)
+    return
+  // Keep the bottom edge where it is, so the pill grows toward the top of the
+  // screen instead of sliding down over the Dock.
+  const bottom = bounds.y + bounds.height
+  const y = Math.max(area.y, bottom - height)
+  win.setContentBounds({ ...bounds, y, height }, false)
 }
 
 /** Bottom centre of the display under the pointer, clear of the Dock or taskbar. */

@@ -7,13 +7,15 @@
  *
  * Quality lives here too: the selected level is shared across windows through
  * `localStorage`, the engine re-resolves through it on every start and retry,
- * and the snapshot reports what the provider actually delivered.
+ * and the snapshot reports what the provider actually delivered — including the
+ * platform's own tier menu, which is what the capsule's picker renders.
  */
 
 import {
   artworkUrl,
   createPlayer,
-  createQualityPreference,
+  deliveredLabel,
+  selectableQualities,
   type Player,
   type PlayerSnapshot,
   type PlayerTrack,
@@ -21,8 +23,9 @@ import {
   type SystemMediaBridge,
   toTrack,
 } from '@quickplay/player'
-import type { AudioQuality, Song } from '@quickplay/providers'
+import type { AudioQuality, Membership, QualityOffer, Song } from '@quickplay/providers'
 import type { PlayPayload } from '#shared/player'
+import { qualityPreference as sharedQualityPreference } from '~/utils/quality-preference'
 
 export interface PlayRequest {
   song: Song
@@ -34,8 +37,12 @@ export interface PlayRequest {
 
 let player: Player | null = null
 
-/** One preference instance, so the settings page and the engine never diverge. */
-const qualityPreference = createQualityPreference()
+/**
+ * One preference instance for the whole renderer, so the settings page and the
+ * engine never diverge — changing the level in settings has to affect the
+ * stream that is already playing.
+ */
+const qualityPreference = sharedQualityPreference()
 
 /** The desktop bridge, present in Electron and absent in a plain browser tab. */
 function systemMediaBridge(): SystemMediaBridge | undefined {
@@ -71,6 +78,7 @@ async function resolveStream(track: PlayerTrack, quality: AudioQuality): Promise
     bitrateKbps: playback.bitrateKbps,
     format: playback.format,
     available: playback.available,
+    tiers: playback.tiers,
   }
 }
 
@@ -141,6 +149,25 @@ export async function playTrackPayload(request: PlayPayload): Promise<boolean> {
   return true
 }
 
+/**
+ * The platform's tier menu for one song, before playback starts.
+ *
+ * The capsule asks this as soon as a track arrives so the picker can show every
+ * tier — including the ones this account cannot stream, with the plan each one
+ * costs — instead of only revealing the menu after the first resolution.
+ *
+ * The plan behind the signed-in account comes back with it, because a locked
+ * row has to name the plan it needs and the renderer has no other way to know
+ * which plan the account already holds.
+ */
+export async function loadQualities(songId: string): Promise<{ tiers: QualityOffer[], membership: Membership }> {
+  const bridge = window.quickplay
+  if (!bridge)
+    return { tiers: [], membership: 'free' }
+  const menu = await bridge.providers.qqmusic.qualities(songId)
+  return { tiers: menu?.tiers ?? [], membership: menu?.accountMembership ?? 'free' }
+}
+
 export function usePlayer() {
   if (!import.meta.client)
     return inertPlayer()
@@ -151,12 +178,58 @@ export function usePlayer() {
     state.value = next
   })
 
+  /** Tiers for the current song: the resolution's menu, else the last probe. */
+  const tiers = ref<QualityOffer[]>([])
+  /** Plan the signed-in account holds; a locked row names what it needs. */
+  const accountMembership = ref<Membership>('free')
+  let tierTicket = 0
+
+  async function refreshTiers(songId: string | null): Promise<void> {
+    const ticket = ++tierTicket
+    if (!songId) {
+      tiers.value = []
+      return
+    }
+    // The engine already has a menu once it has resolved; it is authoritative
+    // because it reflects what the provider really served.
+    const resolved = instance.getQuality()?.tiers ?? []
+    if (resolved.length > 0) {
+      tiers.value = resolved
+      return
+    }
+    const probed = await loadQualities(songId).catch(() => ({ tiers: [], membership: 'free' as const }))
+    if (ticket !== tierTicket)
+      return
+    tiers.value = probed.tiers
+    accountMembership.value = probed.membership
+  }
+
+  instance.subscribe((next) => {
+    const resolved = next.quality?.tiers ?? []
+    if (resolved.length > 0) tiers.value = resolved
+    if (next.activeId === null) {
+      tierTicket += 1
+      tiers.value = []
+    }
+  })
+
   return {
     state: readonly(state),
     /** Selected level; changes take effect on the next track or immediately mid-stream. */
     quality: qualityPreference,
+    /** Every tier for the current song, platform names and plans included. */
+    tiers: readonly(tiers),
+    /** Plan the signed-in account holds, so the picker can label locked rows. */
+    accountMembership: readonly(accountMembership),
+    /** Re-probes the platform menu for a song (on track change). */
+    refreshTiers,
+    /** Levels a picker may offer, best first. */
+    selectable: computed(() => selectableQualities(tiers.value)),
+    /** The platform's own name for what is playing ("SQ 无损"). */
+    deliveredLabel: computed(() => deliveredLabel(instance.getQuality())),
     play: playSong,
     setQuality: (quality: AudioQuality) => instance.setQuality(quality),
+    cycleQuality: (step = 1) => instance.cycleQuality(step),
     toggle: () => instance.toggle(),
     pause: () => instance.pause(),
     resume: () => instance.resume(),
@@ -197,8 +270,14 @@ function inertPlayer() {
   return {
     state: readonly(shallowRef<PlayerSnapshot>(idleSnapshot())),
     quality: qualityPreference,
+    tiers: readonly(ref<QualityOffer[]>([])),
+    accountMembership: readonly(ref<Membership>('free')),
+    refreshTiers: async () => {},
+    selectable: computed(() => [] as AudioQuality[]),
+    deliveredLabel: computed(() => null),
     play: async () => false,
     setQuality: async () => {},
+    cycleQuality: async () => 'standard' as AudioQuality,
     toggle: async () => {},
     pause: () => {},
     resume: async () => {},

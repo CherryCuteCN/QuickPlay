@@ -1,6 +1,14 @@
 import { ipcRenderer } from 'electron'
 import type { PlayPayload } from '../../../shared/player.js'
-import { PLAYER_HIDE, PLAYER_HIDDEN, PLAYER_PLAY, PLAYER_READY, PLAYER_SHOWN, PLAYER_TRACK } from './contract.js'
+import {
+  PLAYER_HIDE,
+  PLAYER_HIDDEN,
+  PLAYER_PLAY,
+  PLAYER_READY,
+  PLAYER_RESIZE,
+  PLAYER_SHOWN,
+  PLAYER_TRACK,
+} from './contract.js'
 
 function subscribe(channel: string, listener: () => void): () => void {
   const wrapped = (): void => {
@@ -24,6 +32,7 @@ export function installPlayerPreload(): {
   play: (payload: PlayPayload) => void
   hide: () => void
   ready: () => void
+  resize: (height: number) => void
   onTrack: (listener: (payload: PlayPayload) => void) => () => void
   onShown: (listener: () => void) => () => void
   onHidden: (listener: () => void) => () => void
@@ -37,6 +46,9 @@ export function installPlayerPreload(): {
     },
     ready(): void {
       ipcRenderer.send(PLAYER_READY)
+    },
+    resize(height: number): void {
+      ipcRenderer.send(PLAYER_RESIZE, height)
     },
     onTrack(listener: (payload: PlayPayload) => void): () => void {
       const wrapped = (_event: unknown, payload: unknown): void => {

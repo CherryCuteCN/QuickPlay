@@ -1,14 +1,28 @@
 <script setup lang="ts">
 import gsap from 'gsap'
+import { compareAudioQuality, type AudioQuality } from '@quickplay/providers'
 import type { PlayPayload } from '#shared/player'
 import { motionReduced } from '~/utils/motion'
+import { lockedReasonKey, sortTiers, tierDetail } from '~/utils/quality'
 import { playTrackPayload, usePlayer } from '~/composables/usePlayer'
 
 definePageMeta({ layout: 'player' })
 
 const { t } = useI18n()
 
-const { state, resume, toggle, next, previous, seek } = usePlayer()
+const {
+  state,
+  resume,
+  toggle,
+  next,
+  previous,
+  seek,
+  tiers,
+  accountMembership,
+  refreshTiers,
+  quality,
+  setQuality,
+} = usePlayer()
 
 const payload = shallowRef<PlayPayload | null>(null)
 const failure = ref(false)
@@ -47,6 +61,29 @@ const ratio = computed(() => {
 
 const playing = computed(() => state.value.status === 'playing' || state.value.status === 'loading')
 
+const outcome = computed(() => state.value.quality)
+
+/**
+ * The badge beside the clock.
+ *
+ * A stream is described by what *arrived*, not by what was asked for: a free
+ * account that selected lossless is hearing 320 kbps, and the badge has to say
+ * so. When the delivered rung is below the request the badge carries a warning
+ * tone instead of pretending the setting took effect.
+ */
+const qualityBadge = computed(() => {
+  const live = outcome.value
+  if (!live)
+    return null
+  const tier = live.tiers.find(entry => entry.quality === live.delivered)
+  const degraded = compareAudioQuality(live.delivered, live.requested) < 0
+  return {
+    label: tier?.label ?? t(`player.quality.levels.${live.delivered}`),
+    detail: tier ? tierDetail(tier) : '',
+    degraded,
+  }
+})
+
 const statusText = computed(() => {
   if (failure.value)
     return t('player.failed')
@@ -75,6 +112,89 @@ const providerLabel = computed(() => {
   return provider.value === 'qqmusic' ? t('search.providers.qqmusic') : provider.value
 })
 
+/* ---- quality sheet ------------------------------------------------------ */
+
+const sheetOpen = ref(false)
+const sheetEl = ref<HTMLElement | null>(null)
+/** Every tier this track has, best first, each with its plan and lock state. */
+const sheetTiers = computed(() => sortTiers(tiers.value))
+
+/**
+ * The selected preference, mirrored into a ref.
+ *
+ * `quality.get()` is a plain getter, so a level picked from the sheet (or from
+ * another window) would not repaint the button until the next resolution. This
+ * subscription keeps the label honest in between.
+ */
+const selectedLevel = ref<AudioQuality>(quality.get())
+quality.subscribe((next) => {
+  selectedLevel.value = next
+})
+
+/** The label the button shows before anything has resolved. */
+const currentLabel = computed(() => qualityBadge.value?.label ?? t(`player.quality.levels.${selectedLevel.value}`))
+
+/** The collapsed pill height; must match `CAPSULE_HEIGHT` in the host. */
+const PILL_HEIGHT = 84
+
+function toggleSheet(): void {
+  if (!hasTrack.value)
+    return
+  sheetOpen.value = !sheetOpen.value
+  if (sheetOpen.value && sheetTiers.value.length === 0 && payload.value)
+    void refreshTiers(payload.value.id)
+}
+
+function closeSheet(): void {
+  sheetOpen.value = false
+}
+
+/**
+ * Tells the host how tall the capsule needs to be.
+ *
+ * The window is the pill, so the sheet cannot overflow it — the window has to
+ * grow. Measured after paint because the tier list only exists once rendered;
+ * the host clamps the result to the display, so a long list cannot push the pill
+ * off screen.
+ */
+async function syncHeight(): Promise<void> {
+  const bridge = window.quickplay?.player
+  if (!bridge)
+    return
+  await nextTick()
+  const sheet = sheetEl.value
+  bridge.resize(sheetOpen.value && sheet ? PILL_HEIGHT + sheet.scrollHeight : PILL_HEIGHT)
+}
+
+watch(sheetOpen, () => {
+  if (import.meta.client)
+    void syncHeight()
+})
+
+watch(sheetTiers, () => {
+  if (import.meta.client && sheetOpen.value)
+    void syncHeight()
+})
+
+async function pick(entry: { quality: AudioQuality, reachable: boolean }): Promise<void> {
+  if (!entry.reachable)
+    return
+  sheetOpen.value = false
+  await setQuality(entry.quality)
+}
+
+/** Label for a locked row: why it is locked, or nothing when it is playable. */
+function lockText(entry: Parameters<typeof lockedReasonKey>[0]): string | null {
+  const key = lockedReasonKey(entry, accountMembership.value)
+  return key ? t(key) : null
+}
+
+function planText(entry: Parameters<typeof sortTiers>[0][number]): string | null {
+  return entry.membership === 'free' ? null : t(`player.quality.plans.${entry.membership}`)
+}
+
+/* ---- playback ----------------------------------------------------------- */
+
 function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0)
     return '0:00'
@@ -97,6 +217,10 @@ function togglePlayback(): void {
 function onKey(event: KeyboardEvent): void {
   if (event.key === 'Escape') {
     event.preventDefault()
+    if (sheetOpen.value) {
+      closeSheet()
+      return
+    }
     window.quickplay?.player.hide()
     return
   }
@@ -175,6 +299,9 @@ function entrance(): void {
 }
 
 function departure(): void {
+  // A hidden window stops painting, so the sheet has to be gone before the exit
+  // plays; otherwise the next open would start as a tall window with no content.
+  sheetOpen.value = false
   const el = pill.value
   if (!el)
     return
@@ -205,9 +332,14 @@ async function load(next: PlayPayload): Promise<void> {
   coverFailed.value = false
   failure.value = false
   busy.value = true
+  sheetOpen.value = false
   try {
     const ok = await playTrackPayload(next)
     failure.value = !ok
+    // Ask the platform what this track can stream at, so the picker can show
+    // every tier (locks and plans included) before anything is switched.
+    if (ok)
+      await refreshTiers(next.id)
   }
   catch {
     failure.value = true
@@ -261,7 +393,7 @@ onScopeDispose(() => {
     <div
       ref="pill"
       class="qp-capsule"
-      :class="[playing ? 'is-playing' : '', hasTrack ? 'has-track' : 'is-empty']"
+      :class="[playing ? 'is-playing' : '', hasTrack ? 'has-track' : 'is-empty', sheetOpen ? 'is-sheeting' : '']"
     >
       <div class="qp-capsule-tint" aria-hidden="true">
         <img v-if="cover" :src="cover" alt="" draggable="false" decoding="async">
@@ -302,6 +434,20 @@ onScopeDispose(() => {
         </span>
 
         <span class="qp-capsule-controls">
+          <!-- The delivered level. It is a button because that is where the tier
+               menu lives: the badge already names the current stream, so it is
+               the most obvious place to change it. -->
+          <button
+            type="button"
+            class="qp-capsule-quality"
+            :class="qualityBadge?.degraded ? 'is-degraded' : ''"
+            :aria-label="t('player.quality.open')"
+            :aria-expanded="sheetOpen"
+            :disabled="!hasTrack"
+            @click="toggleSheet"
+          >
+            {{ currentLabel }}
+          </button>
           <button
             type="button"
             class="qp-capsule-button"
@@ -370,6 +516,82 @@ onScopeDispose(() => {
         <span v-if="scrubbing" class="qp-capsule-bubble" :style="{ left: `${ratio * 100}%` }" aria-hidden="true">
           {{ elapsed }}
         </span>
+      </div>
+
+      <!-- The tier menu. Every platform tier is listed, including the ones this
+           account cannot stream: a locked row with its plan beside it explains
+           the limit, while a hidden row just looks like the platform is broken. -->
+      <div
+        v-if="sheetOpen"
+        ref="sheetEl"
+        class="qp-capsule-sheet"
+        role="dialog"
+        :aria-label="t('player.quality.title')"
+        @click.self="closeSheet"
+      >
+        <div class="qp-capsule-sheet-head">
+          <span class="qp-capsule-sheet-title">{{ t('player.quality.title') }}</span>
+          <button
+            type="button"
+            class="qp-capsule-sheet-close"
+            :aria-label="t('player.quality.close')"
+            @click="closeSheet"
+          >
+            <UIcon name="i-lucide-x" class="qp-capsule-icon" />
+          </button>
+        </div>
+
+        <ul v-if="sheetTiers.length > 0" class="qp-capsule-tiers" role="listbox">
+          <li v-for="entry in sheetTiers" :key="entry.id" role="presentation">
+            <button
+              type="button"
+              role="option"
+              class="qp-capsule-tier"
+              :class="[entry.reachable ? '' : 'is-locked', entry.quality === outcome?.delivered ? 'is-current' : '']"
+              :aria-selected="entry.quality === outcome?.delivered"
+              :aria-disabled="entry.reachable ? undefined : 'true'"
+              @click="pick(entry)"
+            >
+              <span class="qp-capsule-tier-copy">
+                <span class="qp-capsule-tier-name">{{ entry.label }}</span>
+                <span class="qp-capsule-tier-detail">
+                  {{ tierDetail(entry) }}
+                  <template v-if="lockText(entry)">
+                    · {{ lockText(entry) }}
+                  </template>
+                </span>
+              </span>
+              <span
+                v-if="planText(entry)"
+                class="qp-capsule-tier-plan"
+                :data-plan="entry.membership"
+              >
+                <UIcon
+                  :name="entry.reachable ? 'i-lucide-crown' : 'i-lucide-lock'"
+                  class="qp-capsule-tier-plan-icon"
+                  aria-hidden="true"
+                />
+                {{ planText(entry) }}
+              </span>
+              <UIcon
+                v-else-if="entry.quality === outcome?.delivered"
+                name="i-lucide-check"
+                class="qp-capsule-tier-check"
+                aria-hidden="true"
+              />
+            </button>
+          </li>
+        </ul>
+        <p v-else class="qp-capsule-sheet-note">
+          {{ t('player.quality.empty') }}
+        </p>
+
+        <p v-if="qualityBadge?.degraded" class="qp-capsule-sheet-note">
+          {{ t('player.quality.degraded', {
+            requested: t(`player.quality.levels.${outcome?.requested}`),
+            delivered: t(`player.quality.levels.${outcome?.delivered}`),
+          }) }}
+        </p>
       </div>
     </div>
   </div>

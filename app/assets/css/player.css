@@ -401,6 +401,226 @@ html.dark.qp-glass .qp-capsule-cover {
   height: 12px;
 }
 
+/* ---- quality ------------------------------------------------------------- */
+
+/* The delivered level, next to the transport controls.
+   It carries the platform's own tier name ("SQ 无损"), so it has to size to its
+   text rather than being a fixed disc — but it stays a quiet chip until the
+   pointer arrives, because the pill's primary action is the play button. */
+.qp-capsule-quality {
+  display: inline-flex;
+  max-width: 84px;
+  flex: none;
+  align-items: center;
+  overflow: hidden;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--qp-chip);
+  color: var(--ui-text-muted);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.qp-capsule-quality:hover:not(:disabled) {
+  background: var(--qp-chip-hover);
+  color: var(--ui-text-highlighted, #1c1c1e);
+}
+
+.qp-capsule-quality:disabled {
+  opacity: 0.3;
+}
+
+.qp-capsule-quality:focus-visible {
+  outline: 2px solid rgb(var(--qp-ink) / 55%);
+  outline-offset: 1px;
+}
+
+/* The request was capped by the account's plan. Amber rather than red: nothing
+   is broken, but the selected level is not what is coming out of the speakers. */
+.qp-capsule-quality.is-degraded {
+  background: rgb(212 160 62 / 18%);
+  color: rgb(150 104 16);
+}
+
+html.dark.qp-glass .qp-capsule-quality.is-degraded {
+  background: rgb(244 196 108 / 16%);
+  color: rgb(244 208 140);
+}
+
+/* ---- tier sheet ---------------------------------------------------------- */
+
+/* The host grows the window to fit this sheet (see `modules/windows/player.ts`);
+   nothing here scrolls the pill itself, because the pill *is* the window and a
+   clipped menu would be unreachable. */
+.qp-capsule-sheet {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 8px 10px;
+  border-top: 1px solid var(--ui-border);
+  overflow: hidden;
+}
+
+.qp-capsule-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 4px;
+}
+
+.qp-capsule-sheet-title {
+  color: var(--ui-text-muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.qp-capsule-sheet-close {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-text-muted);
+  cursor: default;
+}
+
+.qp-capsule-sheet-close:hover {
+  background: var(--qp-chip-hover);
+  color: var(--ui-text-highlighted, #1c1c1e);
+}
+
+.qp-capsule-tiers {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  flex-direction: column;
+  gap: 1px;
+  list-style: none;
+}
+
+.qp-capsule-tier {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ui-text);
+  font: inherit;
+  text-align: start;
+  cursor: default;
+  transition: background-color 130ms ease;
+}
+
+.qp-capsule-tier:hover:not(.is-locked) {
+  background: var(--qp-chip);
+}
+
+.qp-capsule-tier.is-current {
+  background: var(--qp-chip);
+}
+
+/* A tier the account cannot stream stays listed: the lock and the plan beside
+   it are the explanation, and hiding the row would look like a bug. */
+.qp-capsule-tier.is-locked {
+  opacity: 0.55;
+}
+
+.qp-capsule-tier-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.qp-capsule-tier-name {
+  overflow: hidden;
+  color: var(--ui-text-highlighted, #1c1c1e);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qp-capsule-tier-detail {
+  overflow: hidden;
+  color: var(--ui-text-muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qp-capsule-tier-plan {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.qp-capsule-tier-plan[data-plan='vip'] {
+  background: rgb(176 122 32 / 18%);
+  color: rgb(150 100 14);
+}
+
+.qp-capsule-tier-plan[data-plan='svip'] {
+  background: rgb(120 80 200 / 18%);
+  color: rgb(96 58 176);
+}
+
+html.dark.qp-glass .qp-capsule-tier-plan[data-plan='vip'] {
+  background: rgb(244 196 108 / 16%);
+  color: rgb(244 208 140);
+}
+
+html.dark.qp-glass .qp-capsule-tier-plan[data-plan='svip'] {
+  background: rgb(186 156 255 / 18%);
+  color: rgb(198 176 255);
+}
+
+.qp-capsule-tier-plan-icon {
+  width: 10px;
+  height: 10px;
+}
+
+.qp-capsule-tier-check {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--ui-text-highlighted, #1c1c1e);
+}
+
+.qp-capsule-sheet-note {
+  margin: 4px 4px 0;
+  color: var(--ui-text-muted);
+  font-size: 10.5px;
+  line-height: 15px;
+}
+
 /* ---- seek ---------------------------------------------------------------- */
 
 /* Its own band along the bottom edge, inset from the rounded corners so the bar
@@ -503,6 +723,12 @@ html.dark.qp-glass .qp-capsule-cover {
 .qp-capsule.is-empty .qp-capsule-seek {
   opacity: 0.4;
   pointer-events: none;
+}
+
+/* With the sheet open the pill is taller than the row + seek bar, so the row
+   keeps its band and the sheet fills the rest below it. */
+.qp-capsule.is-sheeting .qp-capsule-seek {
+  display: none;
 }
 
 @keyframes qp-capsule-fade {

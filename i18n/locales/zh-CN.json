@@ -7,6 +7,7 @@
     "nav": {
       "appearance": "外观",
       "language": "语言",
+      "quality": "音质",
       "shortcuts": "快捷键",
       "providers": "提供商",
       "about": "关于"
@@ -23,6 +24,40 @@
     "language": {
       "title": "语言",
       "group": "显示语言"
+    },
+    "quality": {
+      "title": "音质",
+      "group": "首选音质",
+      "hint": "每个平台有自己的档位名称。会员等级不够的档位会自动降级到能播的最高一档。",
+      "account": "当前会员",
+      "accountFree": "未登录，只能播放免费档位",
+      "accountHint": "会员等级决定平台愿意给你哪几档音质。到「提供商」里登录后即可解锁其余档位。",
+      "levels": {
+        "low": "流畅",
+        "standard": "标准",
+        "high": "高品质",
+        "lossless": "无损"
+      },
+      "rungs": {
+        "low": "96 kbps AAC",
+        "standard": "128 kbps MP3",
+        "high": "320 kbps MP3",
+        "lossless": "CD 级 FLAC"
+      },
+      "plans": {
+        "free": "免费",
+        "vip": "绿钻",
+        "svip": "超级会员"
+      },
+      "locked": {
+        "missing": "该歌曲没有此音质",
+        "unavailable": "暂不可用",
+        "vip": "需要绿钻",
+        "svip": "需要超级会员"
+      },
+      "tiers": "平台档位",
+      "tiersEmpty": "登录并播放一首歌后，这里会显示它支持的档位",
+      "current": "正在播放"
     },
     "shortcuts": {
       "title": "快捷键",
@@ -118,6 +153,35 @@
     "failed": "无法播放",
     "empty": "还没有歌曲",
     "hint": "在搜索里选一首歌",
-    "unknownArtist": "未知歌手"
+    "unknownArtist": "未知歌手",
+    "quality": {
+      "open": "切换音质",
+      "title": "音质",
+      "current": "正在播放",
+      "level": "首选音质",
+      "auto": "跟随平台",
+      "autoHint": "在歌曲与会员都允许的档位里取最高一档",
+      "empty": "这首歌的档位还在获取",
+      "delivered": "当前 {label}",
+      "degraded": "选择的是 {requested}，实际为 {delivered}",
+      "locked": {
+        "missing": "该歌曲没有此音质",
+        "unavailable": "暂不可用",
+        "vip": "需要绿钻",
+        "svip": "需要超级会员"
+      },
+      "plans": {
+        "free": "免费",
+        "vip": "绿钻",
+        "svip": "超级会员"
+      },
+      "levels": {
+        "low": "流畅",
+        "standard": "标准",
+        "high": "高品质",
+        "lossless": "无损"
+      },
+      "close": "关闭"
+    }
   }
 }

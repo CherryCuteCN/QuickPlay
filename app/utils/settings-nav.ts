@@ -8,6 +8,7 @@ import { THEME_OPTIONS } from './theme'
 export const settingsNav = [
   { labelKey: 'settings.nav.appearance', icon: 'i-lucide-palette', to: '/settings/appearance' },
   { labelKey: 'settings.nav.language', icon: 'i-lucide-languages', to: '/settings/language' },
+  { labelKey: 'settings.nav.quality', icon: 'i-lucide-audio-lines', to: '/settings/quality' },
   { labelKey: 'settings.nav.shortcuts', icon: 'i-lucide-keyboard', to: '/settings/shortcuts' },
   { labelKey: 'settings.nav.providers', icon: 'i-lucide-blocks', to: '/settings/providers' },
   { labelKey: 'settings.nav.about', icon: 'i-lucide-info', to: '/settings/about' },
@@ -31,8 +32,12 @@ export function clientBundleIcons(): string[] {
   const names = [
     ...settingsNav.map(item => item.icon),
     ...THEME_OPTIONS.map(option => option.icon),
-    // Rendered by the language settings page for the selected row.
+    // Rendered by the language and quality settings pages for the selected row.
     'i-lucide-check',
+    // Rendered by the quality page and the capsule's tier menu.
+    'i-lucide-lock',
+    'i-lucide-crown',
+    'i-lucide-gauge',
     ...searchBundleIcons(),
     ...playerBundleIcons(),
   ]

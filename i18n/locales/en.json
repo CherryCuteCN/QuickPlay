@@ -7,6 +7,7 @@
     "nav": {
       "appearance": "Appearance",
       "language": "Language",
+      "quality": "Audio quality",
       "shortcuts": "Shortcuts",
       "providers": "Providers",
       "about": "About"
@@ -23,6 +24,40 @@
     "language": {
       "title": "Language",
       "group": "Display language"
+    },
+    "quality": {
+      "title": "Audio quality",
+      "group": "Preferred level",
+      "hint": "Each platform names its own tiers. A level your plan can't stream falls back to the best one it can.",
+      "account": "Account plan",
+      "accountFree": "Not signed in — free tiers only",
+      "accountHint": "The plan decides which tiers a platform will serve. Sign in under Providers to unlock the rest.",
+      "levels": {
+        "low": "Low",
+        "standard": "Standard",
+        "high": "High",
+        "lossless": "Lossless"
+      },
+      "rungs": {
+        "low": "96 kbps AAC",
+        "standard": "128 kbps MP3",
+        "high": "320 kbps MP3",
+        "lossless": "CD-quality FLAC"
+      },
+      "plans": {
+        "free": "Free",
+        "vip": "VIP",
+        "svip": "Super VIP"
+      },
+      "locked": {
+        "missing": "Not on this track",
+        "unavailable": "Unavailable",
+        "vip": "Needs VIP",
+        "svip": "Needs Super VIP"
+      },
+      "tiers": "Platform tiers",
+      "tiersEmpty": "Sign in and play a track to see its tiers",
+      "current": "Playing"
     },
     "shortcuts": {
       "title": "Shortcuts",
@@ -118,6 +153,35 @@
     "failed": "Can't play this",
     "empty": "Nothing playing",
     "hint": "Pick a song in search",
-    "unknownArtist": "Unknown artist"
+    "unknownArtist": "Unknown artist",
+    "quality": {
+      "open": "Change audio quality",
+      "title": "Audio quality",
+      "current": "Playing",
+      "level": "Preferred level",
+      "auto": "Follow the platform",
+      "autoHint": "Pick the best tier both the track and the account allow",
+      "empty": "This song's tiers are still loading",
+      "delivered": "Delivered {label}",
+      "degraded": "Asked for {requested}, got {delivered}",
+      "locked": {
+        "missing": "Not on this track",
+        "unavailable": "Unavailable",
+        "vip": "Needs VIP",
+        "svip": "Needs Super VIP"
+      },
+      "plans": {
+        "free": "Free",
+        "vip": "VIP",
+        "svip": "Super VIP"
+      },
+      "levels": {
+        "low": "Low",
+        "standard": "Standard",
+        "high": "High",
+        "lossless": "Lossless"
+      },
+      "close": "Close"
+    }
   }
 }

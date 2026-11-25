@@ -18,3 +18,12 @@ export const PLAYER_TRACK = 'quickplay:player:track'
 export const PLAYER_SHOWN = 'quickplay:player:shown'
 /** Main → renderer: the pill is going away; play the exit. */
 export const PLAYER_HIDDEN = 'quickplay:player:hidden'
+/**
+ * Renderer → main: grow or shrink the capsule for the tier menu.
+ *
+ * The window *is* the pill, so a picker cannot overflow it — asking the main
+ * process for a taller window is the only way to show one without clipping it.
+ * The renderer sends the height it needs; the main process keeps the pill
+ * anchored to the Dock edge so it never jumps.
+ */
+export const PLAYER_RESIZE = 'quickplay:player:resize'
