@@ -122,6 +122,10 @@
     "hint": "Tab 切换分类",
     "progress": "{shown} / {total}",
     "membership": "会员",
+    "memberships": {
+      "vip": "绿钻",
+      "svip": "超级会员"
+    },
     "kindsLabel": "分类",
     "kinds": {
       "song": "歌曲",
@@ -135,10 +139,6 @@
     },
     "providers": {
       "qqmusic": "QQ音乐"
-    },
-    "memberships": {
-      "vip": "绿钻",
-      "svip": "超级会员"
     }
   },
   "player": {

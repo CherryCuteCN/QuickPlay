@@ -122,6 +122,10 @@
     "hint": "Tab switches category",
     "progress": "{shown} / {total}",
     "membership": "Premium",
+    "memberships": {
+      "vip": "VIP",
+      "svip": "Super VIP"
+    },
     "kindsLabel": "Categories",
     "kinds": {
       "song": "Songs",
@@ -135,10 +139,6 @@
     },
     "providers": {
       "qqmusic": "QQ Music"
-    },
-    "memberships": {
-      "vip": "VIP",
-      "svip": "Super VIP"
     }
   },
   "player": {

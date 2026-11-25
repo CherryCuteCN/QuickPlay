@@ -58,6 +58,8 @@ export interface QuickPlayDesktop {
     hide: () => void
     /** Capsule only: this page is listening and wants the current song. */
     ready: () => void
+    /** Capsule only: grow/shrink the window to fit the tier sheet. */
+    resize: (height: number) => void
     /** Capsule only: the song to load. */
     onTrack: (listener: (payload: PlayPayload) => void) => () => void
     /** Capsule only: the pill appeared. */
