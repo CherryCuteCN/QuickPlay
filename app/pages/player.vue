@@ -131,7 +131,6 @@ const providerLabel = computed(() => {
  * the other.
  */
 const panel = ref<'quality' | 'volume' | null>(null)
-const sheetEl = ref<HTMLElement | null>(null)
 /** Every tier this track has, best first, each with its plan and lock state. */
 const sheetTiers = computed(() => sortTiers(tiers.value))
 
@@ -164,6 +163,87 @@ const volumeIcon = computed(() => VOLUME_ICONS[volumeTier.value])
 
 /** The collapsed pill height; must match `CAPSULE_HEIGHT` in the host. */
 const PILL_HEIGHT = 84
+/** How long the pill takes to grow into a panel, and to shrink back out of one.
+ *  Opening is slower than closing: an opening drawer should be watchable, a
+ *  closing one should just get out of the way. The CSS `qp-sheet` leave duration
+ *  is matched to the closing number so the panel never outlives its window. */
+const SHEET_OPEN_MS = 0.26
+const SHEET_CLOSE_MS = 0.18
+
+/** Whether the pill is taller than its collapsed height — a drawer is opening,
+ *  open, or still closing. Drives the seek bar, which belongs to the collapsed
+ *  pill and must not sit over a panel: it stays hidden until the window has
+ *  finished shrinking, so it never floats across a closing sheet. */
+const drawerOpen = ref(false)
+
+/** The resize tween in flight, if any. One at a time: growth and collapse share
+ *  the same channel, and a second tween must cut the first rather than fight it. */
+let heightTween: gsap.core.Tween | undefined
+/** The last height handed to the host, so a tween never re-sends a frame. */
+let sentHeight = PILL_HEIGHT
+/** The panel currently on screen, kept so a late tier list can re-measure it. */
+let sheetNode: HTMLElement | null = null
+
+function reportHeight(value: number): void {
+  const bridge = window.quickplay?.player
+  if (!bridge)
+    return
+  const rounded = Math.max(PILL_HEIGHT, Math.round(value))
+  if (rounded === sentHeight)
+    return
+  sentHeight = rounded
+  bridge.resize(rounded)
+}
+
+/**
+ * Tweens the window to `target`.
+ *
+ * The pill *is* the window, so opening a panel is a window resize and not a CSS
+ * transform: anything drawn past 100% height is clipped by the host, and a
+ * transform would only move the clipped shape around. Driving the resize frame
+ * by frame makes the pill open like a drawer instead of snapping to a new size.
+ *
+ * The start height is read back from the viewport rather than remembered, because
+ * the host clamps what the page asks for (a sheet taller than its cap) and the
+ * window would otherwise be asked to tween from a height it never had. That also
+ * makes a re-measure of an unchanged panel a no-op, since the target and the
+ * current height match.
+ */
+function tweenHeight(target: number): void {
+  heightTween?.kill()
+  heightTween = undefined
+  const collapsed = target <= PILL_HEIGHT
+  // Opening claims the collapsed chrome (the seek bar) away at once; collapsing
+  // hands it back only once the window has finished shrinking, so the bar never
+  // rides down the inside of a closing drawer.
+  if (!collapsed)
+    drawerOpen.value = true
+  const from = window.innerHeight || sentHeight
+  const bridge = window.quickplay?.player
+  if (!bridge || motionReduced() || Math.abs(target - from) < 1) {
+    sentHeight = Math.round(from)
+    reportHeight(target)
+    drawerOpen.value = !collapsed
+    return
+  }
+  sentHeight = Math.round(from)
+  const state = { height: from }
+  heightTween = gsap.to(state, {
+    height: target,
+    duration: target > from ? SHEET_OPEN_MS : SHEET_CLOSE_MS,
+    // Opening decelerates into place; closing accelerates out of it — the two
+    // halves of one movement, so toggling back and forth has no seam.
+    ease: target > from ? 'power2.out' : 'power2.inOut',
+    onUpdate: () => reportHeight(state.height),
+    onComplete: () => {
+      heightTween = undefined
+      // The host may have clamped the last frame, so the window's real height is
+      // the truth from here on — not whatever was asked for.
+      sentHeight = Math.round(window.innerHeight || target)
+      drawerOpen.value = !collapsed
+    },
+  })
+}
 
 /**
  * The range's value, 0..100.
@@ -200,30 +280,58 @@ function closeSheet(): void {
 }
 
 /**
- * Tells the host how tall the capsule needs to be.
+ * The height the window must have to show `el` (an open panel) in full.
  *
- * The window is the pill, so a panel cannot overflow it — the window has to
- * grow. Measured after paint because the tier list only exists once rendered;
- * the host clamps the result to the display, so a long list cannot push the pill
- * off screen.
+ * The pill *is* the window, so the panel is a flex child squeezed into whatever
+ * room the collapsed capsule left — its laid-out height says nothing about how
+ * tall it wants to be, and only `scrollHeight` still knows. `offsetTop` is the
+ * row above it (the pill is the offset parent, since it is positioned), which
+ * keeps this correct if the cover row is ever restyled.
  */
-async function syncHeight(): Promise<void> {
-  const bridge = window.quickplay?.player
-  if (!bridge)
-    return
-  await nextTick()
-  const sheet = sheetEl.value
-  bridge.resize(panel.value !== null && sheet ? PILL_HEIGHT + sheet.scrollHeight : PILL_HEIGHT)
+function sheetHeight(el: HTMLElement): number {
+  // The pill's own 1px border, top and bottom: `offsetTop` starts inside it and
+  // the window's height includes it.
+  const pillBorders = 2
+  // A panel's border is outside `scrollHeight` too (only its padding is inside).
+  const sheetBorders = el.offsetHeight - el.clientHeight
+  return pillBorders + el.offsetTop + el.scrollHeight + sheetBorders
 }
 
-watch(panel, () => {
-  if (import.meta.client)
-    void syncHeight()
-})
+/**
+ * Grows the window to whatever the panel just rendered.
+ *
+ * The element comes from the transition hook rather than a template ref: while a
+ * panel swaps for the other one both are briefly in the DOM, and a shared ref
+ * would be cleared by the leaving copy. Holding the node here means the tier
+ * list arriving late can re-measure the panel that is actually on screen.
+ */
+function onSheetEnter(el: Element): void {
+  sheetNode = el as HTMLElement
+  tweenHeight(sheetHeight(sheetNode))
+}
+
+/**
+ * Collapses the window alongside the panel's own exit.
+ *
+ * Skipped when another panel is already queued: a switch from the tier list to
+ * the level slider keeps its height through the swap and only retargets at the
+ * end, instead of snapping shut and open again in between.
+ */
+function onSheetLeave(): void {
+  if (panel.value !== null || leaving)
+    return
+  sheetNode = null
+  // The panel shrinks away while the window shrinks under it, so the pill's
+  // bottom edge stays put and the drawer reads as one movement.
+  tweenHeight(PILL_HEIGHT)
+}
 
 watch(sheetTiers, () => {
-  if (import.meta.client && panel.value === 'quality')
-    void syncHeight()
+  // The rows only exist once the platform answers, so the drawer has to grow a
+  // second time when the list lands under an already-open shell.
+  if (!import.meta.client || panel.value !== 'quality' || !sheetNode)
+    return
+  tweenHeight(sheetHeight(sheetNode))
 })
 
 async function pick(entry: { quality: AudioQuality, reachable: boolean }): Promise<void> {
@@ -347,6 +455,9 @@ function hide(): void {
 }
 
 function entrance(): void {
+  // A fresh entrance (including the replay after a page reload) can no longer be
+  // mid-departure.
+  leaving = false
   const el = pill.value
   if (!el)
     return
@@ -371,10 +482,22 @@ function entrance(): void {
   })
 }
 
+/** Set while the pill is on its way out, so closing it does not also play the
+ *  drawer's collapse under a fading capsule. */
+let leaving = false
+
 function departure(): void {
   // A hidden window stops painting, so any open panel has to be gone before the
   // exit plays; otherwise the next open would start as a tall window with no
-  // content.
+  // content. The height snaps back rather than tweening: the pill is already
+  // fading out, and a resize under a fading glyph reads as a shudder.
+  leaving = true
+  heightTween?.kill()
+  heightTween = undefined
+  sheetNode = null
+  drawerOpen.value = false
+  sentHeight = Math.round(window.innerHeight || PILL_HEIGHT)
+  reportHeight(PILL_HEIGHT)
   panel.value = null
   const el = pill.value
   if (!el)
@@ -457,6 +580,7 @@ onScopeDispose(() => {
   offShown?.()
   offHidden?.()
   window.removeEventListener('keydown', onKey, true)
+  heightTween?.kill()
   if (pill.value)
     gsap.killTweensOf(pill.value)
 })
@@ -467,23 +591,32 @@ onScopeDispose(() => {
     <div
       ref="pill"
       class="qp-capsule"
-      :class="[playing ? 'is-playing' : '', hasTrack ? 'has-track' : 'is-empty', panel !== null ? 'is-sheeting' : '']"
+      :class="[playing ? 'is-playing' : '', hasTrack ? 'has-track' : 'is-empty', drawerOpen ? 'is-sheeting' : '']"
     >
       <div class="qp-capsule-tint" aria-hidden="true">
-        <img v-if="cover" :src="cover" alt="" draggable="false" decoding="async">
+        <!-- Cross-faded, not swapped: the halo is the track's colour, so a hard
+             cut between two covers flashes the whole pill. -->
+        <Transition name="qp-tint">
+          <img v-if="cover" :key="cover" :src="cover" alt="" draggable="false" decoding="async">
+        </Transition>
       </div>
 
       <div class="qp-capsule-row">
         <span class="qp-capsule-cover">
-          <img
-            v-if="cover"
-            :src="cover"
-            alt=""
-            draggable="false"
-            decoding="async"
-            @error="coverFailed = true"
-          >
-          <UIcon v-else name="i-lucide-music" class="qp-capsule-cover-icon" aria-hidden="true" />
+          <!-- The leaving cover stays in the flow (absolutely stacked), so one
+               artwork dissolves into the next instead of blinking. -->
+          <Transition name="qp-cover">
+            <img
+              v-if="cover"
+              :key="cover"
+              :src="cover"
+              alt=""
+              draggable="false"
+              decoding="async"
+              @error="coverFailed = true"
+            >
+          </Transition>
+          <UIcon v-if="!cover" name="i-lucide-music" class="qp-capsule-cover-icon" aria-hidden="true" />
         </span>
 
         <span class="qp-capsule-copy">
@@ -539,11 +672,25 @@ onScopeDispose(() => {
             :disabled="!hasTrack || failure"
             @click="togglePlayback"
           >
-            <UIcon
-              :name="playing ? 'i-lucide-pause' : 'i-lucide-play'"
-              class="qp-capsule-icon"
-              :class="playing ? '' : 'is-play'"
-            />
+            <!-- Both glyphs are stacked and cross-faded rather than swapped: a
+                 one-frame icon change is the most-read transition on the pill,
+                 and it should read as a press, not a flicker. -->
+            <span class="qp-capsule-glyph" aria-hidden="true">
+              <Transition name="qp-glyph">
+                <UIcon
+                  v-if="playing"
+                  key="pause"
+                  name="i-lucide-pause"
+                  class="qp-capsule-icon"
+                />
+                <UIcon
+                  v-else
+                  key="play"
+                  name="i-lucide-play"
+                  class="qp-capsule-icon is-play"
+                />
+              </Transition>
+            </span>
           </button>
           <button
             type="button"
@@ -602,143 +749,154 @@ onScopeDispose(() => {
           <span class="qp-capsule-fill" :style="{ transform: `scaleX(${ratio})` }" />
         </span>
         <span class="qp-capsule-thumb" :style="{ left: `${ratio * 100}%` }" aria-hidden="true" />
-        <span v-if="scrubbing" class="qp-capsule-bubble" :style="{ left: `${ratio * 100}%` }" aria-hidden="true">
-          {{ elapsed }}
-        </span>
+        <!-- The time bubble rides the thumb, so it fades in place instead of
+             appearing above the bar out of nowhere on the first pointer move. -->
+        <Transition name="qp-bubble">
+          <span v-if="scrubbing" class="qp-capsule-bubble" :style="{ left: `${ratio * 100}%` }" aria-hidden="true">
+            {{ elapsed }}
+          </span>
+        </Transition>
       </div>
 
-      <!-- The tier menu. Every platform tier is listed, including the ones this
-           account cannot stream: a locked row with its plan beside it explains
-           the limit, while a hidden row just looks like the platform is broken. -->
-      <div
-        v-if="panel === 'quality'"
-        ref="sheetEl"
-        class="qp-capsule-sheet"
-        role="dialog"
-        :aria-label="t('player.quality.title')"
-        @click.self="closeSheet"
-      >
-        <div class="qp-capsule-sheet-head">
-          <span class="qp-capsule-sheet-title">{{ t('player.quality.title') }}</span>
-          <button
-            type="button"
-            class="qp-capsule-sheet-close"
-            :aria-label="t('player.quality.close')"
-            @click="closeSheet"
-          >
-            <UIcon name="i-lucide-x" class="qp-capsule-icon" />
-          </button>
-        </div>
-
-        <ul v-if="sheetTiers.length > 0" class="qp-capsule-tiers" role="listbox">
-          <li v-for="entry in sheetTiers" :key="entry.id" role="presentation">
+      <!-- One drawer, two faces. The tier menu and the level slider never coexist:
+           a single window slot means the pill grows by exactly the open panel's
+           height. Swapping them cross-fades in place (the leaving face is taken out
+           of the flow by `qp-sheet-leave-active`), so a switch never splits the pill
+           between two half-height panels and never leaves a blank gap either. -->
+      <Transition name="qp-sheet" @enter="onSheetEnter" @leave="onSheetLeave">
+        <!-- The tier menu. Every platform tier is listed, including the ones this
+             account cannot stream: a locked row with its plan beside it explains
+             the limit, while a hidden row just looks like the platform is broken. -->
+        <div
+          v-if="panel === 'quality'"
+          key="quality"
+          class="qp-capsule-sheet"
+          role="dialog"
+          :aria-label="t('player.quality.title')"
+          @click.self="closeSheet"
+        >
+          <div class="qp-capsule-sheet-head">
+            <span class="qp-capsule-sheet-title">{{ t('player.quality.title') }}</span>
             <button
               type="button"
-              role="option"
-              class="qp-capsule-tier"
-              :class="[entry.reachable ? '' : 'is-locked', isCurrent(entry) ? 'is-current' : '']"
-              :aria-selected="isCurrent(entry)"
-              :aria-disabled="entry.reachable ? undefined : 'true'"
-              @click="pick(entry)"
+              class="qp-capsule-sheet-close"
+              :aria-label="t('player.quality.close')"
+              @click="closeSheet"
             >
-              <span class="qp-capsule-tier-copy">
-                <span class="qp-capsule-tier-name">{{ entry.label }}</span>
-                <span class="qp-capsule-tier-detail">
-                  {{ tierDetail(entry) }}
-                  <template v-if="lockText(entry)">
-                    · {{ lockText(entry) }}
-                  </template>
-                </span>
-              </span>
-              <span
-                v-if="planText(entry)"
-                class="qp-capsule-tier-plan"
-                :data-plan="entry.membership"
+              <UIcon name="i-lucide-x" class="qp-capsule-icon" />
+            </button>
+          </div>
+
+          <ul v-if="sheetTiers.length > 0" class="qp-capsule-tiers" role="listbox">
+            <li v-for="entry in sheetTiers" :key="entry.id" role="presentation">
+              <button
+                type="button"
+                role="option"
+                class="qp-capsule-tier"
+                :class="[entry.reachable ? '' : 'is-locked', isCurrent(entry) ? 'is-current' : '']"
+                :aria-selected="isCurrent(entry)"
+                :aria-disabled="entry.reachable ? undefined : 'true'"
+                @click="pick(entry)"
               >
+                <span class="qp-capsule-tier-copy">
+                  <span class="qp-capsule-tier-name">{{ entry.label }}</span>
+                  <span class="qp-capsule-tier-detail">
+                    {{ tierDetail(entry) }}
+                    <template v-if="lockText(entry)">
+                      · {{ lockText(entry) }}
+                    </template>
+                  </span>
+                </span>
+                <span
+                  v-if="planText(entry)"
+                  class="qp-capsule-tier-plan"
+                  :data-plan="entry.membership"
+                >
+                  <UIcon
+                    :name="entry.reachable ? 'i-lucide-crown' : 'i-lucide-lock'"
+                    class="qp-capsule-tier-plan-icon"
+                    aria-hidden="true"
+                  />
+                  {{ planText(entry) }}
+                </span>
                 <UIcon
-                  :name="entry.reachable ? 'i-lucide-crown' : 'i-lucide-lock'"
-                  class="qp-capsule-tier-plan-icon"
+                  v-else-if="isCurrent(entry)"
+                  name="i-lucide-check"
+                  class="qp-capsule-tier-check"
                   aria-hidden="true"
                 />
-                {{ planText(entry) }}
-              </span>
-              <UIcon
-                v-else-if="isCurrent(entry)"
-                name="i-lucide-check"
-                class="qp-capsule-tier-check"
-                aria-hidden="true"
-              />
+              </button>
+            </li>
+          </ul>
+          <p v-else class="qp-capsule-sheet-note">
+            {{ t('player.quality.empty') }}
+          </p>
+
+          <p v-if="qualityBadge?.degraded" class="qp-capsule-sheet-note">
+            {{ t('player.quality.degraded', {
+              requested: t(`player.quality.levels.${outcome?.requested}`),
+              delivered: t(`player.quality.levels.${outcome?.delivered}`),
+            }) }}
+          </p>
+        </div>
+
+        <!-- The level slider. It trims QuickPlay's own stream, so the machine's
+             output volume stays where the room needs it — that separation is the
+             whole point of this control. -->
+        <div
+          v-else-if="panel === 'volume'"
+          key="volume"
+          class="qp-capsule-sheet"
+          role="group"
+          :aria-label="t('player.volume.title')"
+          @click.self="closeSheet"
+        >
+          <div class="qp-capsule-sheet-head">
+            <span class="qp-capsule-sheet-title">{{ t('player.volume.title') }}</span>
+            <button
+              type="button"
+              class="qp-capsule-sheet-close"
+              :aria-label="t('player.volume.close')"
+              @click="closeSheet"
+            >
+              <UIcon name="i-lucide-x" class="qp-capsule-icon" />
             </button>
-          </li>
-        </ul>
-        <p v-else class="qp-capsule-sheet-note">
-          {{ t('player.quality.empty') }}
-        </p>
+          </div>
 
-        <p v-if="qualityBadge?.degraded" class="qp-capsule-sheet-note">
-          {{ t('player.quality.degraded', {
-            requested: t(`player.quality.levels.${outcome?.requested}`),
-            delivered: t(`player.quality.levels.${outcome?.delivered}`),
-          }) }}
-        </p>
-      </div>
+          <div class="qp-capsule-volume">
+            <button
+              type="button"
+              class="qp-capsule-volume-mute"
+              :class="level.muted ? 'is-muted' : ''"
+              :aria-label="level.muted ? t('player.volume.unmute') : t('player.volume.mute')"
+              :aria-pressed="level.muted"
+              @click="toggleMuted()"
+            >
+              <UIcon :name="volumeIcon" class="qp-capsule-icon" />
+            </button>
 
-      <!-- The level slider. It trims QuickPlay's own stream, so the machine's
-           output volume stays where the room needs it — that separation is the
-           whole point of this control. -->
-      <div
-        v-else-if="panel === 'volume'"
-        ref="sheetEl"
-        class="qp-capsule-sheet"
-        role="group"
-        :aria-label="t('player.volume.title')"
-        @click.self="closeSheet"
-      >
-        <div class="qp-capsule-sheet-head">
-          <span class="qp-capsule-sheet-title">{{ t('player.volume.title') }}</span>
-          <button
-            type="button"
-            class="qp-capsule-sheet-close"
-            :aria-label="t('player.volume.close')"
-            @click="closeSheet"
-          >
-            <UIcon name="i-lucide-x" class="qp-capsule-icon" />
-          </button>
+            <!-- A native range: it already handles drag, click-to-jump, and every
+                 keyboard and assistive-technology contract, which a painted track
+                 would have to reimplement badly. Styling is in `player.css`. -->
+            <input
+              v-model.number="volumeInput"
+              type="range"
+              class="qp-capsule-volume-range"
+              min="0"
+              max="100"
+              step="1"
+              :aria-label="t('player.volume.level')"
+              :aria-valuetext="`${volumePercent}%`"
+              :style="{ '--qp-level': `${volumePercent}%` }"
+            >
+            <span class="qp-capsule-volume-value">{{ volumePercent }}%</span>
+          </div>
+
+          <p class="qp-capsule-sheet-note">
+            {{ t('player.volume.hint') }}
+          </p>
         </div>
-
-        <div class="qp-capsule-volume">
-          <button
-            type="button"
-            class="qp-capsule-volume-mute"
-            :class="level.muted ? 'is-muted' : ''"
-            :aria-label="level.muted ? t('player.volume.unmute') : t('player.volume.mute')"
-            :aria-pressed="level.muted"
-            @click="toggleMuted()"
-          >
-            <UIcon :name="volumeIcon" class="qp-capsule-icon" />
-          </button>
-
-          <!-- A native range: it already handles drag, click-to-jump, and every
-               keyboard and assistive-technology contract, which a painted track
-               would have to reimplement badly. Styling is in `player.css`. -->
-          <input
-            v-model.number="volumeInput"
-            type="range"
-            class="qp-capsule-volume-range"
-            min="0"
-            max="100"
-            step="1"
-            :aria-label="t('player.volume.level')"
-            :aria-valuetext="`${volumePercent}%`"
-            :style="{ '--qp-level': `${volumePercent}%` }"
-          >
-          <span class="qp-capsule-volume-value">{{ volumePercent }}%</span>
-        </div>
-
-        <p class="qp-capsule-sheet-note">
-          {{ t('player.volume.hint') }}
-        </p>
-      </div>
+      </Transition>
     </div>
   </div>
 </template>

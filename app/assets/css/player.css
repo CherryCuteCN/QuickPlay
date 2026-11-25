@@ -88,6 +88,11 @@ html.dark.qp-glass {
   --qp-fill: rgb(15 15 25 / 78%);
   --qp-button-bg: #1c1c1e;
   --qp-button-ink: #ffffff;
+  /* Resting strength of the album halo; a playing pill breathes around it. */
+  --qp-tint-alpha: 0.42;
+  /* The content band above every drawer. One number, because the sheet's exit
+     transition has to start exactly where the row ends. */
+  --qp-row-height: 62px;
 
   position: relative;
   display: flex;
@@ -148,11 +153,40 @@ html.dark.qp-glass .qp-capsule {
 }
 
 .qp-capsule.has-track .qp-capsule-tint {
-  opacity: 0.42;
+  opacity: var(--qp-tint-alpha);
+  /* A new song's colour arrives with a longer, softer wash than the cover's own
+     cross-fade — the halo is what makes the pill feel like it changed hands. */
+  transition: opacity 720ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-html.dark.qp-glass .qp-capsule.has-track .qp-capsule-tint {
-  opacity: 0.3;
+html.dark.qp-glass .qp-capsule {
+  --qp-tint-alpha: 0.3;
+}
+
+/* While audio is actually coming out, the primary button carries a slow glow. It
+   is the one sign of life on an otherwise still pill, and it stops the moment
+   playback does. Deliberately on the button and not on the album halo: the halo
+   cross-fades its own opacity on a track change, and an animation there would win
+   the cascade and turn that fade into a hard switch. */
+.qp-capsule.is-playing .qp-capsule-button.is-primary {
+  animation: qp-primary-glow 3.4s ease-in-out infinite alternate;
+  /* The glow repaints every frame for as long as the song plays; keeping the
+     button on its own layer stops it from invalidating the row's text. */
+  will-change: box-shadow;
+}
+
+@keyframes qp-primary-glow {
+  from {
+    box-shadow:
+      0 1px 2px rgb(15 15 25 / 20%),
+      0 2px 6px rgb(15 15 25 / 12%);
+  }
+
+  to {
+    box-shadow:
+      0 1px 2px rgb(15 15 25 / 20%),
+      0 3px 12px 1px rgb(15 15 25 / 22%);
+  }
 }
 
 .qp-capsule-tint img {
@@ -181,7 +215,7 @@ html.dark.qp-glass .qp-capsule.has-track .qp-capsule-tint {
   gap: 12px;
   /* A fixed band, not padding arithmetic: the seek bar owns the strip below it,
      so the two never fight over the pill's 84px height. */
-  height: 62px;
+  height: var(--qp-row-height);
   padding: 0 12px 0 15px;
 }
 
@@ -209,10 +243,13 @@ html.dark.qp-glass .qp-capsule-cover {
 }
 
 .qp-capsule-cover img {
+  /* Stacked, not flowed: a leaving cover sits on top of the arriving one for the
+     length of the fade, and a grid child would instead push it to a new row. */
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  animation: qp-capsule-fade 320ms ease;
 }
 
 .qp-capsule-cover-icon {
@@ -419,6 +456,17 @@ html.dark.qp-glass .qp-capsule-cover {
 .qp-capsule-icon {
   width: 15px;
   height: 15px;
+}
+
+/* The primary button's two glyphs share one grid cell, so play and pause are
+   cross-faded in place instead of the button resizing around the swap. */
+.qp-capsule-glyph {
+  display: grid;
+  place-items: center;
+}
+
+.qp-capsule-glyph > * {
+  grid-area: 1 / 1;
 }
 
 .qp-capsule-button.is-primary .qp-capsule-icon {
@@ -734,6 +782,12 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   box-shadow: 0 1px 3px rgb(15 15 25 / 34%);
   appearance: none;
   -webkit-appearance: none;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.qp-capsule-volume-range:hover::-webkit-slider-thumb,
+.qp-capsule-volume-range:active::-webkit-slider-thumb {
+  transform: scale(1.15);
 }
 
 .qp-capsule-volume-range::-moz-range-thumb {
@@ -743,6 +797,12 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   border-radius: 50%;
   background: var(--ui-text-highlighted, #1c1c1e);
   box-shadow: 0 1px 3px rgb(15 15 25 / 34%);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.qp-capsule-volume-range:hover::-moz-range-thumb,
+.qp-capsule-volume-range:active::-moz-range-thumb {
+  transform: scale(1.15);
 }
 
 .qp-capsule-volume-range:focus-visible {
@@ -775,6 +835,10 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   height: 20px;
   cursor: default;
   touch-action: none;
+  /* Coming back is slower than going away: the bar returns only once the pill has
+     finished collapsing, so it fades up to meet the resting capsule instead of
+     appearing under a still-moving one. */
+  transition: opacity 200ms ease 80ms, visibility 0s linear;
 }
 
 .qp-capsule-seek:focus-visible {
@@ -838,6 +902,12 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   transform: translateY(-50%) scale(1);
 }
 
+/* Held, the thumb grows under the finger: the one piece of feedback that says the
+   drag has been picked up, without a colour change that would fight the track. */
+.qp-capsule-seek.is-scrubbing .qp-capsule-thumb {
+  transform: translateY(-50%) scale(1.35);
+}
+
 .qp-capsule-bubble {
   position: absolute;
   bottom: 20px;
@@ -854,6 +924,94 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   pointer-events: none;
 }
 
+/* ---- motion -------------------------------------------------------------- */
+
+/* Every animation on the pill lives here, as a Vue transition class, so the
+   timings can be read as a set instead of scattered across the rules above.
+   Durations follow one rule: a *response* to the listener (a press, a hover, a
+   scrub) is 120–180ms, and a *change of state* (a new song, a panel opening) is
+   260–360ms. Anything slower than that stops feeling like a reaction. */
+
+/* The cover cross-fades. Both images are painted at once for the length of the
+   fade, so a track change dissolves instead of blinking to black. */
+.qp-cover-enter-active,
+.qp-cover-leave-active {
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.qp-cover-enter-from,
+.qp-cover-leave-to {
+  opacity: 0;
+}
+
+/* The halo is behind the cover and blurred past recognition, so it only needs
+   opacity — a scale here would smear the mask edge. */
+.qp-tint-enter-active,
+.qp-tint-leave-active {
+  transition: opacity 720ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.qp-tint-enter-from,
+.qp-tint-leave-to {
+  opacity: 0;
+}
+
+/* Play and pause swap on top of each other. The arriving glyph fades and settles
+   a hair smaller than it ends; the leaving one is out before it can be noticed. */
+.qp-glyph-enter-active,
+.qp-glyph-leave-active {
+  transition: opacity 150ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.qp-glyph-enter-from {
+  opacity: 0;
+  transform: scale(0.72);
+}
+
+.qp-glyph-leave-to {
+  opacity: 0;
+  transform: scale(1.16);
+}
+
+/* A panel is revealed by its *height* and nothing else: the window has already
+   grown under it (see `tweenHeight` in the page), so the contents are uncovered
+   from the top as the pill opens, like a drawer. Any transform of its own would
+   slide the contents out of the window instead of into it. */
+.qp-sheet-enter-active {
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The old face is lifted out of the flow before it fades, so the arriving one
+   takes the whole drawer immediately and the two cross-fade in place. Without
+   this, two flex children would each own half the pill for the length of the
+   swap — a visible jolt in the middle of a menu switch. The fade is quicker than
+   the window's collapse so the panel is never seen being clipped. */
+.qp-sheet-leave-active {
+  position: absolute;
+  top: var(--qp-row-height);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  transition: opacity 110ms ease;
+}
+
+.qp-sheet-enter-from,
+.qp-sheet-leave-to {
+  opacity: 0;
+}
+
+/* The scrub time bubble fades on the spot. It is positioned by the thumb's own
+   ratio, so moving it on the way in would double the motion. */
+.qp-bubble-enter-active,
+.qp-bubble-leave-active {
+  transition: opacity 120ms ease;
+}
+
+.qp-bubble-enter-from,
+.qp-bubble-leave-to {
+  opacity: 0;
+}
+
 /* ---- empty state --------------------------------------------------------- */
 
 .qp-capsule.is-empty .qp-capsule-title {
@@ -866,18 +1024,38 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
 }
 
 /* With the sheet open the pill is taller than the row + seek bar, so the row
-   keeps its band and the sheet fills the rest below it. */
+   keeps its band and the sheet fills the rest below it. The bar is faded rather
+   than cut: `visibility` waits out the fade, so it is gone the instant the
+   pointer could reach it, and it comes back only once the window has collapsed
+   again (the page holds `is-sheeting` until the shrink finishes). */
 .qp-capsule.is-sheeting .qp-capsule-seek {
-  display: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 110ms ease, visibility 0s linear 110ms;
 }
 
-@keyframes qp-capsule-fade {
+/* Tier rows rise into the sheet in reading order. The stagger is short enough
+   to read as one gesture, and it makes a five-row menu land as a list instead of
+   a block of text appearing all at once. */
+.qp-capsule-tiers > li {
+  animation: qp-tier-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.qp-capsule-tiers > li:nth-child(2) { animation-delay: 24ms; }
+.qp-capsule-tiers > li:nth-child(3) { animation-delay: 48ms; }
+.qp-capsule-tiers > li:nth-child(4) { animation-delay: 72ms; }
+.qp-capsule-tiers > li:nth-child(5) { animation-delay: 96ms; }
+.qp-capsule-tiers > li:nth-child(n + 6) { animation-delay: 120ms; }
+
+@keyframes qp-tier-in {
   from {
     opacity: 0;
+    transform: translateY(4px);
   }
 
   to {
     opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -887,8 +1065,30 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   .qp-capsule-button,
   .qp-capsule-thumb,
   .qp-capsule-track,
-  .qp-capsule-fill {
+  .qp-capsule-fill,
+  .qp-capsule-seek {
     transition: none;
+    animation: none;
+  }
+
+  /* The Vue transitions are their own classes, so they have to be switched off
+     by name as well — the rules above only silence the resting styles. */
+  .qp-cover-enter-active,
+  .qp-cover-leave-active,
+  .qp-tint-enter-active,
+  .qp-tint-leave-active,
+  .qp-glyph-enter-active,
+  .qp-glyph-leave-active,
+  .qp-sheet-enter-active,
+  .qp-sheet-leave-active,
+  .qp-bubble-enter-active,
+  .qp-bubble-leave-active {
+    transition: none;
+  }
+
+  /* The staggered entrance is an animation on a child, so it survives the
+     transition list above. */
+  .qp-capsule-tiers > li {
     animation: none;
   }
 }
