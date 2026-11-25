@@ -365,7 +365,12 @@ function sheetHeight(el: HTMLElement): number {
   const pillBorders = 2
   // A panel's border is outside `scrollHeight` too (only its padding is inside).
   const sheetBorders = el.offsetHeight - el.clientHeight
-  return pillBorders + el.offsetTop + el.scrollHeight + sheetBorders
+  // The tier list is its own scroll box, so once the window is clamped the
+  // sheet's scrollHeight stops at the visible rows. The hidden ones still have
+  // to be asked for, or the lower rungs stay clipped and cannot be selected.
+  const list = el.querySelector<HTMLElement>('.qp-capsule-tiers')
+  const listOverflow = list ? Math.max(0, list.scrollHeight - list.clientHeight) : 0
+  return pillBorders + el.offsetTop + el.scrollHeight + listOverflow + sheetBorders
 }
 
 /**

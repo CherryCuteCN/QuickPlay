@@ -6,7 +6,10 @@
    to a capsule, so on this surface they would leak a frosted box around the
    rounded shape. The material is rebuilt here from three painted layers:
 
-   1. the surface  — one translucent wash, tuned per theme;
+   1. the surface  — one opaque fill, tuned per theme. It stays opaque because
+                     this window is transparent: a CSS blur cannot sample the
+                     desktop, and a translucent wash lets the app behind show
+                     through and drops clicks on the clear pixels;
    2. the tint     — the album art, heavily blurred and masked to fade out to the
                      right, so each song colours its own pill without ever
                      touching the type;
@@ -110,12 +113,14 @@ html.dark.qp-glass {
   overflow: hidden;
   border: 1px solid rgb(15 15 25 / 8%);
   border-radius: var(--qp-radius);
-  background-color: rgb(252 252 253 / 88%);
+  /* Opaque on purpose. The window is transparent so the corners can follow the
+     capsule, and a CSS blur cannot sample the desktop behind an Electron
+     window — a translucent fill just lets the app underneath read straight
+     through the pill, and those clear pixels also drop clicks on macOS. */
+  background-color: rgb(252 252 253);
   /* One light source from above. Stacking a wash on top of a second tint layer
      was what turned the light theme grey and the dark theme muddy. */
   background-image: linear-gradient(180deg, rgb(255 255 255 / 78%), rgb(255 255 255 / 0%) 62%);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 90%),
     inset 0 0 0 0.5px rgb(255 255 255 / 40%);
@@ -137,10 +142,10 @@ html.dark.qp-glass .qp-capsule {
   --qp-button-bg: #f7f7f9;
   --qp-button-ink: #16171b;
 
-  /* A dark grey rather than near-black: it still reads as glass floating over
-     the Dock instead of a slab pasted onto it. */
+  /* A dark grey rather than near-black, so the pill still reads as floating
+     over the Dock instead of a slab pasted onto it. */
   border-color: rgb(255 255 255 / 10%);
-  background-color: rgb(30 32 39 / 88%);
+  background-color: rgb(30 32 39);
   background-image: linear-gradient(180deg, rgb(255 255 255 / 7%), rgb(255 255 255 / 0%) 58%);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 10%),
@@ -547,9 +552,10 @@ html.dark.qp-glass .qp-capsule-quality.is-degraded {
 
 /* ---- tier sheet ---------------------------------------------------------- */
 
-/* The host grows the window to fit this sheet (see `modules/windows/player.ts`);
-   nothing here scrolls the pill itself, because the pill *is* the window and a
-   clipped menu would be unreachable. */
+/* The host grows the window to fit this sheet (see `modules/windows/player.ts`).
+   On a short display the host clamps that height, and `min-height: 0` is what
+   lets this flex child shrink so the tier list below can scroll — without it
+   the capsule's own overflow clips the lower rows and they cannot be clicked. */
 .qp-capsule-sheet {
   position: relative;
   z-index: 3;
@@ -557,6 +563,7 @@ html.dark.qp-glass .qp-capsule-quality.is-degraded {
   flex: 1;
   flex-direction: column;
   gap: 2px;
+  min-height: 0;
   padding: 8px 8px 10px;
   border-top: 1px solid var(--ui-border);
   overflow: hidden;
@@ -597,11 +604,16 @@ html.dark.qp-glass .qp-capsule-quality.is-degraded {
 
 .qp-capsule-tiers {
   display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
   margin: 0;
   padding: 0;
   flex-direction: column;
   gap: 1px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
+  scrollbar-width: thin;
 }
 
 .qp-capsule-tier {

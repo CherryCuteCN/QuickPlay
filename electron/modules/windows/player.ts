@@ -9,8 +9,9 @@
  * Shape and material: the window is exactly the pill, so nothing transparent
  * surrounds it and no click aimed at the Dock is swallowed. Native vibrancy and
  * acrylic cannot follow a capsule outline (they fill the whole window rectangle
- * and would leak a frosted box around the rounded shape), so the glass is painted
- * in CSS instead — see `app/assets/css/player.css`.
+ * and would leak a frosted box around the rounded shape), so the fill is painted
+ * in CSS instead — opaque, see `app/assets/css/player.css`. A translucent fill
+ * lets the app behind show through and, on macOS, drops clicks on those pixels.
  */
 
 import { app, BrowserWindow, ipcMain, screen, type WebContents } from 'electron'
@@ -43,11 +44,13 @@ const CAPSULE_HEIGHT = 84
 /**
  * How tall the capsule may become with the quality sheet open.
  *
- * The sheet lists every platform tier (QQ ships four), so it needs real room;
- * the cap keeps the pill from covering the Dock or the app behind it on a short
- * display.
+ * QQ lists seven tiers, from the tape master down to the low AAC rung, plus the
+ * sheet header. 300px only uncovered the top four and the capsule's overflow
+ * clipped the rest, so those rows could not be selected. The cap still keeps
+ * the pill off the Dock: a shorter display clamps to the work area, and the
+ * tier list scrolls inside that clamp instead of losing rows.
  */
-const CAPSULE_SHEET_HEIGHT = 300
+const CAPSULE_SHEET_HEIGHT = 480
 /** Breathing room between the pill and the work-area edge. */
 const EDGE_MARGIN = 14
 /** Must match the exit tween in `app/pages/player.vue`. */
