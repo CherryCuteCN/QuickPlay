@@ -69,6 +69,22 @@ export type LyricFrameKind =
   /** No singable text ("♪", "……", an empty translation slot): nothing to reveal. */
   | 'interlude'
 
+/**
+ * What the view is doing at one instant.
+ *
+ * Apple Music's lyric view is three distinct looks, not one with a pause in it,
+ * and the difference is what makes it feel scored rather than timed:
+ *
+ * - `revealing` — words are arriving; the fill sweeps across the line.
+ * - `holding` — the line is complete and stays put for a beat. This is the
+ *   brief silence after a phrase, and the line is still the subject.
+ * - `dots` — the gap ran long, the finished line has left, and the view shows a
+ *   pulsing indicator instead. Instrumental breaks and outros land here; a
+ *   renderer that only knows "not singing" would leave a dead line on screen
+ *   for the whole solo.
+ */
+export type LyricPhase = 'revealing' | 'holding' | 'dots'
+
 /** One line's whole animation plan. */
 export interface LyricFrame {
   /** Position in the plan, so a renderer can compare against its own state. */
@@ -103,6 +119,16 @@ export interface LyricFrame {
    * indicator during a rest, instead of waiting on a line that is already done.
    */
   rest: boolean
+  /**
+   * Seconds into the pause before the view stops showing this line.
+   *
+   * Apple Music does not hold a finished line for the whole gap: it keeps the
+   * line for a beat, then dissolves to the pulsing indicator. Splitting the
+   * pause at this point is what makes a long break read as an interlude rather
+   * than as a stalled lyric. Equals `until` when the pause is short enough to
+   * hold throughout, so a renderer cannot get the boundary wrong.
+   */
+  dotsAt: number
   kind: LyricFrameKind
   text: string
   translation: string | null
@@ -160,6 +186,31 @@ export interface LyricPlayhead {
    * here rather than a static line.
    */
   holding: boolean
+  /**
+   * The three-way answer, which is what a renderer should branch on.
+   *
+   * `revealing` and `holding` are kept as the two booleans they always were —
+   * most views only care about those — but `dots` is the third state, and it is
+   * not a kind of holding: the line is gone and an indicator is on screen.
+   */
+  phase: LyricPhase
+  /**
+   * How far into the current token's reveal we are, 0..1.
+   *
+   * This is what makes the fill continuous rather than stepped. Apple Music
+   * sweeps a gradient across a word as it is sung; a renderer that only knows
+   * "token landed / not yet" can only colour whole glyphs, which reads as a
+   * karaoke machine. Multiply by the token's weight to know how much of the
+   * word is filled. `0` when no token is in flight.
+   */
+  progress: number
+  /**
+   * How much of the whole line is filled, 0..1, weighted by syllables.
+   *
+   * The single-line fallback for a renderer that fills a line as one run of
+   * text instead of per token. Reaches exactly 1 at {@link LyricFrame.end}.
+   */
+  fill: number
 }
 
 export interface LyricTimingOptions {
@@ -195,6 +246,16 @@ export interface LyricTimingOptions {
    * than a solo section.
    */
   restAt?: number
+  /**
+   * How long a finished line stays on screen before the view dissolves to the
+   * pulsing indicator, in seconds. Default 1.6.
+   *
+   * Apple Music keeps the line just long enough to be read and then clears it —
+   * holding a completed line through a whole solo is what makes a lyric view
+   * feel stuck. Only applies once the pause outlasts it; a shorter pause shows
+   * the line throughout.
+   */
+  lingering?: number
 }
 
 /**
@@ -427,6 +488,7 @@ export function timelineFromLyrics(
   const minLine = options.minLine ?? 0.45
   const localWindow = options.localWindow ?? 3
   const restAt = options.restAt ?? 4
+  const lingering = options.lingering ?? 1.6
   const duration = options.duration && options.duration > 0 ? options.duration : null
 
   const prepared = prepare(lines)
@@ -436,7 +498,7 @@ export function timelineFromLyrics(
       frames: [],
       lead: 0,
       frameAt: () => -1,
-      stateAt: () => ({ frame: null, token: -1, revealing: false, holding: false }),
+      stateAt: () => idle(),
     }
   }
 
@@ -474,6 +536,7 @@ export function timelineFromLyrics(
       until: until ?? line.start + span,
       hold: 0,
       rest: false,
+      dotsAt: 0,
       kind: line.singable ? 'line' : 'interlude',
       text: line.text,
       translation: line.translation,
@@ -482,6 +545,19 @@ export function timelineFromLyrics(
     }
     frame.hold = Math.max(0, frame.until - frame.end)
     frame.rest = frame.hold >= restAt
+    // Only a real break clears the line. A two second pause is a held note or a
+    // breath, and the finished line should stay lit through it — Apple Music
+    // shows its pulsing indicator in instrumental sections, not after every
+    // phrase. A short pause therefore keeps the line until the next one starts,
+    // and the renderer has nothing to branch on.
+    //
+    // An interlude is the indicator state by definition: there is no line to
+    // hold, so it starts as dots rather than displaying a blank line first.
+    frame.dotsAt = !line.singable
+      ? frame.start
+      : frame.rest
+        ? frame.end + lingering
+        : frame.until
     return frame
   })
 
@@ -519,29 +595,80 @@ export function timelineFromLyrics(
       // coming up: that is what a lyric view is still showing during the hold.
       return frameIndexAt(time)
     },
-    stateAt(time: number) {
+    stateAt(time: number): LyricPlayhead {
       const index = frameIndexAt(time)
-      if (index < 0) {
-        return { frame: null, token: -1, revealing: false, holding: false }
-      }
+      if (index < 0)
+        return idle()
       const frame = frames[index]!
+
+      // The last token to have *started* revealing. `progress` then describes
+      // how far through that token we are, which is what a continuous fill
+      // needs: a stepped renderer would only ask "finished yet?", but Apple
+      // Music's gradient sweeps the word it is currently on.
       let token = -1
-      for (let cursor = 0; cursor < frame.tokens.length; cursor += 1) {
-        if (frame.tokens[cursor]!.until <= time) {
+      let progress = 0
+      for (let cursor = frame.tokens.length - 1; cursor >= 0; cursor -= 1) {
+        if (frame.tokens[cursor]!.at <= time) {
           token = cursor
-          continue
+          break
         }
-        break
       }
+      if (token >= 0) {
+        const current = frame.tokens[token]!
+        const width = Math.max(current.until - current.at, 1e-6)
+        progress = clamp((time - current.at) / width, 0, 1)
+      }
+
+      // Weighted fill, so a long word is worth more of the line than a short
+      // one — the same weighting the reveal itself uses. Each token contributes
+      // its own local progress, which is why the line fills smoothly rather than
+      // one whole glyph at a time.
+      let total = 0
+      let filled = 0
+      for (const item of frame.tokens) {
+        total += item.weight
+        const width = Math.max(item.until - item.at, 1e-6)
+        filled += item.weight * clamp((time - item.at) / width, 0, 1)
+      }
+      const fill = total > 0 ? clamp(filled / total, 0, 1) : 0
+
+      // One decision, three looks. `dotsAt` is where the finished line clears
+      // and the indicator takes over; before that the line is still the subject.
+      const phase: LyricPhase = time < frame.end
+        ? 'revealing'
+        : time < frame.dotsAt
+          ? 'holding'
+          : 'dots'
+
       return {
         frame,
         token,
-        // Mid-reveal: the line is still being sung, not yet held.
-        revealing: time < frame.end,
-        // A pause the view should animate: the words are done and there is
-        // still time before the next line.
-        holding: time >= frame.end && time < frame.until,
+        revealing: phase === 'revealing',
+        holding: phase === 'holding',
+        phase,
+        // A finished line is fully drawn; a line with nothing to sing has no
+        // progress to report at all.
+        progress: frame.tokens.length === 0
+          ? 0
+          : phase === 'revealing' ? progress : 1,
+        fill,
       }
     },
+  }
+}
+
+/** The playhead before the first line, or on a track with no words at all. */
+function idle(): LyricPlayhead {
+  return {
+    frame: null,
+    token: -1,
+    revealing: false,
+    holding: false,
+    // No line is on screen, so the view is in its indicator state by
+    // definition — this is what an intro renders, and what an outro falls into
+    // after the last line clears.
+    phase: 'dots',
+    progress: 0,
+    fill: 0,
   }
 }

@@ -22,6 +22,8 @@ export { timelineFromLyrics } from './timeline'
 export type {
   LyricFrame,
   LyricFrameKind,
+  LyricPhase,
+  LyricPlayhead,
   LyricSourceLine,
   LyricTimeline,
   LyricTimingOptions,

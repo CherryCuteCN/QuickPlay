@@ -104,6 +104,45 @@ describe('timelineFromLyrics', () => {
     expect(interlude.rest).toBe(true)
   })
 
+  it('shows the indicator for an interlude rather than a blank line', () => {
+    // There is no line to hold, so the whole interlude is the dots state — a
+    // renderer should never paint an empty line for it.
+    const plan = timelineFromLyrics(
+      sheet([0, '最后一句'], [8, '♪'], [20, '下一段']),
+      { duration: 30 },
+    )
+    const state = plan.stateAt(12)
+    expect(state.phase).toBe('dots')
+    expect(state.progress).toBe(0)
+    expect(state.fill).toBe(0)
+  })
+
+  it('sets when a finished line clears to the indicator', () => {
+    // A long break: the line lingers for a beat after its last word and then
+    // clears, so the renderer knows exactly when to dissolve it.
+    const plan = timelineFromLyrics(
+      sheet([0, '故事的小黄花'], [20, '下一句']),
+      { rate: 2, duration: 40, lingering: 1.5 },
+    )
+    const frame = plan.frames[0]!
+    expect(frame.rest).toBe(true)
+    expect(frame.dotsAt).toBeCloseTo(frame.end + 1.5, 5)
+    // Right up to `dotsAt` the line is still the subject.
+    expect(plan.stateAt(frame.dotsAt - 0.01).phase).toBe('holding')
+    expect(plan.stateAt(frame.dotsAt + 0.01).phase).toBe('dots')
+  })
+
+  it('never clears a line during a short breath', () => {
+    const plan = timelineFromLyrics(
+      sheet([0, '故事的小黄花'], [5, '下一句']),
+      { rate: 2, duration: 10 },
+    )
+    const frame = plan.frames[0]!
+    expect(frame.rest).toBe(false)
+    // Nothing to branch on: the line lasts until the next one takes over.
+    expect(frame.dotsAt).toBeCloseTo(frame.until, 5)
+  })
+
   it('marks a long gap as a rest and a short one as a breath', () => {
     const plan = timelineFromLyrics(
       sheet([0, '一'], [8, '♪'], [20, '二'], [23, '三'], [26, '四']),
@@ -194,35 +233,72 @@ describe('timelineFromLyrics frameAt', () => {
 })
 
 describe('timelineFromLyrics stateAt', () => {
-  // Four beats in a ten second slot at two beats a second: two seconds of
-  // reveal, eight seconds of pause.
+  // Six glyphs in a ten second slot at two beats a second: three seconds of
+  // reveal, seven seconds of pause — long enough to be a rest.
   const plan = timelineFromLyrics(
     sheet([0, '故事的小黄花'], [10, '下一句']),
     { rate: 2, duration: 20 },
   )
 
-  it('reports the tokens landing while the line is still being sung', () => {
+  it('reports the token currently being revealed', () => {
     const state = plan.stateAt(1.5)
     expect(state.frame?.index).toBe(0)
+    expect(state.phase).toBe('revealing')
     expect(state.revealing).toBe(true)
     expect(state.holding).toBe(false)
-    // Six glyphs over three seconds: four have landed at the halfway mark.
-    expect(state.token).toBeGreaterThanOrEqual(2)
+    // Glyphs start every half second, so the fourth is the one in flight.
+    expect(state.token).toBe(3)
+    expect(state.progress).toBeCloseTo(0, 5)
   })
 
-  it('reports the pause once the words are done', () => {
-    const state = plan.stateAt(5)
+  it('sweeps the fill continuously rather than a whole glyph at a time', () => {
+    // Halfway through the third glyph: two fully filled, the third half.
+    const state = plan.stateAt(1.25)
+    expect(state.token).toBe(2)
+    expect(state.progress).toBeCloseTo(0.5, 5)
+    expect(state.fill).toBeCloseTo(2.5 / 6, 5)
+  })
+
+  it('reaches a full fill exactly when the last word lands', () => {
+    expect(plan.stateAt(3).fill).toBeCloseTo(1, 5)
+    expect(plan.stateAt(3).progress).toBeCloseTo(1, 5)
+  })
+
+  it('holds the line for a beat once the words are done', () => {
+    // Right after the reveal: the line is complete and still the subject.
+    const state = plan.stateAt(3.5)
     expect(state.frame?.index).toBe(0)
+    expect(state.phase).toBe('holding')
     expect(state.revealing).toBe(false)
     expect(state.holding).toBe(true)
-    // Everything is revealed by then.
     expect(state.token).toBe(5)
+  })
+
+  it('clears a long pause to the indicator', () => {
+    // Seven seconds of silence is an instrumental break, not a breath, so the
+    // finished line leaves and the view shows its pulsing dots.
+    const state = plan.stateAt(6)
+    expect(state.phase).toBe('dots')
+    expect(state.revealing).toBe(false)
+    expect(state.holding).toBe(false)
+    expect(state.fill).toBe(1)
+  })
+
+  it('keeps the line on screen through a short pause', () => {
+    // Four beats, then a two second breath: too short to clear the line.
+    const breath = timelineFromLyrics(
+      sheet([0, '故事的小黄花'], [5, '下一句']),
+      { rate: 2, duration: 10 },
+    )
+    const state = breath.stateAt(4)
+    expect(state.phase).toBe('holding')
+    expect(state.holding).toBe(true)
   })
 
   it('moves to the next line the instant it starts', () => {
     const state = plan.stateAt(10)
     expect(state.frame?.index).toBe(1)
-    expect(state.revealing).toBe(true)
+    expect(state.phase).toBe('revealing')
   })
 
   it('reports nothing before the first line', () => {
@@ -231,5 +307,7 @@ describe('timelineFromLyrics stateAt', () => {
     expect(state.token).toBe(-1)
     expect(state.revealing).toBe(false)
     expect(state.holding).toBe(false)
+    expect(state.phase).toBe('dots')
+    expect(state.fill).toBe(0)
   })
 })
