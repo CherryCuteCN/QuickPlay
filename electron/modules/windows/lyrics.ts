@@ -21,12 +21,22 @@ import {
   clampLyricFont,
   isLyricClock,
   LYRIC_FONT_DEFAULT,
+  LYRIC_FONT_FAMILY_DEFAULT,
+  sanitizeLyricFontFamily,
   type LyricClock,
+  type LyricFaceFile,
+  type LyricFacePick,
   type LyricWindowState,
 } from '../../../shared/lyrics.js'
 import { bestDisplay, cardArea, clampOrigin } from '../lyrics/geometry.js'
+import { clearFaceFile, hasFaceFile, pickFaceFile, readFaceFile } from '../lyrics/fonts.js'
 import {
   LYRICS_CLOCK,
+  LYRICS_FACE,
+  LYRICS_FACE_CHANGED,
+  LYRICS_FACE_CLEAR,
+  LYRICS_FACE_LOAD,
+  LYRICS_FACE_PICK,
   LYRICS_HOVER,
   LYRICS_FONT,
   LYRICS_HIDDEN,
@@ -75,8 +85,15 @@ const UNLOCK_SLOP = 22
 let installed = false
 /** The last playback sample. Kept across hides, so reopening is already in time. */
 let latest: LyricClock | null = null
-/** Remembered origin, type size, and lock. Read once, written as it changes. */
-let placement: LyricPlacement = { x: null, y: null, fontSize: LYRIC_FONT_DEFAULT, locked: false }
+/** Remembered origin, type size, face, and lock. Read once, written as it changes. */
+let placement: LyricPlacement = {
+  x: null,
+  y: null,
+  fontSize: LYRIC_FONT_DEFAULT,
+  fontFamily: LYRIC_FONT_FAMILY_DEFAULT,
+  faceFile: '',
+  locked: false,
+}
 /** A show request that arrived before the page could listen. */
 let pendingPresent = false
 /** Whether that pending show should still play the entrance. */
@@ -98,6 +115,11 @@ export function installLyrics(): void {
     return
   installed = true
   placement = readLyricPlacement()
+  // A saved name with no file behind it is a lie the card would paint around: the
+  // file can be deleted, or the data directory restored from a backup without its
+  // sibling folder. Reconciled once at startup, before any window can read the state.
+  if (placement.faceFile.length > 0 && !hasFaceFile())
+    placement = { ...placement, faceFile: '' }
 
   app.on('before-quit', () => {
     quitting = true
@@ -127,7 +149,7 @@ export function installLyrics(): void {
   })
 
   ipcMain.on(LYRICS_SYNC, (event) => {
-    if (!isParty(event.sender))
+    if (!isStylist(event.sender))
       return
     publish()
   })
@@ -154,17 +176,47 @@ export function installLyrics(): void {
   })
 
   ipcMain.on(LYRICS_FONT, (event, raw: unknown) => {
-    if (!isLyricsContents(event.sender) || typeof raw !== 'number')
+    if (!isStylist(event.sender) || typeof raw !== 'number')
       return
-    const fontSize = clampLyricFont(raw)
-    if (fontSize === placement.fontSize)
+    applyFontSize(raw)
+  })
+
+  ipcMain.on(LYRICS_FACE, (event, raw: unknown) => {
+    if (!isStylist(event.sender) || typeof raw !== 'string')
       return
-    placement = { ...placement, fontSize }
+    applyFontFamily(raw)
+  })
+
+  ipcMain.handle(LYRICS_FACE_PICK, async (event): Promise<LyricFacePick> => {
+    if (!isStylist(event.sender))
+      return { name: null, rejected: null }
+    const parent = heldWindow('settings')
+    const picked = await pickFaceFile(parent && !parent.isDestroyed() ? parent : null)
+    if (picked.name) {
+      placement = { ...placement, faceFile: picked.name }
+      writeLyricPlacement(placement)
+      // The state is published before the bytes are announced: a page that hears
+      // "the file changed" and immediately reads the state must not see the old name.
+      publish()
+      broadcastFaceChanged()
+    }
+    return picked
+  })
+
+  ipcMain.handle(LYRICS_FACE_LOAD, (event): Promise<LyricFaceFile | null> => {
+    if (!isStylist(event.sender))
+      return Promise.resolve(null)
+    return readFaceFile()
+  })
+
+  ipcMain.on(LYRICS_FACE_CLEAR, (event) => {
+    if (!isStylist(event.sender))
+      return
+    clearFaceFile()
+    placement = { ...placement, faceFile: '' }
     writeLyricPlacement(placement)
-    const win = heldWindow('lyrics')
-    if (win && !win.isDestroyed())
-      resizeCard(win, fontSize)
     publish()
+    broadcastFaceChanged()
   })
 
   ipcMain.on(LYRICS_CLOCK, (event, raw: unknown) => {
@@ -370,13 +422,67 @@ function publish(): void {
     open: pendingPresent || (heldWindow('lyrics')?.isVisible() === true && !hiding),
     locked: placement.locked,
     fontSize: placement.fontSize,
+    fontFamily: placement.fontFamily,
+    faceFile: placement.faceFile,
   }
-  for (const slot of ['player', 'lyrics'] as const) {
+  for (const slot of ['player', 'lyrics', 'settings'] as const) {
     const win = heldWindow(slot)
     if (!win || win.isDestroyed() || win.webContents.isDestroyed())
       continue
     win.webContents.send(LYRICS_STATE, state)
   }
+}
+
+/**
+ * Tells the windows that paint lyric type that its font file changed.
+ *
+ * The bytes are not in the state message: they can be tens of megabytes, and a
+ * signal plus a pull keeps the ordinary state broadcast small. The settings window
+ * is included because it draws the same preview — and because a file replaced by
+ * another with the *same name* changes no value in the state at all, so this cue is
+ * the only thing that distinguishes it.
+ */
+function broadcastFaceChanged(): void {
+  for (const slot of ['lyrics', 'settings'] as const) {
+    const win = heldWindow(slot)
+    if (!win || win.isDestroyed() || win.webContents.isDestroyed())
+      continue
+    win.webContents.send(LYRICS_FACE_CHANGED)
+  }
+}
+
+/**
+ * Applies a type size and remembers it.
+ *
+ * Reached from two places now: the card's own stepper, and the settings page —
+ * the size is a preference, not a property of the window it was changed from.
+ */
+function applyFontSize(raw: number): void {
+  const fontSize = clampLyricFont(raw)
+  if (fontSize === placement.fontSize)
+    return
+  placement = { ...placement, fontSize }
+  writeLyricPlacement(placement)
+  const win = heldWindow('lyrics')
+  if (win && !win.isDestroyed())
+    resizeCard(win, fontSize)
+  publish()
+}
+
+/**
+ * Applies a face and remembers it.
+ *
+ * No window resize: a different family changes how the line is set, not how tall
+ * the card is. The height is fitted from the size alone, so keeping the box put
+ * is the right answer — the renderer re-measures its rows on its own.
+ */
+function applyFontFamily(raw: string): void {
+  const fontFamily = sanitizeLyricFontFamily(raw)
+  if (fontFamily === placement.fontFamily)
+    return
+  placement = { ...placement, fontFamily }
+  writeLyricPlacement(placement)
+  publish()
 }
 
 /**
@@ -587,4 +693,16 @@ function isPlayerContents(contents: WebContents): boolean {
 /** The capsule and the overlay are the only windows that may change the lock. */
 function isParty(contents: WebContents): boolean {
   return isLyricsContents(contents) || isPlayerContents(contents)
+}
+
+/**
+ * Windows that may restyle the card.
+ *
+ * The settings window joins the two lyrics surfaces here, because the type size
+ * and face are preferences: the place they are set belongs with the place they
+ * are read, not with the window that happens to own them.
+ */
+function isStylist(contents: WebContents): boolean {
+  const settings = heldWindow('settings')
+  return isParty(contents) || (settings !== null && settings.webContents === contents)
 }

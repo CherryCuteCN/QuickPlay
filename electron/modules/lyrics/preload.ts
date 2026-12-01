@@ -1,7 +1,19 @@
 import { ipcRenderer } from 'electron'
-import { isLyricClock, isLyricWindowState, type LyricClock, type LyricWindowState } from '../../../shared/lyrics.js'
+import {
+  isLyricClock,
+  isLyricWindowState,
+  type LyricClock,
+  type LyricFaceFile,
+  type LyricFacePick,
+  type LyricWindowState,
+} from '../../../shared/lyrics.js'
 import {
   LYRICS_CLOCK,
+  LYRICS_FACE,
+  LYRICS_FACE_CHANGED,
+  LYRICS_FACE_CLEAR,
+  LYRICS_FACE_LOAD,
+  LYRICS_FACE_PICK,
   LYRICS_HOVER,
   LYRICS_FONT,
   LYRICS_HIDDEN,
@@ -35,10 +47,20 @@ export function installLyricsPreload(): {
   toggle: () => void
   hide: () => void
   ready: () => void
-  /** Asks the main process to push the current open/lock/size state. */
+  /** Asks the main process to push the current open/lock/size/face state. */
   sync: () => void
   lock: (locked: boolean) => void
   setFont: (size: number) => void
+  /** Sets the lyric face; an empty string restores the app's own face. */
+  setFace: (family: string) => void
+  /** Opens a native font picker; the adopted file's name comes back, or null. */
+  pickFace: () => Promise<LyricFacePick>
+  /** Drops the stored font file; the family stack takes over again. */
+  clearFace: () => void
+  /** The stored font's bytes, for building a `FontFace`; null when none is stored. */
+  loadFace: () => Promise<LyricFaceFile | null>
+  /** A font file was installed or removed. */
+  onFace: (listener: () => void) => () => void
   clock: (clock: LyricClock) => void
   onShown: (listener: () => void) => () => void
   onHidden: (listener: () => void) => () => void
@@ -65,6 +87,30 @@ export function installLyricsPreload(): {
     },
     setFont(size: number): void {
       ipcRenderer.send(LYRICS_FONT, size)
+    },
+    setFace(family: string): void {
+      ipcRenderer.send(LYRICS_FACE, family)
+    },
+    pickFace(): Promise<LyricFacePick> {
+      return ipcRenderer.invoke(LYRICS_FACE_PICK).then((value: unknown) => {
+        const pick = value as Partial<LyricFacePick> | null
+        return {
+          name: typeof pick?.name === 'string' ? pick.name : null,
+          rejected: pick?.rejected === 'too-large' ? 'too-large' : null,
+        }
+      })
+    },
+    clearFace(): void {
+      ipcRenderer.send(LYRICS_FACE_CLEAR)
+    },
+    loadFace(): Promise<LyricFaceFile | null> {
+      return ipcRenderer.invoke(LYRICS_FACE_LOAD).then((value: unknown) => {
+        const file = value as Partial<LyricFaceFile> | null
+        return file?.data instanceof ArrayBuffer ? { data: file.data } : null
+      })
+    },
+    onFace(listener: () => void): () => void {
+      return subscribe(LYRICS_FACE_CHANGED, listener)
     },
     clock(clock: LyricClock): void {
       ipcRenderer.send(LYRICS_CLOCK, clock)

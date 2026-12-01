@@ -23,6 +23,7 @@ import { useLyricOverlay } from '~/composables/useLyricOverlay'
 import { useLyricCard } from '~/composables/useLyricCard'
 import { useLyricClock } from '~/composables/useLyricClock'
 import { useLyricMotion } from '~/composables/useLyricMotion'
+import { ensureLyricFace } from '~/utils/lyric-face-file'
 
 definePageMeta({ layout: 'lyrics' })
 
@@ -52,7 +53,7 @@ const overlay = useLyricOverlay({
   },
 })
 
-const { clock, lines, status, fontSize, locked, hot, duration, stepFont, setLocked, hide } = overlay
+const { clock, lines, status, fontSize, fontFamily, faceStack, locked, hot, duration, stepFont, setLocked, hide } = overlay
 
 /* ---- what the card shows ------------------------------------------------- */
 
@@ -202,13 +203,23 @@ watch(lyricCard.frameIndex, () => {
   })
 })
 
-// A new type size changes every glyph's advance and the row's viewport width, so the
-// cache is rebuilt and the rows are re-placed rather than eased into place. The window is
-// resized with the type by the main process, so the follow picks the new pair up here
-// rather than waiting for a resize it will not get.
-watch(fontSize, () => {
-  void nextTick(() => {
+// A new type size or face changes every glyph's advance and the row's viewport width,
+// so the cache is rebuilt and the rows are re-placed rather than eased into place. The
+// window is resized with the type by the main process, so the follow picks the new pair
+// up here rather than waiting for a resize it will not get.
+//
+// A face the app has not painted before may still be loading when this runs, and the
+// measurement would then be taken against the fallback's metrics. Waiting for the
+// *specific* face is what makes the re-seat land on the real one: `document.fonts.ready`
+// only settles the loads already queued, so a file registered a moment later would
+// still be missing from that promise's reckoning.
+watch([fontSize, faceStack], () => {
+  void nextTick(async () => {
+    await ensureLyricFace()
     motion.reseat()
+    await document.fonts?.ready
+    motion.measure()
+    motion.follow()
   })
 })
 
@@ -240,10 +251,10 @@ onMounted(() => {
   if (el)
     gsap.set(el, motionReduced() ? { autoAlpha: 1 } : { autoAlpha: 0, y: 8, scale: 0.96 })
   // A late font load changes every glyph's advance without changing the line, so the
-  // first measurement after a line arrives can be a frame early. Waiting for the faces to
-  // be ready and re-measuring once is cheap and removes the one case where the arc and
-  // the fill sit a fraction of a word off.
-  void document.fonts?.ready.then(() => {
+  // first measurement after a line arrives can be a frame early. The installed font file
+  // is registered first and then waited for, so the measurement lands on the real face
+  // rather than on whatever the family list fell back to for that first frame.
+  void ensureLyricFace().then(() => document.fonts?.ready).then(() => {
     motion.measure()
     motion.follow()
   })
@@ -298,7 +309,10 @@ onScopeDispose(() => {
         @close="hide"
       />
 
-      <div class="qp-lyrics-copy" :style="{ fontSize: `${fontSize}px` }">
+      <div
+        class="qp-lyrics-copy"
+        :style="{ fontSize: `${fontSize}px`, fontFamily: faceStack || undefined }"
+      >
         <div
           ref="viewport"
           class="qp-lyrics-viewport"

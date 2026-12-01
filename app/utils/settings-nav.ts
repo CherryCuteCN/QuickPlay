@@ -8,6 +8,9 @@ import { THEME_OPTIONS } from './theme'
 // config (`nuxt.config.ts`) both depend on these paths.
 export const settingsNav = [
   { labelKey: 'settings.nav.appearance', icon: 'i-lucide-palette', to: '/settings/appearance' },
+  // The floating card is a look, not a playback setting, so it sits next to the
+  // theme rather than with quality. Its icon is the one the capsule uses to open it.
+  { labelKey: 'settings.nav.lyrics', icon: 'i-lucide-captions', to: '/settings/lyrics' },
   { labelKey: 'settings.nav.language', icon: 'i-lucide-languages', to: '/settings/language' },
   { labelKey: 'settings.nav.quality', icon: 'i-lucide-audio-lines', to: '/settings/quality' },
   { labelKey: 'settings.nav.shortcuts', icon: 'i-lucide-keyboard', to: '/settings/shortcuts' },

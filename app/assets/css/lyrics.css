@@ -251,6 +251,13 @@ html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
   justify-content: center;
   padding: 0 28px 20px;
   text-align: center;
+  /* The app sets `font-synthesis: none` so the bundled variable face keeps its own
+     weight axis. The card can also be set in a face the listener picked, and many
+     CJK families ship a single weight — with synthesis off, a Kai or Song line
+     painted at 600 would come out as thin as its regular. Weight synthesis is
+     turned back on here only; style synthesis stays off, so a custom face is never
+     slanted into a fake italic. */
+  font-synthesis: weight;
 }
 
 /* The row clips itself. The viewport only exists so a long line can be dragged

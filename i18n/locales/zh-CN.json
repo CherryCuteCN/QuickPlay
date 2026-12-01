@@ -6,6 +6,7 @@
     },
     "nav": {
       "appearance": "外观",
+      "lyrics": "悬浮歌词",
       "language": "语言",
       "quality": "音质",
       "shortcuts": "快捷键",
@@ -20,6 +21,35 @@
         "dark": "深色",
         "system": "跟随系统"
       }
+    },
+    "lyrics": {
+      "title": "悬浮歌词",
+      "size": "字号",
+      "smaller": "减小字号",
+      "larger": "增大字号",
+      "sizeHint": "只影响悬浮歌词卡片的字号，{min}–{max} 像素。卡片窗口会跟着一起变高。",
+      "file": "字体文件",
+      "fileNone": "还没有选择字体文件",
+      "fileHint": "选择本机的 ttf / otf / woff / woff2 文件，字体名不用和系统里的一致。",
+      "fileActive": "正在使用这个文件，重启后依然生效。",
+      "fileFailedNote": "这个文件读不出字体，歌词已退回应用字体。",
+      "fileFailed": "这个字体文件无法解析，可能是文件损坏或者不是字体格式。换一个文件试试。",
+      "filePick": "选择文件…",
+      "fileReplace": "更换文件…",
+      "fileRemove": "移除",
+      "fileTooLarge": "字体文件太大了（上限 32 MB），换一个小一点的。",
+      "face": "字体",
+      "faces": {
+        "app": "跟随应用",
+        "sans": "黑体",
+        "serif": "宋体",
+        "kai": "楷体"
+      },
+      "custom": "自定义字体",
+      "customPlaceholder": "例如 \"Songti SC\", serif",
+      "customApply": "应用",
+      "customHint": "填写 CSS 字体列表，逗号分隔按顺序回退。留空则跟随应用字体。字体需要系统里已经安装。",
+      "customInvalid": "这个字体列表里有不允许的字符（比如 ; 或括号），无法应用。"
     },
     "language": {
       "title": "语言",

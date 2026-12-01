@@ -6,6 +6,7 @@
     },
     "nav": {
       "appearance": "Appearance",
+      "lyrics": "Floating lyrics",
       "language": "Language",
       "quality": "Audio quality",
       "shortcuts": "Shortcuts",
@@ -20,6 +21,35 @@
         "dark": "Dark",
         "system": "Follow system"
       }
+    },
+    "lyrics": {
+      "title": "Floating lyrics",
+      "size": "Text size",
+      "smaller": "Smaller text",
+      "larger": "Larger text",
+      "sizeHint": "Affects the floating lyric card only, {min}–{max} pixels. The card grows taller with it.",
+      "file": "Font file",
+      "fileNone": "No font file chosen",
+      "fileHint": "Pick a ttf, otf, woff, or woff2 from this machine. The font's own name doesn't have to match anything installed.",
+      "fileActive": "In use, and still in use after a restart.",
+      "fileFailedNote": "This file has no readable font in it — the words fell back to the app face.",
+      "fileFailed": "That font file could not be parsed. It may be corrupt, or not a font at all. Try another file.",
+      "filePick": "Choose file…",
+      "fileReplace": "Replace…",
+      "fileRemove": "Remove",
+      "fileTooLarge": "That font file is too large (32 MB limit). Try a smaller one.",
+      "face": "Typeface",
+      "faces": {
+        "app": "Match the app",
+        "sans": "Sans serif",
+        "serif": "Serif",
+        "kai": "Kai"
+      },
+      "custom": "Custom typeface",
+      "customPlaceholder": "e.g. \"Iowan Old Style\", serif",
+      "customApply": "Apply",
+      "customHint": "A CSS font-family list, comma separated, tried in order. Leave it empty to match the app's face. The font has to be installed on this machine.",
+      "customInvalid": "That list contains characters a font-family value cannot (a ; or a bracket, for example)."
     },
     "language": {
       "title": "Language",

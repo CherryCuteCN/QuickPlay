@@ -7,8 +7,19 @@
   font-display: swap;
 }
 
+/* The app's own face, as one reusable value.
+
+   `html` uses it, and so does the lyric card: a card set in a face the listener
+   picked still ends its list here, so a character the chosen font has no glyph for
+   — or the whole chosen font failing to load — resolves to the app's face rather
+   than to the browser's default. Naming it once is what keeps a future restyle of
+   this file flowing into both. */
+:root {
+  --qp-app-face: "Alimama FangYuanTi VF", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
 html {
-  font-family: "Alimama FangYuanTi VF", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: var(--qp-app-face);
   font-weight: 600;
   font-synthesis: none;
   font-variation-settings: "BEVL" 100;

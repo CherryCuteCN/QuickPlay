@@ -9,7 +9,15 @@
  */
 
 import type { LyricSourceLine } from '@quickplay/lyrics'
-import { clampLyricFont, LYRIC_FONT_DEFAULT, LYRIC_FONT_STEP, type LyricClock } from '#shared/lyrics'
+import {
+  clampLyricFont,
+  LYRIC_FONT_DEFAULT,
+  LYRIC_FONT_FAMILY_DEFAULT,
+  LYRIC_FONT_STEP,
+  lyricFontStack,
+  type LyricClock,
+} from '#shared/lyrics'
+import { ensureLyricFace, invalidateLyricFace } from '~/utils/lyric-face-file'
 import type { SheetStatus } from '~/composables/useLyricCard'
 
 export function useLyricOverlay(options: {
@@ -24,6 +32,21 @@ export function useLyricOverlay(options: {
   const lines = shallowRef<LyricSourceLine[]>([])
   const status = ref<SheetStatus>('idle')
   const fontSize = ref(LYRIC_FONT_DEFAULT)
+  /**
+   * The face, as a font-family list. Empty is a real value: the card inherits the
+   * document's face, which is the app's own — so a fresh install has no face pinned
+   * and follows `font.css`.
+   */
+  const fontFamily = ref(LYRIC_FONT_FAMILY_DEFAULT)
+  /** The installed font file's name, or empty. Drives the CSS family list below. */
+  const faceFile = ref('')
+  /**
+   * What the card actually paints: the installed file first, then the stack.
+   *
+   * A computed rather than a second ref so the two inputs cannot drift, and named
+   * for what it is — the CSS value — rather than for where it came from.
+   */
+  const faceStack = computed(() => lyricFontStack({ fontFamily: fontFamily.value, faceFile: faceFile.value }))
   const locked = ref(false)
   const hot = ref(false)
   const duration = ref(0)
@@ -72,7 +95,22 @@ export function useLyricOverlay(options: {
 
   const offState = bridge?.onState((incoming) => {
     fontSize.value = incoming.fontSize
+    fontFamily.value = incoming.fontFamily
     locked.value = incoming.locked
+    // The name is all the overlay gets from the broadcast; the bytes arrive through
+    // the face cue below. Re-registering here too would read the file twice for one
+    // change — worse on the overlay, which is a separate renderer reading tens of
+    // megabytes.
+    if (incoming.faceFile !== faceFile.value)
+      faceFile.value = incoming.faceFile
+  })
+
+  // The bytes can also change without the *name* changing — picking a second file
+  // that happens to share a name, or clearing and re-picking the same one. That is
+  // what the explicit signal is for.
+  const offFace = bridge?.onFace(() => {
+    invalidateLyricFace()
+    void ensureLyricFace()
   })
 
   const offClock = bridge?.onClock((incoming) => {
@@ -94,6 +132,7 @@ export function useLyricOverlay(options: {
 
   onScopeDispose(() => {
     offState?.()
+    offFace?.()
     offClock?.()
     offShown?.()
     offHidden?.()
@@ -105,6 +144,9 @@ export function useLyricOverlay(options: {
     lines,
     status,
     fontSize,
+    fontFamily,
+    faceFile,
+    faceStack,
     locked,
     hot,
     duration,

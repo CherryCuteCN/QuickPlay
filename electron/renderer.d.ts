@@ -4,7 +4,7 @@ import type { QQMusicAuthStatus, QQMusicHighlight, QQMusicPlayback, QQMusicPollR
 
 import type { DesktopShell } from './modules/shell/contract.js'
 import type { LyricSheet } from '@quickplay/providers'
-import type { LyricClock, LyricWindowState } from '../shared/lyrics.js'
+import type { LyricClock, LyricFaceFile, LyricFacePick, LyricWindowState } from '../shared/lyrics.js'
 import type { PlayPayload } from '../shared/player.js'
 import type { SearchPage, SearchRequest } from '../shared/search.js'
 import type { ShortcutId, ShortcutState, ShortcutWriteResult } from '../shared/shortcuts.js'
@@ -92,19 +92,29 @@ export interface QuickPlayDesktop {
     hide: () => void
     /** Overlay only: this page is listening and wants the clock. */
     ready: () => void
-    /** Asks for the current open, lock, and type-size state. */
+    /** Asks for the current open, lock, type-size, and face state. */
     sync: () => void
     /** Lock lets clicks pass through the card, except its own unlock control. */
     lock: (locked: boolean) => void
     /** Overlay only: the lyric type, in CSS pixels. */
     setFont: (size: number) => void
+    /** Sets the lyric face as a CSS font-family list; an empty string inherits the app face. */
+    setFace: (family: string) => void
+    /** Opens a native font picker and adopts the chosen file. */
+    pickFace: () => Promise<LyricFacePick>
+    /** Drops the stored font file; the family stack takes over again. */
+    clearFace: () => void
+    /** The stored font's bytes, for building a `FontFace`; null when none is stored. */
+    loadFace: () => Promise<LyricFaceFile | null>
+    /** A font file was installed or removed. */
+    onFace: (listener: () => void) => () => void
     /** Capsule only: a playback sample for the overlay to interpolate. */
     clock: (clock: LyricClock) => void
     /** Overlay only: the card appeared. */
     onShown: (listener: () => void) => () => void
     /** Overlay only: the card is going away. */
     onHidden: (listener: () => void) => () => void
-    /** Open, locked, and the current type size. */
+    /** Open, locked, and the current type size and face. */
     onState: (listener: (state: LyricWindowState) => void) => () => void
     /** Overlay only: the latest playback sample. */
     onClock: (listener: (clock: LyricClock) => void) => () => void

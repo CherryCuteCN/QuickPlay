@@ -26,6 +26,40 @@ export const LYRICS_LOCK = 'quickplay:lyrics:lock'
 export const LYRICS_HOVER = 'quickplay:lyrics:hover'
 /** Renderer → main: the lyric type, in CSS pixels. */
 export const LYRICS_FONT = 'quickplay:lyrics:font'
+/**
+ * Renderer → main: the lyric face, as a CSS font-family list.
+ *
+ * Its own channel rather than a field on `LYRICS_FONT`: the capsule's stepper
+ * and the settings picker change different things, and a single message that
+ * carried both would have to resend a value neither was editing.
+ */
+export const LYRICS_FACE = 'quickplay:lyrics:face'
+/**
+ * Renderer → main (invoke): open the font picker and adopt the chosen file.
+ *
+ * A dialog is main-process work — a sandboxed renderer cannot read a path, and only
+ * the main process can show a native sheet — so this is an `invoke` rather than a
+ * fire-and-forget `send`: the page needs the file's name back for its status line.
+ */
+export const LYRICS_FACE_PICK = 'quickplay:lyrics:face-pick'
+/** Renderer → main: drop the stored font file and go back to the family stack. */
+export const LYRICS_FACE_CLEAR = 'quickplay:lyrics:face-clear'
+/**
+ * Main → overlay and settings: a new font file is installed.
+ *
+ * Sent instead of the bytes: the file can be tens of megabytes, so each window that
+ * paints lyric type pulls it through `LYRICS_FACE_LOAD` — and a window opened later
+ * gets the current file from that same call rather than from a replayed message.
+ */
+export const LYRICS_FACE_CHANGED = 'quickplay:lyrics:face-changed'
+/**
+ * Renderer → main (invoke): the stored font's bytes, for `FontFace` registration.
+ *
+ * Bytes rather than a url because the packaged app runs under a strict policy on a
+ * custom scheme while dev runs over http; an in-memory `FontFace` satisfies both
+ * without widening `font-src`.
+ */
+export const LYRICS_FACE_LOAD = 'quickplay:lyrics:face-load'
 /** Capsule → main: a playback sample to forward to the overlay. */
 export const LYRICS_CLOCK = 'quickplay:lyrics:clock'
 /** Main → overlay: the card is on screen; play the entrance. */
