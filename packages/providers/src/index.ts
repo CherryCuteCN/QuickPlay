@@ -57,6 +57,7 @@ export type {
   HighlightSource,
   Lyric,
   LyricLine,
+  LyricWord,
   Membership,
   MembershipInfo,
   MusicApi,

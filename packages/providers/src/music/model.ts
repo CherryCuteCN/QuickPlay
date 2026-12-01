@@ -69,6 +69,29 @@ export interface LyricLine {
   time: number
   text: string
   translation: string | null
+  /**
+   * End time in seconds, when the platform timed the line itself.
+   *
+   * Null on a line-timed sheet: the platform said when the line starts and
+   * nothing else. The lyric view distinguishes that from a line it merely has no
+   * duration for, and plans its own length instead of drawing a zero-length one.
+   */
+  end?: number | null
+  /**
+   * Word-level timings, in order, when the platform shipped them.
+   *
+   * This is the difference between replaying a performance and estimating one.
+   * A view that receives words lights each one at its own timestamp; a view that
+   * receives none plans the line from its text and the track's own tempo.
+   */
+  words?: LyricWord[]
+}
+
+/** One timed word, in seconds from the top of the track. */
+export interface LyricWord {
+  text: string
+  start: number
+  end: number
 }
 
 export interface Lyric {

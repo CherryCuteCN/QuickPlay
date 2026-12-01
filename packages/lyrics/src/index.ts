@@ -25,6 +25,7 @@ export type {
   LyricPhase,
   LyricPlayhead,
   LyricSourceLine,
+  LyricSourceWord,
   LyricTimeline,
   LyricTimingOptions,
   LyricTokenFrame,

@@ -25,7 +25,14 @@ function lyric(...lines: Array<[number, string]>): QQMusicLyric {
     translationBase64: null,
     lyric: null,
     translation: null,
-    lines: lines.map(([time, text]) => ({ time, text, translation: null })),
+    wordTimed: false,
+    lines: lines.map(([time, text]) => ({
+      time,
+      text,
+      translation: null,
+      end: null,
+      words: [],
+    })),
   }
 }
 

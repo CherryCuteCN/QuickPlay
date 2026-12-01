@@ -36,11 +36,32 @@ import type { LyricScript, LyricToken } from './script'
 import { tokenizeLyric, weighLyric } from './script'
 
 /**
+ * One word the platform timed itself.
+ *
+ * Deliberately structural, like {@link LyricSourceLine}: any provider that ships
+ * word timings can satisfy this without the lyrics package knowing which
+ * platform it came from.
+ */
+export interface LyricSourceWord {
+  text: string
+  /** Start, in seconds from the top of the track. */
+  start: number
+  /** End, in seconds. Equal to `start` when the platform gave no duration. */
+  end: number
+}
+
+/**
  * One timed line, as the providers hand it over.
  *
  * Deliberately structural rather than importing the providers package, so the
  * lyrics layer keeps its own vocabulary and stays testable on its own. Every
  * provider's `LyricLine` satisfies this shape.
+ *
+ * `words` is the difference between two plans. When a provider ships the
+ * performance — QQ's word-timed sheet does — the reveal replays it, and nothing
+ * below has to estimate how the line is sung. When it does not, the line's
+ * rhythm is planned from its text and the song's own tempo, which is what
+ * {@link LyricTimingOptions.rate} exists to tune.
  */
 export interface LyricSourceLine {
   /** Line start, in seconds from the top of the track. */
@@ -48,6 +69,19 @@ export interface LyricSourceLine {
   text: string
   /** A translation sharing this line's timestamp, when the provider ships one. */
   translation?: string | null
+  /**
+   * Line end, in seconds, when the platform declared one.
+   *
+   * Only meaningful for a line with no words: a worded line's end is its last
+   * word's, and the sheet's own line duration is then the held note after it.
+   */
+  end?: number | null
+  /**
+   * Word-level timings, in order, when the platform shipped them.
+   *
+   * Absent or empty means "line starts only" — the common case for LRC.
+   */
+  words?: readonly LyricSourceWord[]
 }
 
 /** One token's reveal window, in seconds from the top of the track. */
@@ -309,6 +343,21 @@ interface Prepared {
   script: LyricScript
   weight: number
   singable: boolean
+  /**
+   * The line's own end, when the platform declared one.
+   *
+   * A worded line's sheet gives both a line span and per-word spans; the span is
+   * kept because the tail of it — after the last word — is a held note, and
+   * dropping it would pull the next line's `until` forward.
+   */
+  end: number | null
+  /**
+   * Word timings the platform shipped, already cleaned.
+   *
+   * Empty is the ordinary LRC case and switches the whole plan for this line
+   * over to estimation. Non-empty means nothing about this line is guessed.
+   */
+  words: LyricSourceWord[]
 }
 
 /**
@@ -339,10 +388,15 @@ function prepare(lines: readonly LyricSourceLine[]): Prepared[] {
       // Keep the words, fill in the translation the duplicate carried.
       if (!previous.translation)
         previous.translation = translation
+      // A duplicate can be the richer of the two — the provider sometimes ships
+      // the same line twice, once with word timings and once without.
+      if (previous.words.length === 0 && line.words && line.words.length > 0)
+        previous.words = cleanWords(line.words, line.time)
       continue
     }
 
     const weight = weighLyric(text)
+    const words = line.words ? cleanWords(line.words, line.time) : []
     prepared.push({
       start: line.time,
       text,
@@ -350,9 +404,38 @@ function prepare(lines: readonly LyricSourceLine[]): Prepared[] {
       script: weight.script,
       weight: weight.weight,
       singable: weight.syllables > 0,
+      end: finiteOrNull(line.end),
+      words,
     })
   }
   return prepared
+}
+
+function finiteOrNull(value: number | null | undefined): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+/**
+ * Drops the timings that cannot be drawn and clamps the rest to the track.
+ *
+ * A word before its own line, or after the sheet's end, is a rounding artefact
+ * of the platform's encoder rather than something to render. Keeping the order
+ * monotonic is what stops the fill from sweeping backwards mid-line, which reads
+ * as a glitch on every repetition.
+ */
+function cleanWords(words: readonly LyricSourceWord[], lineStart: number): LyricSourceWord[] {
+  const out: LyricSourceWord[] = []
+  let floor = lineStart
+  for (const word of words) {
+    const text = word.text.trim()
+    if (!text || !Number.isFinite(word.start) || !Number.isFinite(word.end))
+      continue
+    const start = Math.max(floor, word.start)
+    const end = Math.max(start, word.end)
+    out.push({ text: word.text, start, end })
+    floor = start
+  }
+  return out
 }
 
 /**
@@ -395,8 +478,16 @@ function measurePace(
   localWindow: number,
 ): Tempo {
   const samples: Array<number | null> = prepared.map((line, index) => {
+    if (!line.singable || line.weight <= 0)
+      return null
+    // A timed line measures the tempo itself: the sheet says exactly when the
+    // words start and stop, so the ratio is delivery with no hold folded in.
+    // This is a strictly better sample than the slot arithmetic below, which is
+    // why the estimated path gets more accurate the more of a sheet is timed.
+    if (line.words.length > 0)
+      return (line.words.at(-1)!.end - line.start) / line.weight
     const slot = slots[index]
-    if (!line.singable || slot === null || slot <= 0 || slot > BREAK_SLOT)
+    if (slot === null || slot <= 0 || slot > BREAK_SLOT)
       return null
     return slot / line.weight
   })
@@ -446,15 +537,21 @@ function measurePace(
  * Distributes a line's reveal across its tokens, with each pause performed as
  * stillness.
  *
- * Each token gets a reveal window sized to its sung weight and then a gap sized
- * to its punctuation. That is the whole difference between a karaoke wipe and
- * Apple Music's reading: after a comma the view does not slow the next word
- * down, it stops — the word lands, the line waits a beat, then the next word
- * arrives. The final token's pause is the line's held tail.
+ * Two plans come out of this function and they are not variants of each other:
  *
- * The gaps are part of `span` rather than added to it, so a line never reveals
- * past the timestamp of the next one; a tight line simply has its pauses
- * compressed along with everything else.
+ * - **Timed** — the platform shipped a window per word, so the reveal *is* those
+ *   windows. Nothing is estimated, no punctuation is re-priced, and the sheet's
+ *   own silences are kept as silence because each word stops where the platform
+ *   said it stops. This is the plan a word-timed sheet exists for.
+ * - **Estimated** — line starts only, so each token gets a reveal window sized to
+ *   its sung weight and then a gap sized to its punctuation.
+ *
+ * The estimated path is the whole difference between a karaoke wipe and Apple
+ * Music's reading: after a comma the view does not slow the next word down, it
+ * stops — the word lands, the line waits a beat, then the next word arrives. The
+ * final token's pause is the line's held tail, and the gaps are part of `span`
+ * rather than added to it, so a line never reveals past the timestamp of the next
+ * one; a tight line simply has its pauses compressed along with everything else.
  */
 function reveal(
   tokens: readonly LyricToken[],
@@ -473,6 +570,80 @@ function reveal(
     cursor += token.pause
     return { ...token, at, until }
   })
+}
+
+/**
+ * Lines the platform's own word windows up with the tokens a renderer draws.
+ *
+ * The two lists are not the same list. A timed sheet splits by its own rules —
+ * `Is ` and `it ` arrive as separate words with the space attached, karaoke-style
+ * — while the renderer draws what a reader sees, which is a word per token and a
+ * gap between words rather than a trailing space. So each platform word is
+ * matched to the token whose text it starts, and a word that a token only
+ * *starts* (a sheet splitting a token in two) keeps the last window it touched.
+ *
+ * The result is one window per token, in token order, each covering the platform
+ * words it accounts for. A token the sheet never timed collapses to a zero-length
+ * window at the previous word's end, which draws as a word that appears with the
+ * one before it — the honest reading of a sheet that skipped it.
+ */
+function alignWords(
+  tokens: readonly LyricToken[],
+  words: readonly LyricSourceWord[],
+  start: number,
+): LyricTokenFrame[] {
+  const frames: LyricTokenFrame[] = []
+  let cursor = 0
+
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index]!
+    // Whitespace is not a beat; the renderer supplies the gaps between words,
+    // so the sheet's own spacing is dropped from the comparison.
+    const key = tokenKey(token.text)
+    let first: LyricSourceWord | null = null
+    let last: LyricSourceWord | null = null
+    let matched = 0
+
+    // Words are consumed from where the previous token stopped, so a sheet that
+    // splits one drawn word across several markers ("Wan" + "derlust") still
+    // yields one window for "Wanderlust". A marker has to continue the current
+    // token from exactly where the last one ended; anything else belongs to a
+    // later token, or to nothing.
+    while (cursor < words.length && matched < key.length) {
+      const word = words[cursor]!
+      const wordKey = tokenKey(word.text)
+      if (wordKey.length === 0) {
+        cursor += 1
+        continue
+      }
+      if (!key.startsWith(wordKey, matched))
+        break
+      first ??= word
+      last = word
+      matched += wordKey.length
+      cursor += 1
+    }
+
+    // A token the sheet never timed lands with the word before it rather than
+    // disappearing: a zero-length window draws the glyph already lit, which is
+    // the honest reading of a sheet that skipped it.
+    const previous = frames.at(-1)
+    const at = first ? first.start : (previous ? previous.until : start)
+    const until = last ? last.end : at
+    frames.push({ ...token, at, until: Math.max(at, until) })
+  }
+
+  // A line whose words do not line up with its tokens at all — a translation
+  // slot, a sheet written in a different normalisation — falls back rather than
+  // rendering a line of simultaneous words.
+  if (frames.length > 0 && frames.every(frame => frame.until <= frame.at))
+    return []
+  return frames
+}
+
+/** Text as it should be compared: whitespace out, case folded. */
+function tokenKey(text: string): string {
+  return text.replace(/\s+/gu, '').toLowerCase()
 }
 
 /**
@@ -523,17 +694,36 @@ export function timelineFromLyrics(
     const tokens = line.singable ? tokenizeLyric(line.text) : []
     const until = slot === null ? null : line.start + slot
 
-    // What the words need at this line's pace, bounded by both ends: never
-    // shorter than a legible reveal, never longer than the slot it has.
-    const pace = paces[index]!
-    const wanted = Math.max(line.weight * pace, line.singable ? minLine : 0)
-    const span = until === null ? wanted : Math.min(wanted, Math.max(until - line.start, 0))
+    // A timed line is replayed, not planned: the sheet already says when every
+    // word lands and stops, so the line's end is its last word's end and there
+    // is nothing left to estimate. This is the branch a word-timed sheet exists
+    // for, and it is checked first so no amount of tempo reasoning can override
+    // a performance the platform actually measured.
+    const timed = line.words.length > 0 ? alignWords(tokens, line.words, line.start) : []
+    const start = timed.length > 0 ? timed[0]!.at : line.start
+    const span = timed.length > 0
+      ? timed.at(-1)!.until - start
+      // What the words need at this line's pace, bounded by both ends: never
+      // shorter than a legible reveal, never longer than the slot it has. A
+      // sheet that timed the line without timing its words still says where the
+      // line stops, and that is a tighter bound than the next line's start —
+      // the difference between the two is the instrumental gap.
+      : (() => {
+          const pace = paces[index]!
+          const wanted = Math.max(line.weight * pace, line.singable ? minLine : 0)
+          const ceiling = line.end !== null && line.end > line.start
+            ? Math.min(line.end, until ?? Number.POSITIVE_INFINITY)
+            : until
+          return ceiling === null ? wanted : Math.min(wanted, Math.max(ceiling - line.start, 0))
+        })()
+
+    const end = start + span
 
     const frame: LyricFrame = {
       index,
       start: line.start,
-      end: line.start + span,
-      until: until ?? line.start + span,
+      end,
+      until: until ?? end,
       hold: 0,
       rest: false,
       dotsAt: 0,
@@ -541,7 +731,7 @@ export function timelineFromLyrics(
       text: line.text,
       translation: line.translation,
       script: line.script,
-      tokens: reveal(tokens, line.start, span),
+      tokens: timed.length > 0 ? timed : reveal(tokens, line.start, span),
     }
     frame.hold = Math.max(0, frame.until - frame.end)
     frame.rest = frame.hold >= restAt

@@ -23,6 +23,8 @@ export {
 } from './client'
 export {createQQMusicProvider, type QQMusicProvider} from './provider'
 export {createQQMusicSource} from './source'
+export {decodeEncryptedSheet, parseQrc, parseLrc, readLyric} from './lyric'
+export type {LyricPayload, QrcLine, QrcWord} from './lyric'
 export {mergeDeclaredSizes, qualityOffers} from './api/play'
 export {hookOf} from './api/highlight'
 export {fetchAccountSubscription, getAccountMembership, getAccountSubscription} from './api/user'

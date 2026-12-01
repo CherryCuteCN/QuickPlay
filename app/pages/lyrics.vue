@@ -375,6 +375,10 @@ async function loadSheet(sample: LyricClock): Promise<void> {
     time: line.time,
     text: line.text,
     translation: line.translation,
+    // Passed through rather than flattened away: a word-timed sheet is what lets
+    // the reveal replay the performance instead of estimating it from the text.
+    end: line.end,
+    words: line.words,
   }))
   status.value = lines.value.length === 0 ? 'empty' : 'ready'
   painted = ''

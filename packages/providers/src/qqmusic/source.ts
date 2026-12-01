@@ -263,6 +263,13 @@ function mapAlbumRef(id: string, name: string): AlbumRef {
   return { provider: PROVIDER, id, name }
 }
 
+/**
+ * One line of the provider's sheet in the neutral shape.
+ *
+ * The word list is passed through when there is one, and left absent when there
+ * is not — the difference between "the platform timed this line" and "we have a
+ * start and nothing else" is the entire reason the overlay plans two ways.
+ */
 function mapLyric(songId: string, lyric: QQMusicLyric): Lyric {
   return {
     provider: PROVIDER,
@@ -271,6 +278,8 @@ function mapLyric(songId: string, lyric: QQMusicLyric): Lyric {
       time: line.time,
       text: line.text,
       translation: line.translation,
+      end: line.end,
+      words: line.words,
     })),
   }
 }

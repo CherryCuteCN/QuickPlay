@@ -229,9 +229,18 @@ export async function resolveLyric(songId: string): Promise<QQMusicLyricSheet | 
     const translation = line.translation?.trim() || null
     if (!text && !translation)
       return []
-    return [{ time: line.time, text, translation }]
+    return [{
+      time: line.time,
+      text,
+      translation,
+      end: line.end,
+      // Only timings the sheet actually made are passed on: a word with no
+      // duration still tells the view when to light it, which is more than a
+      // line start ever could.
+      words: line.words.map(word => ({ text: word.text, start: word.start, end: word.end })),
+    }]
   })
-  return { songId, lines }
+  return { songId, wordTimed: lyric.wordTimed, lines }
 }
 
 /**

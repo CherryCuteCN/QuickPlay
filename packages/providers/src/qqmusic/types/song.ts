@@ -51,13 +51,37 @@ export interface QQMusicSong {
   pay?: Record<string, unknown>
 }
 
-/** One lyric line, timed from the LRC timestamp and paired with its translation. */
+/** One word of a line, timed by the platform rather than inferred from the text. */
+export interface QQMusicLyricWord {
+  text: string
+  /** Start time in seconds. */
+  start: number
+  /** End time in seconds. Equal to `start` when the platform gave no duration. */
+  end: number
+}
+
+/** One lyric line, timed from the platform's own sheet and paired with its translation. */
 export interface QQMusicLyricLine {
-  /** Start time in seconds. LRC tags are centisecond-accurate (`[mm:ss.xx]`). */
+  /** Start time in seconds. */
   time: number
   text: string
   /** Translation that shares this timestamp. Null when the track has no line for it. */
   translation: string | null
+  /**
+   * End time in seconds, as the word-timed sheet declared it.
+   *
+   * Null on a line-timed sheet, which says nothing about when a line stops — the
+   * view derives its length there, and must be able to tell "the platform said
+   * nothing" apart from "the platform said zero".
+   */
+  end: number | null
+  /**
+   * Word-level timings, in order.
+   *
+   * Empty on a line-timed sheet. A non-empty list means the platform shipped the
+   * performance itself, so nothing below has to estimate how the line is sung.
+   */
+  words: QQMusicLyricWord[]
 }
 
 export interface QQMusicLyric {
@@ -65,10 +89,18 @@ export interface QQMusicLyric {
   lyricBase64: string | null
   /** Translated lyric body (base64), when available. */
   translationBase64: string | null
-  /** Original LRC text, timestamps included. */
+  /** Original sheet text, timestamps included — LRC or QRC, whichever was served. */
   lyric: string | null
   /** Translation LRC text (Chinese for an English song, or the reverse), when upstream has one. */
   translation: string | null
+  /**
+   * Whether {@link lines} carries word-level timings.
+   *
+   * False means the platform only shipped line starts and the view has to plan
+   * the rhythm from the text. Surfaced rather than inferred from the lines so a
+   * debug view can say which sheet a track actually came from.
+   */
+  wordTimed: boolean
   /** Lines ordered by start time. A line with both languages keeps them on the same `time`. */
   lines: QQMusicLyricLine[]
 }

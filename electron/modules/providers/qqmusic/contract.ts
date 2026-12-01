@@ -191,6 +191,15 @@ export type QQMusicHighlightSource = 'platform' | 'lyric'
  * every platform can answer with one number whether it declares the hook or
  * derives it from lyrics.
  */
+/** One word of a line, timed by the platform rather than inferred from the text. */
+export interface QQMusicLyricWord {
+  text: string
+  /** Start time, in seconds from the top of the track. */
+  start: number
+  /** End time in seconds. Equal to `start` when the platform gave no duration. */
+  end: number
+}
+
 /** One timed lyric line, in the shape the overlay can hand to `@quickplay/lyrics`. */
 export interface QQMusicLyricLine {
   /** Line start, in seconds from the top of the track. */
@@ -198,11 +207,33 @@ export interface QQMusicLyricLine {
   text: string
   /** A translation sharing this line's timestamp, when the provider ships one. */
   translation: string | null
+  /**
+   * Line end in seconds, when the sheet declared one.
+   *
+   * Null means the platform timed line starts only, so the overlay plans the
+   * line's length itself rather than drawing a zero-length one.
+   */
+  end: number | null
+  /**
+   * Word-level timings, in order. Empty when the track has only line timings.
+   *
+   * This is the whole reason the overlay can replay a performance instead of
+   * estimating it, so it crosses the process boundary intact.
+   */
+  words: QQMusicLyricWord[]
 }
 
 /** The lyric sheet for one song. An empty `lines` means the track has no words. */
 export interface QQMusicLyricSheet {
   songId: string
+  /**
+   * Whether `lines` carry word timings.
+   *
+   * Sent alongside rather than derived from the lines so the overlay can tell
+   * "no words on this sheet" from "no words this line" without scanning every
+   * line of the sheet on each clock tick.
+   */
+  wordTimed: boolean
   lines: QQMusicLyricLine[]
 }
 

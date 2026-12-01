@@ -5,7 +5,7 @@
  * return these structures instead of the raw payloads.
  */
 
-export type {QQMusicAlbum, QQMusicLyric, QQMusicLyricLine, QQMusicSinger, QQMusicSong} from './song'
+export type {QQMusicAlbum, QQMusicLyric, QQMusicLyricLine, QQMusicLyricWord, QQMusicSinger, QQMusicSong} from './song'
 export type {QQMusicSingerDetail} from './singer'
 export type {QQMusicPlaylistDetail, QQMusicPlaylistInfo} from './playlist'
 export type {

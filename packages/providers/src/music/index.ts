@@ -9,6 +9,7 @@ export type {
   Highlight,
   Lyric,
   LyricLine,
+  LyricWord,
   MusicRequest,
   MusicResult,
   MusicResultMap,
