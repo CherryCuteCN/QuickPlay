@@ -25,6 +25,7 @@ import {
   type LyricWindowState,
 } from '../../../shared/lyrics.js'
 import { followBackdrop, nudgeBackdrop, offerBackdropProbes, restBackdrop } from '../lyrics/backdrop.js'
+import { bestDisplay, cardArea, clampOrigin } from '../lyrics/geometry.js'
 import {
   LYRICS_CLOCK,
   LYRICS_HOVER,
@@ -48,8 +49,18 @@ import { attachLyrics, heldWindow, webPreferences } from './registry.js'
  * listener drags stays a caption instead of a bar.
  */
 const CARD_WIDTH = 720
-/** Breathing room between the card and the work-area edge. */
+/** Breathing room between the card and the side and bottom edges of the screen. */
 const EDGE_MARGIN = 16
+/**
+ * The level the card paints at.
+ *
+ * macOS clamps a `floating` window to the work area, so a card parked over the
+ * menu bar was silently pushed back down the moment it was shown — the drag
+ * looked like it worked and then snapped away. `status` sits above both the
+ * menu bar and the Dock, which is what makes the top of the screen usable. The
+ * window is still exactly the card, so the bar is only covered where it is.
+ */
+const CARD_LEVEL: Parameters<Electron.BrowserWindow['setAlwaysOnTop']>[1] = process.platform === 'darwin' ? 'status' : 'floating'
 /** Must match the exit tween in `app/pages/lyrics.vue`. */
 const EXIT_MS = 180
 /** How often the cursor is compared with the card. Fast enough that a click lands. */
@@ -335,11 +346,14 @@ function request(win: BrowserWindow, animate = true): void {
 function present(win: BrowserWindow, animate = true): void {
   if (win.isDestroyed())
     return
+  // The level comes first. macOS clamps a lower-level window to the work area
+  // as it is shown, so a card kept over the menu bar would be pushed back down
+  // before the bounds were even read.
+  win.setAlwaysOnTop(true, CARD_LEVEL)
   // Keep the listener's origin. A show that recentred the card would undo the
   // drag they just did. Only a window that has never been placed gets a default.
   if (!win.isVisible())
     place(win)
-  win.setAlwaysOnTop(true, 'floating')
   if (!win.isVisible())
     win.showInactive()
   // After show, not before. On macOS a window starts accepting clicks again when
@@ -477,16 +491,16 @@ function sendHover(win: BrowserWindow, hot: boolean): void {
  *
  * The top-left stays put, so changing the size does not also slide the card
  * out from under the pointer. A short display clamps the height and, if the
- * card would leave the work area, shifts it up rather than clipping the line.
+ * card would leave the screen, shifts it up rather than clipping the line.
  */
 function resizeCard(win: BrowserWindow, fontSize: number): void {
   const bounds = win.getContentBounds()
-  const area = screen.getDisplayMatching(bounds).workArea
+  const area = areaFor(bounds)
   const height = fittedHeight(fontSize, area.height)
   if (height === bounds.height)
     return
-  const y = Math.min(bounds.y, area.y + area.height - height - EDGE_MARGIN)
-  win.setContentBounds({ ...bounds, y: Math.max(area.y + EDGE_MARGIN, y), height }, false)
+  const origin = clampOrigin(bounds, { width: bounds.width, height }, area, EDGE_MARGIN)
+  win.setContentBounds({ ...bounds, y: origin.y, height }, false)
 }
 
 /** Chrome plus the current line and its translation, in the page's own ems. */
@@ -499,8 +513,20 @@ function heightFor(fontSize: number): number {
 
 function fittedHeight(fontSize: number, areaHeight: number): number {
   const wanted = heightFor(fontSize)
-  const room = Math.max(160, areaHeight - EDGE_MARGIN * 2)
+  const room = Math.max(160, areaHeight - EDGE_MARGIN)
   return Math.min(wanted, room)
+}
+
+/**
+ * The region a display lends the card.
+ *
+ * The top of the display, not the top of the work area: the card may be parked
+ * over the menu bar, and clamping to the work area is what used to make a drag
+ * onto the bar snap back.
+ */
+function areaFor(bounds: Electron.Rectangle): Electron.Rectangle {
+  const display = bestDisplay(bounds, screen.getAllDisplays()) ?? screen.getDisplayMatching(bounds)
+  return cardArea(display.bounds, display.workArea)
 }
 
 function restoredBounds(): Electron.Rectangle {
@@ -514,22 +540,19 @@ function restoredBounds(): Electron.Rectangle {
 function savedBounds(): Electron.Rectangle | null {
   if (placement.x === null || placement.y === null)
     return null
-  const probe = { x: placement.x + 32, y: placement.y + 32 }
-  const displays = screen.getAllDisplays()
-  const home = displays.find((item) => {
-    const box = item.workArea
-    return probe.x >= box.x && probe.x <= box.x + box.width
-      && probe.y >= box.y && probe.y <= box.y + box.height
-  })
-  if (!home)
-    return null
-  return fit(placement.x, placement.y, home.workArea)
+  // The origin alone is the hint, not a box to intersect: a card left over the
+  // menu bar or half off a screen edge has a top-left outside the work area it
+  // still belongs to. `getDisplayNearestPoint` takes any screen coordinate, and
+  // the card is re-fitted to whatever display that is.
+  const display = screen.getDisplayNearestPoint({ x: placement.x, y: placement.y })
+  return fit(placement.x, placement.y, cardArea(display.bounds, display.workArea))
 }
 
 /** Upper centre of the display under the pointer, clear of the capsule at the bottom. */
 function defaultBounds(): Electron.Rectangle {
   const cursor = screen.getCursorScreenPoint()
-  const area = screen.getDisplayNearestPoint(cursor).workArea
+  const display = screen.getDisplayNearestPoint(cursor)
+  const area = cardArea(display.bounds, display.workArea)
   const width = fittedWidth(area.width)
   const x = Math.round(area.x + (area.width - width) / 2)
   const y = Math.round(area.y + area.height * 0.18)
@@ -545,11 +568,10 @@ function place(win: BrowserWindow): void {
 function fit(x: number, y: number, area: Electron.Rectangle): Electron.Rectangle {
   const width = fittedWidth(area.width)
   const height = fittedHeight(placement.fontSize, area.height)
-  const left = Math.min(Math.max(area.x + EDGE_MARGIN, x), area.x + area.width - width - EDGE_MARGIN)
-  const top = Math.min(Math.max(area.y + EDGE_MARGIN, y), area.y + area.height - height - EDGE_MARGIN)
+  const origin = clampOrigin({ x, y }, { width, height }, area, EDGE_MARGIN)
   return {
-    x: Math.round(left),
-    y: Math.round(top),
+    x: origin.x,
+    y: origin.y,
     width,
     height,
   }
