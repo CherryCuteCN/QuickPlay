@@ -15,10 +15,9 @@
  * knowledge of the platform that produced the sheet.
  */
 
-export { glyphsOf, lyricScripts, scriptOf, tokenizeLyric, weighLyric } from './script'
 export type { LyricGlyph, LyricScript, LyricToken, LyricWeight } from './script'
+export { glyphsOf, lyricScripts, scan, scriptOf, tokenizeLyric, weighLyric } from './script'
 
-export { timelineFromLyrics } from './timeline'
 export type {
   LyricFrame,
   LyricFrameKind,
@@ -30,3 +29,4 @@ export type {
   LyricTimingOptions,
   LyricTokenFrame,
 } from './timeline'
+export { TIMING_DEFAULTS, timelineFromLyrics } from './timeline'

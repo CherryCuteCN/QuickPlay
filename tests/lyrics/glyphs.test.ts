@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { glyphsOf, scriptOf, tokenizeLyric } from '../../packages/lyrics/src/script'
+import { glyphsOf, scriptOf, tokenizeLyric } from '../../packages/lyrics/src'
 
 /** Glyph texts for a line's tokens, in order. */
 function glyphTexts(text: string): string[][] {

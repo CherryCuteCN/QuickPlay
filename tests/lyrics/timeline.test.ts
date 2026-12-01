@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { timelineFromLyrics } from '../../packages/lyrics/src/timeline'
+import { timelineFromLyrics } from '../../packages/lyrics/src'
 
 /** Builds a sheet from `[seconds, text]` pairs, which reads better in a test. */
 function sheet(...entries: Array<[number, string]>): Array<{ time: number, text: string }> {

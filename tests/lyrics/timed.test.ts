@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { timelineFromLyrics } from '../../packages/lyrics/src/timeline'
+import { timelineFromLyrics } from '../../packages/lyrics/src'
 
 /** A line the platform timed word by word. */
 function timedLine(

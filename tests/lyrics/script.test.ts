@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { scriptOf, tokenizeLyric, weighLyric } from '../../packages/lyrics/src/script'
+import { scriptOf, tokenizeLyric, weighLyric } from '../../packages/lyrics/src'
 
 describe('scriptOf', () => {
   it('names the writing system a line is in', () => {
