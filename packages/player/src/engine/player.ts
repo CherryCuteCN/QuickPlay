@@ -9,7 +9,9 @@
 import type { AudioQuality, QualityOffer, QualityRequest, QualityShortfall } from '@quickplay/providers/quality'
 import {
   audioQualities,
+  compareAudioQuality,
   cycleAudioQuality,
+  qualityShortfall,
 } from '@quickplay/providers/quality'
 import {
   createQualityPreference,
@@ -191,6 +193,16 @@ export interface Player {
 /** How many times a freshly signed url may be tried before giving up on a track. */
 const MAX_RETRIES = 1
 /**
+ * How many rungs playback may step down before it gives up on a track.
+ *
+ * A failed stream is usually an expired signature, but sometimes the platform
+ * signed a tier its master has no file behind — QQ's vkey answers the account's
+ * entitlement, not the file table — and then the only way to play the song at all
+ * is to walk down to a rung that exists. The bound is the ladder's own length, so
+ * the walk is exhaustive without being unbounded.
+ */
+const MAX_DESCENTS = 6
+/**
  * How long a track has to keep playing before its retry budget refills.
  *
  * Provider urls expire on a fixed clock, so a long session hits one expiry per
@@ -254,6 +266,26 @@ export function createPlayer(options: PlayerOptions = {}): Player {
    * for.
    */
   let trackQualityOverride: QualityRequest | null = null
+  /**
+   * The rung playback has been forced down to, null while nothing has failed.
+   *
+   * A signed url only proves the account is *entitled* to a tier — not that the
+   * master carries a file at all. QQ's vkey answers the entitlement question, so
+   * it will sign Hi-Res for a track that has no hi-res file, and that url then
+   * 404s at the CDN. Without a descent, the retry re-signed the same dead rung
+   * and the track failed instead of playing the SQ it does have.
+   */
+  let descent: AudioQuality | null = null
+  /**
+   * The level the listener actually asked for, and the rung it first resolved
+   * to.
+   *
+   * Kept apart from the request in force because a descent changes what is
+   * *played*, never what was *asked*: the snapshot has to keep naming the level
+   * the listener chose, or a catalogue gap would read as their own pick.
+   */
+  let askRequest: QualityRequest | null = null
+  let askTarget: AudioQuality | null = null
   /**
    * A level chosen while nothing was playing.
    *
@@ -432,12 +464,26 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     setStatus('error')
   }
 
+  /**
+   * Resets the descent for a track that is about to start.
+   *
+   * A descent is a fact about one stream, so it must not survive into the next
+   * song — otherwise the rest of the queue would quietly play below the level the
+   * listener picked because one track's master lacked a file.
+   */
+  function resetDescent(): void {
+    descent = null
+    askRequest = null
+    askTarget = null
+  }
+
   async function start(next: PlayerTrack) {
     generation += 1
     const current = generation
     error = null
     retries = 0
     cancelRefill()
+    resetDescent()
     track = next
     // A level picked for the previous song does not follow into the next one:
     // it was a statement about that track, not a preference. One picked before
@@ -504,18 +550,47 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       return null
     }
     const delivered = resolved.delivered ?? (request === 'auto' ? 'standard' : request)
+    const rung = resolved.target ?? delivered
+    // The ask is remembered at the top of the descent: it is what the badge must
+    // keep naming when a rung below it turns out to have no file.
+    askRequest = request
+    askTarget = rung
+    remember(resolved, request, rung)
+    return resolved
+  }
+
+  /**
+   * Writes a resolution onto the snapshot.
+   *
+   * `requested` and `target` are passed in rather than read off the reply because
+   * a forced descent asks the host for a *lower* rung than the listener chose.
+   * The badge has to keep naming the level that was asked for, or a catalogue
+   * gap would read as the listener's own pick.
+   */
+  function remember(
+    resolved: ResolvedStream,
+    requested: QualityRequest,
+    target: AudioQuality,
+    /** Re-derive the shortfall from this track's menu instead of trusting the reply. */
+    reassess = false,
+  ): void {
+    const delivered = resolved.delivered ?? target
     outcome = {
-      requested: request,
-      target: resolved.target ?? delivered,
+      requested,
+      target,
       delivered,
-      shortfall: resolved.shortfall ?? null,
+      shortfall: reassess
+        // The host answered for the rung it was asked for, so its shortfall is
+        // about that pair. After a descent the honest reason comes from the
+        // ladder: this master has no file for the rung the listener wanted.
+        ? qualityShortfall(requested, delivered, resolved.tiers ?? [])
+        : (resolved.shortfall ?? null),
       deliveredTierId: resolved.deliveredTierId ?? null,
       bitrateKbps: resolved.bitrateKbps ?? null,
       format: resolved.format ?? null,
       available: resolved.available ?? [],
       tiers: resolved.tiers ?? [],
     }
-    return resolved
   }
 
   function cancelRefill() {
@@ -580,39 +655,112 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   }
 
   /**
-   * Retries the current track with a newly signed url.
+   * Re-signs the current track and continues from where it stopped.
    *
-   * Provider urls are short-lived, so a failure part-way through a long queue is
-   * usually an expired signature rather than a dead track: resolve again and
-   * resume at the position the listener had reached.
+   * `descentTo` is a rung to force instead of the request in force. The snapshot
+   * keeps reporting the level the listener *asked* for — only the stream moves
+   * down — and the shortfall is re-derived from the track's menu, because the
+   * host's own answer is about the lower rung it was asked for.
+   *
+   * Returns the rung that started playing, or null when the attempt did not get
+   * that far. Never fails the track itself; the caller decides when to give up.
+   */
+  async function retryStream(descentTo: AudioQuality | null, resumeAt: number): Promise<AudioQuality | null> {
+    if (!track || !options.resolve)
+      return null
+    const request = descentTo ?? requestFor(trackQualityOverride)
+    generation += 1
+    const current = generation
+    const fresh = await options.resolve(track, request).catch(() => null)
+    if (current !== generation || destroyed)
+      return null
+    if (!fresh?.url)
+      return null
+    const delivered = fresh.delivered ?? descentTo ?? (request === 'auto' ? 'standard' : request)
+    try {
+      await swapSource(fresh.url, current, resumeAt)
+    }
+    catch {
+      return null
+    }
+    if (current !== generation || destroyed)
+      return null
+    // Recorded only once the rung actually plays: a resolution that 404s at the
+    // element must not overwrite the badge with a level nothing is playing.
+    if (descentTo === null)
+      remember(fresh, request, fresh.target ?? delivered)
+    else
+      remember(fresh, askRequest ?? request, askTarget ?? descentTo, true)
+    if (status === 'loading') setStatus('playing')
+    scheduleRefill()
+    return delivered
+  }
+
+  /**
+   * What to play below a rung that has no file behind it.
+   *
+   * Only rungs the host said this account can stream are candidates. A provider
+   * that describes no menu cannot be second-guessed: trying rungs it never
+   * mentioned would guess at entitlement and, on a genuinely expired url, walk
+   * the whole ladder for nothing.
+   *
+   * The spatial mix is filtered out for the same reason `auto` skips it: it is a
+   * different mix, and switching a stereo listener into surround to keep a
+   * master's badge honest is not a downgrade anyone asked for.
+   */
+  function descentCandidates(from: AudioQuality | null): AudioQuality[] {
+    const start = from ?? audioQualities[audioQualities.length - 1]!
+    return (outcome?.available ?? [])
+      .filter(rung => rung !== 'atmos' && compareAudioQuality(rung, start) < 0)
+      .sort((left, right) => compareAudioQuality(right, left))
+  }
+
+  /**
+   * Recovers from a dead stream.
+   *
+   * Two genuinely different failures look identical at the element: an expired
+   * signature and a file the vendor never had. The first is fixed by signing the
+   * same rung again, so it gets exactly one free try. If that also fails the url
+   * was not the problem — the platform signed a tier its master has no file for
+   * (QQ's vkey answers entitlement, not the file table) — and the only honest
+   * recovery is to walk down the ladder until a rung actually plays.
+   *
+   * That walk is what keeps a super-member request from dying at Hi-Res: the
+   * listener asked for the best, this track tops out lower, so it plays lower.
    */
   async function recover(): Promise<void> {
     if (destroyed || !track || !options.resolve || recovering)
       return
-    if (retries >= MAX_RETRIES) {
-      fail('stream failed')
-      return
-    }
     recovering = true
-    retries += 1
-    generation += 1
-    const current = generation
     const resumeAt = position
-    const target = track
+    const subject = track
     try {
-      const fresh = await resolveTrack(target, requestFor(trackQualityOverride))
-      if (current !== generation || destroyed)
-        return
-      if (!fresh?.url) {
-        fail('stream url unavailable')
-        return
+      // An expired signature is the ordinary failure and costs one round trip to
+      // rule out, so it is tried before anything is given up on.
+      if (retries < MAX_RETRIES) {
+        retries += 1
+        if (await retryStream(null, resumeAt))
+          return
       }
-      await swapSource(fresh.url, current, resumeAt)
-      if (status === 'loading') setStatus('playing')
-      scheduleRefill()
-    }
-    catch (reason) {
-      fail(reason)
+      // A rung is only skipped when the host said this account can play it and
+      // the element disagreed. Each gets one signature try of its own, so the
+      // failure of the rung above never spends the budget of the rung below.
+      let from = descent ?? outcome?.delivered ?? null
+      for (let step = 0; step < MAX_DESCENTS; step += 1) {
+        if (destroyed || track !== subject)
+          return
+        const next = descentCandidates(from)[0]
+        if (!next)
+          break
+        descent = next
+        from = next
+        retries = 0
+        if (await retryStream(next, resumeAt))
+          return
+      }
+      if (destroyed || track !== subject)
+        return
+      fail('stream failed')
     }
     finally {
       recovering = false
@@ -658,6 +806,9 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     generation += 1
     const current = generation
     cancelRefill()
+    // A new level is a new question, so a descent forced by the previous one is
+    // spent: the listener is asking for this rung on its own merits.
+    resetDescent()
     error = null
     setStatus('loading')
     const resolved = await resolveTrack(track, requestFor(trackQualityOverride))

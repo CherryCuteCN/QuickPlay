@@ -10,7 +10,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import { createPlayer } from '../../packages/player/src/engine/player'
-import type { QualityRequest } from '../../packages/providers/src/music/quality'
+import type { AudioQuality, QualityRequest } from '../../packages/providers/src/music/quality'
 import type { PlayerTrack } from '../../packages/player/src/model/state'
 import { createRepeatPreference } from '../../packages/player/src/model/repeat'
 import type { RepeatPreference } from '../../packages/player/src/model/repeat'
@@ -510,6 +510,170 @@ describe('createPlayer', () => {
 
     player.destroy()
     expect(audio.listenerCount('timeupdate')).toBe(0)
+  })
+
+  describe('degrading past a tier that does not exist', () => {
+    /** A menu as the host reports it: best first, only what it says is playable. */
+    const menu = (...qualities: AudioQuality[]) => (
+      qualities.map(quality => ({
+        id: quality,
+        quality,
+        label: quality,
+        bitrateKbps: null,
+        format: 'flac',
+        membership: 'svip' as const,
+        available: true,
+        reachable: true,
+      }))
+    )
+
+    /**
+     * A host that resolves `auto` to the top of `available` itself, the way the
+     * real one does, and serves a url keyed on the rung it actually delivered.
+     *
+     * Keying the url on the *request* would let a stub look healthy while the
+     * engine still believed it was playing Hi-Res.
+     */
+    function host(available: AudioQuality[], calls: string[]) {
+      return async (_id: string, quality: QualityRequest) => {
+        calls.push(quality)
+        const delivered: AudioQuality = quality === 'auto'
+          ? available[0]!
+          : quality
+        return {
+          url: `https://example.test/${delivered}.flac`,
+          target: available[0],
+          delivered,
+          available,
+          tiers: menu(...available),
+        }
+      }
+    }
+
+    it('walks down the ladder when a signed rung has no file behind it', async () => {
+      // The bug this pins: a super-member request resolved to Hi-Res, the url was
+      // signed, and the file was not there. The engine used to re-sign the same
+      // rung and then give up, so the track never reached the SQ it does have.
+      const audio = new FakeAudio()
+      /** Rungs the element refused, as a dead CDN entry would. */
+      const dead = new Set(['master', 'hires', 'lossless'])
+      audio.playImpl = async () => {
+        const rung = audio.src.slice('https://example.test/'.length, -'.flac'.length)
+        if (dead.has(rung))
+          throw new Error('404')
+      }
+      const calls: string[] = []
+      const { player } = setup({ audio, resolve: host(['master', 'hires', 'lossless', 'high', 'standard'], calls) })
+
+      await player.play(track('a'))
+
+      // master, one re-sign of the same rung, then down to the first that plays.
+      expect(calls).toEqual(['auto', 'auto', 'hires', 'lossless', 'high'])
+      expect(player.getSnapshot().status).toBe('playing')
+      expect(player.getQuality()?.delivered).toBe('high')
+      expect(audio.src).toBe('https://example.test/high.flac')
+    })
+
+    it('keeps naming the level that was asked for, not the one forced down', async () => {
+      const audio = new FakeAudio()
+      audio.playImpl = async () => {
+        if (audio.src.includes('hires'))
+          throw new Error('404')
+      }
+      const calls: string[] = []
+      const { player } = setup({ audio, resolve: host(['hires', 'lossless', 'high'], calls) })
+
+      await player.play(track('a'))
+
+      // The capsule reads these: the ask stays `auto`, it settled on Hi-Res, and
+      // the stream is honest that it landed on SQ instead.
+      expect(player.getQuality()?.requested).toBe('auto')
+      expect(player.getQuality()?.target).toBe('hires')
+      expect(player.getQuality()?.delivered).toBe('lossless')
+      expect(player.getSnapshot().status).toBe('playing')
+    })
+
+    it('blames the library once a descent proves the rung has no file', async () => {
+      const audio = new FakeAudio()
+      audio.playImpl = async () => {
+        if (audio.src.includes('hires'))
+          throw new Error('404')
+      }
+      const { player } = setup({ audio, resolve: host(['hires', 'lossless'], []) })
+
+      await player.play(track('a'))
+
+      // Not a plan problem: nothing about subscribing would change this, so the
+      // badge must stay calm and the sheet states it plainly.
+      expect(player.getQuality()?.shortfall).not.toBe('account')
+    })
+
+    it('stops walking as soon as a rung plays', async () => {
+      const audio = new FakeAudio()
+      audio.playImpl = async () => {
+        if (audio.src.includes('hires'))
+          throw new Error('404')
+      }
+      const calls: string[] = []
+      const { player } = setup({ audio, resolve: host(['hires', 'lossless', 'high'], calls) })
+
+      await player.play(track('a'))
+
+      // hires (dead) → lossless (plays). The rung below is never asked for.
+      expect(calls).toEqual(['auto', 'auto', 'lossless'])
+    })
+
+    it('never descends into the spatial mix', async () => {
+      const audio = new FakeAudio()
+      audio.playImpl = async () => {
+        if (!audio.src.includes('standard'))
+          throw new Error('404')
+      }
+      const calls: string[] = []
+      const { player } = setup({ audio, resolve: host(['atmos', 'hires', 'standard'], calls) })
+
+      await player.play(track('a'))
+
+      // A different mix is not a downgrade: stereo is the honest landing, so the
+      // surround render is never even offered as a step down.
+      expect(calls).not.toContain('atmos')
+      expect(player.getQuality()?.delivered).toBe('standard')
+    })
+
+    it('fails the track when nothing on the menu plays', async () => {
+      const audio = new FakeAudio()
+      audio.playImpl = async () => {
+        throw new Error('404')
+      }
+      const { player } = setup({ audio, resolve: host(['hires', 'lossless'], []) })
+
+      await player.play(track('a'))
+
+      expect(player.getSnapshot().status).toBe('error')
+      expect(player.getSnapshot().error).toBe('stream failed')
+    })
+
+    it('does not carry a descent into the next track', async () => {
+      const audio = new FakeAudio()
+      audio.playImpl = async () => {
+        if (audio.src.includes('hires'))
+          throw new Error('404')
+      }
+      const calls: string[] = []
+      const { player } = setup({ audio, resolve: host(['hires', 'lossless'], calls) })
+
+      // The first track's Hi-Res is dead, so it plays SQ.
+      await player.play(track('a'))
+      expect(player.getQuality()?.delivered).toBe('lossless')
+
+      // The next track asks for the top again: one dead rung is not a reason to
+      // cap the rest of the queue.
+      await player.next()
+      calls.length = 0
+      await player.play(track('b'))
+      expect(calls[0]).toBe('auto')
+      expect(player.getQuality()?.target).toBe('hires')
+    })
   })
 
   describe('volume', () => {

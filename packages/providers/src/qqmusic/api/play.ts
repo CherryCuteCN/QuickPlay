@@ -365,6 +365,10 @@ export function qualityOffers(
     // never prove absence — it only proves the account may not stream — so
     // `served` always wins. `size === null` is "nobody told us", which is
     // deliberately *not* treated as absence.
+    //
+    // A signed url that turns out to have no file behind it is handled where the
+    // failure actually shows up: the player walks down the ladder when a rung
+    // refuses to play (see `recover` in the engine).
     const listed = size !== null && size > 0
     return {
       ...tier,
