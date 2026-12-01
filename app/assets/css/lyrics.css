@@ -347,6 +347,17 @@ html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
 .qp-lyrics-token {
   --fill: 0%;
   --feather: 0px;
+  /* A `background-clip: text` fill is only painted inside the inline box's own
+     background area, and for a run of text that area is the font's
+     ascent-to-descent box — not the line box. This face descends further than
+     its own metrics admit: `g`, `j`, `p`, `q`, `y` reach -0.23em against a
+     -0.15em descent, so the tail of every one of them fell outside the
+     gradient's paint box and was never drawn. That reads as a line box that is
+     too short even though the card has room to spare.
+     Vertical padding on an inline box does not move the line box, so the words
+     stay where they were; it only gives the gradient somewhere to reach. It
+     stays inside the 0.16em the row itself clips at. */
+  padding-block: 0.16em;
   background-image: linear-gradient(
     90deg,
     var(--qp-lyric-sung) calc(var(--fill) - var(--feather)),
