@@ -80,10 +80,19 @@ export async function musicuRequest(
       signal: controller.signal,
     })
     jar.capture(response)
-    if (!response.ok) {
+    if (!response.ok)
       throw new QQMusicApiError(response.status, `musicu.fcg HTTP ${response.status}`)
+    // Read as text first: a gateway error can answer 200 with an empty body,
+    // and `response.json()` would surface that as a bare SyntaxError pointing
+    // at the JSON parser rather than at the upstream gateway.
+    const text = await response.text()
+    let payload: Json
+    try {
+      payload = asObject(JSON.parse(text))
     }
-    const payload = asObject(await response.json())
+    catch {
+      throw new QQMusicApiError(-1, `musicu.fcg returned a non-JSON body (${text.length} bytes)`)
+    }
     return calls.map((_, index) => {
       const entry = asObject(payload[`req_${index}`])
       const code = asNumber(entry.code) ?? -1

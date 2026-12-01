@@ -122,9 +122,9 @@ export class QQMusicClient {
   /**
    * Search songs / singers / albums / MVs / playlists.
    *
-   * Songs, albums, and MVs use the classic `client_search_cp` fcgi endpoint.
-   * Singers use `DoSearchForQQMusicDesktop`. Playlists use
-   * `client_music_search_songlist`. None of these need a login session.
+   * All five tabs go through `music.search.SearchCgiService` on `musicu.fcg`.
+   * The retired `client_search_cp` fcgi endpoint is no longer called: it answers
+   * HTTP 500 with an empty body. None of these need a login session.
    */
   async search(
     keyword: string,

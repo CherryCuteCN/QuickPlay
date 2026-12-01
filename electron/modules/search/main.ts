@@ -190,7 +190,7 @@ export function registerSearchIpc(): void {
     }
     catch (error) {
       console.error(error)
-      throw new Error('search failed')
+      throw new Error(`search failed: ${error instanceof Error ? error.message : String(error)}`)
     }
   })
 

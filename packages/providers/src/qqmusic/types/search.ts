@@ -53,10 +53,17 @@ export interface QQMusicSearchResult {
   items: QQMusicSearchItem[]
 }
 
-/** `t` parameter of the classic `client_search_cp` endpoint. */
-export const SEARCH_TYPE_PARAMS: Record<Exclude<QQMusicSearchType, 'playlist'>, number> = {
+/**
+ * `search_type` of `music.search.SearchCgiService.DoSearchForQQMusicDesktop`.
+ *
+ * One tab per value, and the answer carries only that tab. Note that the
+ * numbering is not the classic `client_search_cp` `t` parameter (which put
+ * albums before singers) — the retired fcgi endpoint's values do not apply here.
+ */
+export const SEARCH_TYPE_PARAMS: Record<QQMusicSearchType, number> = {
   song: 0,
-  singer: 9,
-  album: 8,
-  mv: 12,
+  singer: 1,
+  album: 2,
+  playlist: 3,
+  mv: 4,
 }

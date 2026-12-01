@@ -1,10 +1,15 @@
 /**
  * Keyword search and smartbox suggestions.
  *
- * Songs, albums, and MVs use the classic `client_search_cp` fcgi endpoint.
- * That endpoint's singer tab now comes back empty, so singers go through
- * `DoSearchForQQMusicDesktop`. Playlists use `client_music_search_songlist`.
- * None of these need a login session.
+ * Search goes through `music.search.SearchCgiService.DoSearchForQQMusicDesktop`
+ * on `musicu.fcg`. The classic `client_search_cp` fcgi endpoint this module used
+ * to call now answers HTTP 500 with an empty body, which surfaced as a bare
+ * `JSON.parse` failure rather than an upstream error.
+ *
+ * The desktop request envelope (`ct: 24`, `platform: yqq.json`) answers with an
+ * empty list for every tab, so requests are sent with the mobile web client's
+ * envelope instead, which returns the tab `search_type` names. None of this
+ * needs a login session.
  */
 
 import {cgi, fcgiAgent, type QQRequestContext} from '../http'
@@ -20,16 +25,26 @@ import {asArray, asNumber, asObject, asString, type Json} from '../util'
 import {normalizeSinger, normalizeSong} from './normalize'
 import {resolvePage, type PageOptions} from './options'
 
-const REFERER = {headers: {Referer: 'https://y.qq.com/'}}
+/**
+ * The mobile web `comm` envelope.
+ *
+ * `uin: 0` keeps the answer on the public catalog: these results are not
+ * personalised, so asking as the guest makes the response independent of
+ * whether the listener happens to be signed in.
+ */
+const COMM: Json = {ct: 23, cv: 0, platform: 'h5', uin: 0}
 
-/** Parse an fcgi response, tolerating jsonp callback wrappers. */
-function parseJsonPayload(text: string): Json {
-  try {
-    return asObject(JSON.parse(text))
-  } catch {
-    const unwrapped = text.replace(/^[^(]*\(/, '').replace(/\)\s*;?\s*$/, '')
-    return asObject(JSON.parse(unwrapped))
-  }
+/**
+ * Where each tab's payload lives under `data.body`.
+ *
+ * Playlists are the odd one out: the tab is `songlist`, not `playlist`.
+ */
+const BODY_KEYS: Record<QQMusicSearchType, string> = {
+  song: 'song',
+  singer: 'singer',
+  album: 'album',
+  playlist: 'songlist',
+  mv: 'mv',
 }
 
 export async function search(
@@ -39,109 +54,32 @@ export async function search(
   options: PageOptions = {},
 ): Promise<QQMusicSearchResult> {
   const {page, limit} = resolvePage(options, 30)
-  if (type === 'singer')
-    return searchSingers(ctx, keyword, page, limit)
-
-  const http = fcgiAgent(ctx)
-
-  let total = 0
-  let rawItems: unknown[] = []
-  if (type === 'playlist') {
-    const response = await http.get(
-      'https://c.y.qq.com/soso/fcgi-bin/client_music_search_songlist',
-      {
-        remoteplace: 'txt.yqq.playlist',
-        page_no: page - 1,
-        num_per_page: limit,
-        query: keyword,
-        format: 'json',
-      },
-      REFERER,
-    )
-    const payload = parseJsonPayload(await response.text())
-    const data = asObject(payload.data)
-    total = asNumber(data.display_num) ?? asNumber(data.sum) ?? 0
-    rawItems = asArray(data.list)
-  } else {
-    const response = await http.get(
-      'https://c.y.qq.com/soso/fcgi-bin/client_search_cp',
-      {
-        ct: 24,
-        qqmusic_ver: 1298,
-        new_json: 0,
-        remoteplace: `txt.yqq.${type}`,
-        t: SEARCH_TYPE_PARAMS[type],
-        aggr: 1,
-        cr: 1,
-        catZhida: type === 'song' ? 1 : 0,
-        lossless: 0,
-        flag_qc: 0,
-        p: page,
-        n: limit,
-        w: keyword,
-        g_tk: 5381,
-        loginUin: 0,
-        hostUin: 0,
-        format: 'json',
-        inCharset: 'utf8',
-        outCharset: 'utf-8',
-        notice: 0,
-        platform: 'yqq.json',
-        needNewCode: 0,
-      },
-      REFERER,
-    )
-    const payload = parseJsonPayload(await response.text())
-    const data = asObject(payload.data)
-    const section = asObject(data[type])
-    total = asNumber(section.totalnum) ?? 0
-    rawItems = asArray(section.list)
-  }
-
-  const items = rawItems
-    .map((entry) => normalizeSearchHit(type, entry))
-    .filter((item): item is QQMusicSearchItem => item !== null)
-  return {type, keyword, page, limit, total, items}
-}
-
-/**
- * Singer keyword search.
- *
- * `client_search_cp` with `t=9` answers `totalnum: 0` now. The desktop search
- * module still returns singers when the request looks like the mobile web
- * client (`ct: 23`, `platform: h5`). `search_type` 1 is the singer tab.
- */
-async function searchSingers(
-  ctx: QQRequestContext,
-  keyword: string,
-  page: number,
-  limit: number,
-): Promise<QQMusicSearchResult> {
   const data = asObject(await cgi(ctx, {
     module: 'music.search.SearchCgiService',
     method: 'DoSearchForQQMusicDesktop',
     param: {
       remoteplace: 'txt.mqq.all',
       searchid: String(Date.now()),
-      search_type: 1,
+      search_type: SEARCH_TYPE_PARAMS[type],
       query: keyword,
       page_num: page,
       num_per_page: limit,
       grp: 1,
     },
-  }, {
-    ct: 23,
-    cv: 0,
-    platform: 'h5',
-    uin: 0,
-  }))
+  }, COMM))
+
   const meta = asObject(data.meta)
-  const list = asArray(asObject(asObject(data.body).singer).list)
-  const items = list
-    .map(entry => normalizeSearchHit('singer', entry))
+  const section = asObject(asObject(data.body)[BODY_KEYS[type]])
+  const rawItems = asArray(section.list)
+  const items = rawItems
+    .map((entry) => normalizeSearchHit(type, entry))
     .filter((item): item is QQMusicSearchItem => item !== null)
+
+  // `sum` is the tab's own count, capped at 999 for songs. `estimate_sum` is a
+  // platform estimate — an order of magnitude too high — so it is only a
+  // fallback for a payload that omits `sum` entirely.
   const total = asNumber(meta.sum) ?? asNumber(meta.estimate_sum) ?? 0
-  return {type: 'singer', keyword, page, limit, total, items}
+  return {type, keyword, page, limit, total, items}
 }
 
 /** Convenience helper returning only the songs of a search. */
@@ -166,10 +104,20 @@ export async function suggest(
   const response = await http.get(
     'https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg',
     {key: keyword, format: 'json', inCharset: 'utf-8', outCharset: 'utf-8'},
-    REFERER,
+    {headers: {Referer: 'https://y.qq.com/'}},
   )
   if (!response.ok) return {songs: [], singers: []}
-  const payload = asObject(await response.json())
+  // Suggestions are a nicety, so a malformed body degrades to "no suggestions"
+  // instead of failing the caller's keyword flow.
+  const text = await response.text().catch(() => '')
+  if (text.trim() === '') return {songs: [], singers: []}
+  let payload: Json
+  try {
+    payload = asObject(JSON.parse(text))
+  }
+  catch {
+    return {songs: [], singers: []}
+  }
   const data = asObject(payload.data)
   const songs = asArray(asObject(data.song).itemlist)
     .map((item) => asString(asObject(item).word))
@@ -197,8 +145,8 @@ function normalizeSearchHit(type: QQMusicSearchType, entry: unknown): QQMusicSea
           mid,
           name,
           avatar: asString(record.singerPic) ?? asString(record.singer_pic),
-          songCount: asNumber(record.songNum),
-          albumCount: asNumber(record.albumNum),
+          songCount: asNumber(record.songNum) ?? asNumber(record.songnum),
+          albumCount: asNumber(record.albumNum) ?? asNumber(record.albumnum),
         },
       }
     }
