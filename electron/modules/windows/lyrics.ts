@@ -41,8 +41,11 @@ import { readLyricPlacement, writeLyricPlacement, type LyricPlacement } from '..
 import { loadRenderer } from '../host/load.js'
 import { attachLyrics, heldWindow, webPreferences } from './registry.js'
 
-/** Wide enough for a lyric line at the largest type without becoming a bar. */
-const CARD_WIDTH = 680
+/**
+ * One line wide. A longer line slides inside the card, so the window the
+ * listener drags stays a caption instead of a bar.
+ */
+const CARD_WIDTH = 480
 /** Breathing room between the card and the work-area edge. */
 const EDGE_MARGIN = 16
 /** Must match the exit tween in `app/pages/lyrics.vue`. */
@@ -474,11 +477,11 @@ function resizeCard(win: BrowserWindow, fontSize: number): void {
   win.setContentBounds({ ...bounds, y: Math.max(area.y + EDGE_MARGIN, y), height }, false)
 }
 
-/** Chrome plus the stacked lines, in the same proportion the page lays out. */
+/** Chrome plus the current line and its translation, in the page's own ems. */
 function heightFor(fontSize: number): number {
-  // The page stacks a previous line, up to two lines of the current one, a
-  // translation, and the next line, all in ems of this size, plus the chrome.
-  return Math.round(76 + fontSize * 5.6)
+  // Bar, one 1.25em line, and the 0.46em translation under it. The previous
+  // and next lines are not on the card, so the drag target stays short.
+  return Math.round(58 + fontSize * 2.15)
 }
 
 function fittedHeight(fontSize: number, areaHeight: number): number {

@@ -219,34 +219,43 @@ html.dark.qp-glass .qp-lyrics-button:focus-visible {
   flex: 1;
   flex-direction: column;
   justify-content: center;
-  padding: 0 28px 16px;
+  padding: 0 18px 12px;
   text-align: center;
 }
 
-.qp-lyrics-context {
-  min-height: 1.35em;
-  margin: 0;
-  overflow: hidden;
-  font-size: 0.62em;
-  line-height: 1.35;
-  color: var(--qp-lyric-context);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* The row clips itself. The viewport only exists so a long line can be dragged
+   without also dragging the window; a line that fits stays part of the card. */
+.qp-lyrics-viewport {
+  width: 100%;
+}
+
+.qp-lyrics-viewport.is-overflow {
+  cursor: grab;
+  touch-action: none;
+  -webkit-app-region: no-drag;
+}
+
+.qp-lyrics-viewport.is-dragging {
+  cursor: grabbing;
 }
 
 .qp-lyrics-hero {
-  margin: 0.32em 0 0.16em;
+  margin: 0;
 }
 
 .qp-lyrics-line {
-  display: -webkit-box;
   margin: 0;
   overflow: hidden;
   font-size: 1em;
   font-weight: 600;
-  line-height: 1.28;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.qp-lyrics-run {
+  display: block;
+  width: max-content;
+  white-space: nowrap;
 }
 
 .qp-lyrics-token.has-gap {
@@ -265,13 +274,12 @@ html.dark.qp-glass .qp-lyrics-button:focus-visible {
 }
 
 .qp-lyrics-translation {
-  margin: 0.18em 0 0;
+  margin: 0.16em 0 0;
   overflow: hidden;
-  font-size: 0.42em;
+  font-size: 0.46em;
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 1.35;
   color: var(--qp-lyric-context);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

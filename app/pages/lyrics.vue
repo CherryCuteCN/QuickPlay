@@ -4,7 +4,6 @@ import {
   timelineFromLyrics,
   type LyricPlayhead,
   type LyricSourceLine,
-  type LyricTokenFrame,
 } from '@quickplay/lyrics'
 import {
   clampLyricFont,
@@ -31,8 +30,18 @@ const hot = ref(false)
 const duration = ref(0)
 
 const card = ref<HTMLElement | null>(null)
+const viewportEl = ref<HTMLElement | null>(null)
 const lineEl = ref<HTMLElement | null>(null)
+const translationEl = ref<HTMLElement | null>(null)
 const dotsEl = ref<HTMLElement | null>(null)
+
+/** Horizontal offset of the current line, in pixels. Positive centres a short line. */
+const lineShift = ref(0)
+/** The translation rides its own width, so a longer gloss can be read too. */
+const translationShift = ref(0)
+/** True when either row is wider than the card, which is when a drag pans text. */
+const overflow = ref(false)
+const dragging = ref(false)
 
 const playhead = shallowRef<LyricPlayhead>(timelineFromLyrics([]).stateAt(0))
 
@@ -55,8 +64,6 @@ const mode = computed<'message' | 'line' | 'dots'>(() => {
 
 const tokens = computed(() => (mode.value === 'line' ? playhead.value.frame?.tokens ?? [] : []))
 
-const previousText = computed(() => neighbour(-1))
-const nextText = computed(() => neighbour(1))
 const translation = computed(() => (
   mode.value === 'line' ? playhead.value.frame?.translation?.trim() || '' : ''
 ))
@@ -86,20 +93,19 @@ let painted = ''
 let frame = 0
 let dotsTween: gsap.core.Tween | undefined
 let leaving = false
+/** Where the auto-follow wants the two rows. A drag writes these directly. */
+let shiftTarget = 0
+let translationTarget = 0
+/** Auto-follow stays out until this timestamp, so a manual pan can be read. */
+let userUntil = 0
+let dragOriginX = 0
+let dragOriginLine = 0
+let dragOriginTrans = 0
 
-/** The line before or after the one on screen, skipping unsung frames. */
-function neighbour(offset: -1 | 1): string {
-  if (status.value !== 'ready')
-    return ''
-  const frames = timeline.value.frames
-  const index = frameIndex.value
-  if (offset === 1 && index < 0) {
-    const first = frames.find(item => item.kind === 'line')
-    return first?.text ?? ''
-  }
-  const frameAt = frames[index + offset]
-  return frameAt?.kind === 'line' ? frameAt.text : ''
-}
+/** How long a manual pan holds before the line follows the vocal again. */
+const PAN_HOLD_MS = 1800
+/** Where the sung point sits across the card, leaving the rest of the line ahead. */
+const PAN_ANCHOR = 0.36
 
 /**
  * A space belongs between words, not between glyphs.
@@ -116,6 +122,159 @@ function hasGap(index: number): boolean {
   if (token.script === 'symbol' || next.script === 'symbol')
     return false
   return !(token.script === 'cjk' && next.script === 'cjk')
+}
+
+function runOf(el: HTMLElement | null): HTMLElement | null {
+  const run = el?.querySelector('.qp-lyrics-run')
+  return run instanceof HTMLElement ? run : null
+}
+
+/** Shift that keeps `anchor` (a point along the row) in view, or centres a short row. */
+function contentShift(content: number, view: number, anchor: number): number {
+  if (content <= view + 1)
+    return (view - content) / 2
+  const min = view - content
+  return Math.min(0, Math.max(min, view * PAN_ANCHOR - anchor))
+}
+
+/** The sung point, measured along the row rather than the card. */
+function sungAnchor(run: HTMLElement): number {
+  const head = playhead.value
+  if (head.token < 0)
+    return 0
+  const token = run.querySelectorAll('.qp-lyrics-token')[head.token]
+  if (!(token instanceof HTMLElement))
+    return 0
+  const into = head.revealing ? head.progress : 1
+  const runBox = run.getBoundingClientRect()
+  const tokenBox = token.getBoundingClientRect()
+  return tokenBox.left - runBox.left + tokenBox.width * into
+}
+
+/**
+ * Follow the vocal across a line that does not fit.
+ *
+ * A short row is centred. A long one slides so the syllable being sung stays
+ * just left of centre and the rest of the line is waiting ahead of it. A drag
+ * or a horizontal wheel holds that follow off briefly.
+ */
+function measure(): void {
+  const line = lineEl.value
+  const trans = translationEl.value
+  const lineRun = runOf(line)
+  const transRun = runOf(trans)
+  const lineWide = !!line && !!lineRun && lineRun.scrollWidth > line.clientWidth + 1
+  const transWide = !!trans && !!transRun && transRun.scrollWidth > trans.clientWidth + 1
+  overflow.value = mode.value === 'line' && (lineWide || transWide)
+  if (dragging.value || Date.now() < userUntil)
+    return
+  if (!line || !lineRun || mode.value !== 'line') {
+    shiftTarget = 0
+    translationTarget = 0
+    return
+  }
+  shiftTarget = contentShift(lineRun.scrollWidth, line.clientWidth, sungAnchor(lineRun))
+  if (!trans || !transRun) {
+    translationTarget = 0
+    return
+  }
+  const count = Math.max(1, tokens.value.length)
+  const head = playhead.value
+  const index = head.token < 0 ? 0 : head.token
+  const into = head.revealing ? head.progress : 1
+  const progress = Math.min(1, (index + into) / count)
+  translationTarget = contentShift(transRun.scrollWidth, trans.clientWidth, transRun.scrollWidth * progress)
+}
+
+function damp(current: number, target: number): number {
+  const next = current + (target - current) * 0.22
+  return Math.abs(target - next) < 0.4 ? target : next
+}
+
+function easeShift(): void {
+  if (dragging.value || motionReduced()) {
+    lineShift.value = shiftTarget
+    translationShift.value = translationTarget
+    return
+  }
+  lineShift.value = damp(lineShift.value, shiftTarget)
+  translationShift.value = damp(translationShift.value, translationTarget)
+}
+
+function runStyle(value: number): { transform: string } {
+  return { transform: `translate3d(${Math.round(value * 10) / 10}px,0,0)` }
+}
+
+/** A row that already fits stays centred; only the overflowing row takes the delta. */
+function clampShift(base: number, delta: number, view: number, content: number): number {
+  if (content <= view + 1)
+    return (view - content) / 2
+  const min = view - content
+  return Math.min(0, Math.max(min, base + delta))
+}
+
+function shiftBy(baseLine: number, baseTrans: number, delta: number): void {
+  const line = lineEl.value
+  const lineRun = runOf(line)
+  if (line && lineRun) {
+    const next = clampShift(baseLine, delta, line.clientWidth, lineRun.scrollWidth)
+    lineShift.value = next
+    shiftTarget = next
+  }
+  const trans = translationEl.value
+  const transRun = runOf(trans)
+  if (trans && transRun) {
+    const next = clampShift(baseTrans, delta, trans.clientWidth, transRun.scrollWidth)
+    translationShift.value = next
+    translationTarget = next
+  }
+  userUntil = Date.now() + PAN_HOLD_MS
+}
+
+function onPanDown(event: PointerEvent): void {
+  if (!overflow.value || event.button !== 0)
+    return
+  dragging.value = true
+  dragOriginX = event.clientX
+  dragOriginLine = lineShift.value
+  dragOriginTrans = translationShift.value
+  viewportEl.value?.setPointerCapture(event.pointerId)
+}
+
+function onPanMove(event: PointerEvent): void {
+  if (!dragging.value)
+    return
+  shiftBy(dragOriginLine, dragOriginTrans, event.clientX - dragOriginX)
+}
+
+function onPanUp(event: PointerEvent): void {
+  const view = viewportEl.value
+  if (view?.hasPointerCapture(event.pointerId))
+    view.releasePointerCapture(event.pointerId)
+  if (!dragging.value)
+    return
+  dragging.value = false
+  userUntil = Date.now() + PAN_HOLD_MS
+}
+
+function wheelDelta(event: WheelEvent): number {
+  const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY)
+  const raw = horizontal ? event.deltaX : (event.shiftKey ? event.deltaY : 0)
+  if (raw === 0)
+    return 0
+  if (event.deltaMode === 1)
+    return raw * 16
+  if (event.deltaMode === 2)
+    return raw * (lineEl.value?.clientWidth ?? 0)
+  return raw
+}
+
+function onWheel(event: WheelEvent): void {
+  const delta = wheelDelta(event)
+  if (!overflow.value || delta === 0)
+    return
+  event.preventDefault()
+  shiftBy(lineShift.value, translationShift.value, -delta)
 }
 
 /** How much of this token is filled, as a percentage the gradient can clip to. */
@@ -159,6 +318,8 @@ function paint(): void {
 
 function tick(): void {
   paint()
+  measure()
+  easeShift()
   frame = requestAnimationFrame(tick)
 }
 
@@ -301,7 +462,20 @@ function departure(): void {
 }
 
 watch(frameIndex, () => {
-  void nextTick(() => enterLine())
+  // Drop the previous line's pan before this line paints, or the new words
+  // inherit a shift that belonged to the line that just left.
+  userUntil = 0
+  dragging.value = false
+  lineShift.value = 0
+  translationShift.value = 0
+  shiftTarget = 0
+  translationTarget = 0
+  void nextTick(() => {
+    enterLine()
+    measure()
+    lineShift.value = shiftTarget
+    translationShift.value = translationTarget
+  })
 })
 
 // Phase can already be `dots` when the sheet arrives (an intro), so watching
@@ -433,42 +607,49 @@ onScopeDispose(() => {
       </header>
 
       <div class="qp-lyrics-copy" :style="{ fontSize: `${fontSize}px` }">
-        <p class="qp-lyrics-context">
-          {{ previousText }}
-        </p>
-        <div class="qp-lyrics-hero">
-          <p
-            v-if="mode === 'line'"
-            :key="frameIndex"
-            ref="lineEl"
-            class="qp-lyrics-line"
-          >
-            <span
-              v-for="(token, index) in tokens"
-              :key="`${frameIndex}-${index}`"
-              class="qp-lyrics-token"
-              :class="hasGap(index) ? 'has-gap' : ''"
-              :style="{ '--fill': tokenFill(index) }"
-            >{{ token.text }}</span>
-          </p>
-          <div
-            v-else-if="mode === 'dots'"
-            ref="dotsEl"
-            class="qp-lyrics-dots"
-            aria-hidden="true"
-          >
-            <span /><span /><span />
+        <div
+          ref="viewportEl"
+          class="qp-lyrics-viewport"
+          :class="{ 'is-overflow': overflow, 'is-dragging': dragging }"
+          @pointerdown="onPanDown"
+          @pointermove="onPanMove"
+          @pointerup="onPanUp"
+          @pointercancel="onPanUp"
+          @wheel="onWheel"
+        >
+          <div class="qp-lyrics-hero">
+            <p
+              v-if="mode === 'line'"
+              :key="frameIndex"
+              ref="lineEl"
+              class="qp-lyrics-line"
+            >
+              <span class="qp-lyrics-run" :style="runStyle(lineShift)">
+                <span
+                  v-for="(token, index) in tokens"
+                  :key="`${frameIndex}-${index}`"
+                  class="qp-lyrics-token"
+                  :class="hasGap(index) ? 'has-gap' : ''"
+                  :style="{ '--fill': tokenFill(index) }"
+                >{{ token.text }}</span>
+              </span>
+            </p>
+            <div
+              v-else-if="mode === 'dots'"
+              ref="dotsEl"
+              class="qp-lyrics-dots"
+              aria-hidden="true"
+            >
+              <span /><span /><span />
+            </div>
+            <p v-else class="qp-lyrics-message">
+              {{ message }}
+            </p>
+            <p v-if="translation" ref="translationEl" class="qp-lyrics-translation">
+              <span class="qp-lyrics-run" :style="runStyle(translationShift)">{{ translation }}</span>
+            </p>
           </div>
-          <p v-else class="qp-lyrics-message">
-            {{ message }}
-          </p>
-          <p v-if="translation" class="qp-lyrics-translation">
-            {{ translation }}
-          </p>
         </div>
-        <p class="qp-lyrics-context">
-          {{ nextText }}
-        </p>
       </div>
 
       <p class="qp-lyrics-sr" aria-live="polite">
