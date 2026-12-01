@@ -343,9 +343,15 @@ html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
   /* The clip is horizontal: a long line slides inside this box. A round face
      like this one has ascenders taller than its em box, and a tight line box
      cut their tops off, so the clip box is padded taller than the glyphs and
-     the negative margin keeps the layout as tight as before. */
-  padding: 0.16em 0;
-  margin-block: -0.16em;
+     the negative margin keeps the layout as tight as before.
+
+     0.34em rather than the bare ascender's worth: the arc lifts a glyph up to
+     0.08em × 3 ≈ 0.24em at its peak and the swell grows the cap height by
+     another ~0.09em from its origin, so the box has to clear ~0.33em above the
+     baseline or the crest of the wave gets shaved off — which reads as the
+     lift being clipped rather than as a shape. */
+  padding: 0.34em 0;
+  margin-block: -0.34em;
   overflow: hidden;
   margin-inline: 0;
   font-size: 1em;
@@ -421,29 +427,20 @@ html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
   padding-block: 0.16em;
   margin-block: -0.16em;
   transform-origin: 50% 76%;
-  transition: transform 0.46s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .qp-lyrics-token.has-gap {
   margin-inline-end: 0.28em;
 }
 
-/* The glyph the voice is on, and — because the two transitions differ in length —
- * also the glyph it has just left, still on its way back down.
- *
- * The overlap is the whole trick. Growing in 0.3s and letting go in 0.44s means
- * the incoming piece is already rising while the outgoing one is still relaxing,
- * so for a moment two are enlarged and the eye reads a wave travelling along the
- * line rather than a single piece blinking on and off. That is the difference
- * between this and a karaoke bounce — and it is gentler than it sounds: 7% is
- * barely a hair at lyric size.
- *
- * The unit is a glyph, not a word, and it is chosen by the sweep's pixel
- * position, so this is language-neutral by construction: a Han character holds
- * the swell for its own width, a Latin letter for its narrower one. */
-.qp-lyrics-glyph.is-live {
-  transform: scale(1.07);
-  transition-duration: 0.3s;
+/* The arc's transform is written inline by the page, per glyph, quantised to
+ * the pixel grid — see `glyphPaints` in the page for why it cannot live here as
+ * a `calc()` on a custom property (a sub-pixel write per frame re-rasterises
+ * the glyph's edge every frame, which reads as vibration). All this rule needs
+ * to provide is the origin the swell grows from: near the baseline, so a
+ * lifted glyph rises out of the line instead of ballooning around its centre. */
+.qp-lyrics-line .qp-lyrics-glyph {
+  transform-origin: 50% 76%;
 }
 
 .qp-lyrics-translation {
@@ -490,12 +487,9 @@ html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
   .qp-lyrics-swap-leave-active {
     transition: none;
   }
-
-  /* A reduced-motion listener gets no swell on the sung glyph. The gradient
-     sweep still marks where the voice is, so nothing is lost but the movement. */
-  .qp-lyrics-glyph.is-live {
-    transform: none;
-  }
+  /* A reduced-motion listener gets no arc: the page never writes a glyph
+     transform when motion is reduced, and the gradient sweep still marks where
+     the voice is, so nothing is lost but the movement. */
 }
 
 .qp-lyrics-sr {

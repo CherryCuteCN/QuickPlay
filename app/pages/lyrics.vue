@@ -171,22 +171,21 @@ function contentShift(content: number, view: number, anchor: number): number {
 /**
  * The sung point, measured along the row rather than the card.
  *
- * Layout metrics, not client rects: the breath floats the hero and the line
- * change scales the block it sits in, and a rect is measured *through* those
- * transforms — the follow would then chase a point that drifts a couple of
- * pixels on every breath. `offsetLeft`/`offsetWidth` are layout and ignore
- * transforms entirely. Every node here shares the hero as its offset parent, so
- * the two are comparable.
+ * Read from the layout cache rather than from the DOM: the boxes were measured
+ * when the line was laid out, and transforms never change them — the breath
+ * floats the hero and the follow slides the run, but `offsetLeft` geometry is
+ * layout, so the cached numbers stay true for the line's whole life. Reading
+ * them here keeps this frame-loop function free of layout reads entirely.
  */
-function sungAnchor(run: HTMLElement): number {
+function sungAnchor(): number {
   const head = live
   if (head.token < 0)
     return 0
-  const token = run.querySelectorAll('.qp-lyrics-token')[head.token]
-  if (!(token instanceof HTMLElement))
+  const token = tokenBoxes[head.token]
+  if (!token)
     return 0
   const into = head.revealing ? head.progress : 1
-  return token.offsetLeft - run.offsetLeft + token.offsetWidth * into
+  return token.left + token.width * into
 }
 
 /**
@@ -211,7 +210,7 @@ function measure(): void {
     translationTarget = 0
     return
   }
-  shiftTarget = contentShift(lineRun.scrollWidth, line.clientWidth, sungAnchor(lineRun))
+  shiftTarget = contentShift(lineRun.scrollWidth, line.clientWidth, sungAnchor())
   if (!trans || !transRun) {
     translationTarget = 0
     return
@@ -337,13 +336,60 @@ interface Box {
 const tokenBoxes: Box[] = []
 const glyphBoxes: Box[] = []
 
+/**
+ * The glyph elements themselves, cached with the boxes.
+ *
+ * `applyLine` runs every animation frame, and a `querySelectorAll` over the row
+ * every frame is work the line only needs done once: the nodes change when the
+ * words do, which is exactly when this cache is rebuilt.
+ */
+const glyphNodes: HTMLElement[] = []
+
+/**
+ * Each glyph's rise as last written, smoothed per glyph.
+ *
+ * The arc's target is a pure function of the sweep, but writing it raw made the
+ * line shimmer: any frame-to-frame noise in the target landed directly on the
+ * transform. So every glyph chases its target on its own spring — quick up,
+ * slow down. That asymmetry is also the stretch: the wave's trailing edge
+ * relaxes more slowly than its leading edge rises, so the curve reads as
+ * pulled along by the voice rather than as a rigid hump sliding across the
+ * line. Parallel to `glyphBoxes`, reset with it.
+ */
+const glyphRises: number[] = []
+
+/**
+ * Each glyph's transform as last written, in painted units.
+ *
+ * The write is quantised before it reaches the DOM: the lift snaps to a half
+ * pixel and the swell to a two-thousandth, and nothing is written while a
+ * glyph sits between grid points. Text moving by a fraction of a pixel every
+ * frame is re-rasterised at a new sub-pixel offset every frame, and that
+ * crawling edge is what reads as vibration; a glyph that only moves in crisp
+ * half-pixel steps stays sharp while it travels.
+ */
+const glyphPaints: Array<{ y: number, scale: number }> = []
+
 function layoutGlyphs(run: HTMLElement): void {
   tokenBoxes.length = 0
   glyphBoxes.length = 0
+  glyphRises.length = 0
+  glyphNodes.length = 0
+  glyphPaints.length = 0
   for (const node of run.querySelectorAll<HTMLElement>('.qp-lyrics-token'))
     tokenBoxes.push({ left: node.offsetLeft - run.offsetLeft, width: node.offsetWidth })
-  for (const node of run.querySelectorAll<HTMLElement>('.qp-lyrics-glyph'))
+  for (const node of run.querySelectorAll<HTMLElement>('.qp-lyrics-glyph')) {
     glyphBoxes.push({ left: node.offsetLeft - run.offsetLeft, width: node.offsetWidth })
+    glyphRises.push(0)
+    glyphNodes.push(node)
+    glyphPaints.push({ y: 0, scale: 1 })
+    // The trackers start at rest, so the DOM must too — a stale inline
+    // transform from before a font change would otherwise survive untouched.
+    node.style.transform = ''
+  }
+  // Boxes moved, so the wave's position is stale: re-seed it on the next frame
+  // rather than gliding from coordinates that belong to the old layout.
+  arcSweep = Number.NaN
 }
 
 /**
@@ -364,24 +410,64 @@ function sweepAt(head: LyricPlayhead): number {
 }
 
 /**
- * The glyph the sweep is currently inside, or the last one before it.
+ * How far one glyph sits up the arc, 0..1, from where the voice is.
  *
- * Scanned rather than indexed: a line is a handful of glyphs, so the loop is
- * cheaper than keeping an index in sync with a playhead that can jump when the
- * clock is seeked.
+ * A raised cosine centred on the sweep, then sharpened. The raw cosine is too
+ * flat-topped — the peak glyph and its two neighbours all sit near 1, and a row
+ * of letters at the same height reads as a ledge, not a curve. Raising it to a
+ * power keeps 0 and 1 where they are and pulls everything between down, so the
+ * peak stands out and the shoulders fall away visibly. That difference in
+ * height from glyph to glyph *is* the arc; a uniform plateau is not.
+ *
+ * `radius` is in pixels, converted from em by the caller, so a wide Han
+ * character and a narrow `i` sit inside the same arc. The distance is measured
+ * to each glyph's centre rather than its left edge, or every letter would be
+ * half a step behind the one before it.
  */
-function glyphIndexAt(sweep: number): number {
-  let found = -1
-  for (let index = 0; index < glyphBoxes.length; index += 1) {
-    if (glyphBoxes[index]!.left > sweep)
-      break
-    found = index
-  }
-  return found
+function arcAt(sweep: number, box: Box, radius: number): number {
+  const distance = Math.abs(box.left + box.width / 2 - sweep)
+  if (distance >= radius)
+    return 0
+  const curve = 0.5 + 0.5 * Math.cos((distance / radius) * Math.PI)
+  return curve ** 1.7
 }
 
 /**
- * Write the sweep and the swell onto the line.
+ * The peak of the arc, in syllable-weights.
+ *
+ * Not a constant and not binary: it follows the weight of the word being sung,
+ * so a held vowel lifts higher and a staccato consonant barely leans. The two
+ * rates are deliberately slow and asymmetric — a fast up-rate makes the height
+ * pump once per word as the target jumps between weights, which is the shiver
+ * this is avoiding; a slow down-rate lets the phrase settle instead of cutting.
+ */
+let peakHeight = 0
+
+/**
+ * Half-width of the arc, in em of the lyric type.
+ *
+ * Narrow on purpose: wide enough that the letters inside one Latin word share a
+ * slope, narrow enough that a Han character is clearly the peak and its
+ * neighbours are clearly not. Wider than this and the top of the wave flattens
+ * into the ledge the sharpening is trying to avoid.
+ */
+const ARC_RADIUS_EM = 1.3
+
+/**
+ * The sweep the arc rides, which trails the gradient's by a frame or two.
+ *
+ * The gradient's boundary is exact, because it marks where the note was struck.
+ * The arc cannot be exact across a word gap: the boundary jumps from the end of
+ * one word to the start of the next, and a wave that jumps that far in a single
+ * frame is shoved along rather than travelling. Gliding it costs nothing on the
+ * voice — a gap is silence — and is the difference between a wave and a stutter
+ * once per word. `NaN` means "not seeded yet", so a new line starts its arc at
+ * the point being sung instead of gliding in from the previous line's end.
+ */
+let arcSweep = Number.NaN
+
+/**
+ * Write the sweep, the soft edge, and the arc onto the line.
  *
  * The gradient is the animation. Routing it through Vue stepped it, because the
  * playhead was only published a hundred times per token — and the boundary is
@@ -399,26 +485,70 @@ function glyphIndexAt(sweep: number): number {
  * solid sung and one wholly ahead is solid rest. Feathering every glyph would
  * give every letter a fading right edge, which reads as a row of separate
  * highlights instead of one line being filled.
+ *
+ * The arc is written as an inline transform, quantised to the pixel grid — the
+ * one thing that cannot be a custom property fed through `calc()`, because a
+ * sub-pixel value changing every frame re-rasterises the glyph's edge every
+ * frame and that crawling edge reads as vibration. It rides the sweep rather
+ * than a "current glyph" because that is what the ear does: the syllable being
+ * sung leans forward while the phrase either side is already leaning, and the
+ * hand-off between them is a curve rather than a click.
  */
 function applyLine(): void {
   const run = runOf(lineEl.value)
   if (!run || mode.value !== 'line') {
-    liveGlyph(null)
+    arcSweep = Number.NaN
+    peakHeight = 0
     return
   }
   const head = live
   const sweep = sweepAt(head)
-  const nodes = run.querySelectorAll<HTMLElement>('.qp-lyrics-glyph')
-  for (let index = 0; index < nodes.length; index += 1) {
+  // Two lags, deliberately different. The sweep glides across a word gap at a
+  // long time constant because a gap is silence and the wave should travel it,
+  // not jump it. The peak *height* rides the current word's weight on a slower
+  // one still, so the wave's size changes like a phrase swelling, not like a
+  // meter twitching once per word.
+  arcSweep = Number.isNaN(arcSweep) ? sweep : arcSweep + (sweep - arcSweep) * 0.3
+  if (Math.abs(sweep - arcSweep) < 0.15)
+    arcSweep = sweep
+  const currentToken = head.token >= 0 ? head.frame?.tokens[head.token] : undefined
+  const weight = currentToken ? Math.max(0.7, Math.min(3, currentToken.weight)) : 0.7
+  const targetHeight = head.phase === 'revealing' && head.token >= 0 && !motionReduced() ? weight : 0
+  peakHeight += (targetHeight - peakHeight) * (targetHeight > peakHeight ? 0.18 : 0.05)
+  if (Math.abs(targetHeight - peakHeight) < 0.01)
+    peakHeight = targetHeight
+  const em = fontSize.value || LYRIC_FONT_DEFAULT
+  const radius = ARC_RADIUS_EM * em
+  for (let index = 0; index < glyphNodes.length; index += 1) {
     const box = glyphBoxes[index]
-    const node = nodes[index]
+    const node = glyphNodes[index]
     if (!box || !node)
       continue
     const fill = glyphFill(sweep, box)
     setVar(node, '--qp-fill', fill.fill)
     setVar(node, '--qp-feather', fill.feather)
+    // The spring is the smoothing. The target can twitch — the sweep stutters
+    // by a fraction of a pixel whenever the clock is re-sampled — and a raw
+    // write passed that straight to the transform. A per-glyph chase absorbs
+    // it, and the fast-up/slow-down pair is what stretches the wave's tail.
+    const target = arcAt(arcSweep, box, radius) * peakHeight
+    const current = glyphRises[index] ?? 0
+    let next = current + (target - current) * (target > current ? 0.32 : 0.16)
+    if (Math.abs(target - next) < 0.002)
+      next = target
+    glyphRises[index] = next
+    // Quantised onto the pixel grid before it reaches the DOM, and not written
+    // at all while it sits between grid points — see `glyphPaints` for why a
+    // sub-pixel write per frame reads as vibration rather than as motion.
+    const y = Math.round(next * -0.08 * em * 2) / 2
+    const scale = Math.round((1 + next * 0.038) * 500) / 500
+    const painted = glyphPaints[index]!
+    if (y !== painted.y || scale !== painted.scale) {
+      node.style.transform = y === 0 && scale === 1 ? '' : `translateY(${y}px) scale(${scale})`
+      painted.y = y
+      painted.scale = scale
+    }
   }
-  liveGlyph(head.phase === 'revealing' ? glyphNodeAt(run, glyphIndexAt(sweep)) : null)
 }
 
 /** How far the sweep has crossed one glyph, and how soft its edge should be. */
@@ -447,41 +577,6 @@ function glyphFill(sweep: number, box: Box): { fill: string, feather: string } {
  * glowing rather than being sung.
  */
 const FEATHER_PX = 3
-
-/** The nth glyph in the row, by the order it paints. */
-function glyphNodeAt(run: HTMLElement, index: number): HTMLElement | null {
-  if (index < 0)
-    return null
-  return run.querySelectorAll<HTMLElement>('.qp-lyrics-glyph')[index] ?? null
-}
-
-/**
- * The glyph the voice is on, which swells a little as the sweep reaches it.
- *
- * Nothing is animated in JavaScript. One class moves from glyph to glyph, and
- * the motion is a CSS transition the compositor runs — which is the only reason
- * this can follow a fast line without stuttering, and the reason it looks like
- * Apple rather than like a karaoke bounce.
- *
- * The *timing* is the part that matters. Growing the new glyph quickly while the
- * previous one is let go slowly means two are briefly enlarged at once, and the
- * one just sung trails behind the voice before settling. That overlap is what
- * reads as a hand-off across the row; making both instant turns the line into a
- * row of blinking letters, which is the effect this is trying not to be.
- *
- * Because the target is picked by pixel rather than by count, the hand-off is
- * already language-neutral: a wide Han character holds the swell for its own
- * width, a narrow `i` lets go of it almost at once.
- */
-let liveGlyphEl: HTMLElement | null = null
-
-function liveGlyph(next: HTMLElement | null): void {
-  if (next === liveGlyphEl)
-    return
-  liveGlyphEl?.classList.remove('is-live')
-  next?.classList.add('is-live')
-  liveGlyphEl = next
-}
 
 /**
  * What the line looks like at this instant of the voice, 0..1 each.
@@ -787,6 +882,10 @@ watch(frameIndex, () => {
   translationShift.value = 0
   shiftTarget = 0
   translationTarget = 0
+  // A new line starts its arc at the point being sung. Carrying the previous
+  // line's arc position over would glide the wave in from wherever the old line
+  // ended, which is a different length and a different set of glyphs.
+  arcSweep = Number.NaN
   void nextTick(() => {
     measure()
     lineShift.value = shiftTarget
