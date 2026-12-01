@@ -15,8 +15,8 @@
  * knowledge of the platform that produced the sheet.
  */
 
-export { lyricScripts, scriptOf, tokenizeLyric, weighLyric } from './script'
-export type { LyricScript, LyricToken, LyricWeight } from './script'
+export { glyphsOf, lyricScripts, scriptOf, tokenizeLyric, weighLyric } from './script'
+export type { LyricGlyph, LyricScript, LyricToken, LyricWeight } from './script'
 
 export { timelineFromLyrics } from './timeline'
 export type {

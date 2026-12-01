@@ -256,3 +256,63 @@ export function tokenizeLyric(text: string): LyricToken[] {
   }
   return tokens
 }
+
+/**
+ * One drawable piece of a token: a letter, a character, a digit, or a mark run.
+ *
+ * This is the *sub-token* unit, and it exists because a word is the right unit
+ * for timing but too coarse for motion. "Wanderlust" is one beat-group, but it
+ * is nine places the eye can be; a view that can only move a whole word at a
+ * time has to jump the highlight nine letters at once.
+ *
+ * Non-alphabetic writing needs no splitting and gets none: a Chinese line is
+ * already one token per character, so `glyphsOf` returns it whole. The unit
+ * therefore adapts to the language by itself — and the *timing* of the hand-off
+ * is measured in pixels rather than by count, which is the part that matters:
+ * a Han character is two to three times the width of a Latin letter, so it holds
+ * the highlight proportionally longer, exactly as it takes longer to read.
+ */
+export interface LyricGlyph {
+  text: string
+}
+
+/**
+ * Grapheme segmentation, so a letter and its accent stay one piece.
+ *
+ * `Intl.Segmenter` is in every runtime this runs in; the spread is the fallback
+ * for a build that dropped it, and it degrades to code points — wrong for a
+ * combining accent, right for everything else.
+ */
+const SEGMENTER = typeof Intl !== 'undefined' && 'Segmenter' in Intl
+  ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+  : null
+
+function graphemes(text: string): string[] {
+  if (!SEGMENTER)
+    return [...text]
+  return [...SEGMENTER.segment(text)].map(part => part.segment)
+}
+
+/**
+ * Cuts one token into the pieces motion moves through.
+ *
+ * A mark run stays whole: punctuation carries no beat of its own, and a comma
+ * pulsing on its own is noise. A single-grapheme token — every Han character,
+ * every lone digit — is returned as itself, which makes the caller's loop
+ * uniform: one glyph or nine, it just walks the list.
+ *
+ * Note what is deliberately *not* here: no weight, no duration, no share. Those
+ * belong to the layout, because the honest measure of "how long is this piece on
+ * screen" is its width in pixels, and only the renderer knows that. A letter and
+ * a Han character are both one glyph; they are not the same amount of reading.
+ */
+export function glyphsOf(token: LyricToken): LyricGlyph[] {
+  if (token.text.length === 0)
+    return []
+  if (token.script === 'symbol')
+    return [{ text: token.text }]
+  const parts = graphemes(token.text)
+  if (parts.length <= 1)
+    return [{ text: token.text }]
+  return parts.map(part => ({ text: part }))
+}

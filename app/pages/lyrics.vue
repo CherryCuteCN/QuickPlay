@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import gsap from 'gsap'
 import {
+  glyphsOf,
   timelineFromLyrics,
+  type LyricGlyph,
   type LyricPlayhead,
   type LyricSourceLine,
 } from '@quickplay/lyrics'
@@ -72,6 +74,82 @@ const mode = computed<'message' | 'line' | 'dots'>(() => {
 })
 
 const tokens = computed(() => (mode.value === 'line' ? playhead.value.frame?.tokens ?? [] : []))
+
+/**
+ * Every token cut into the pieces motion moves through.
+ *
+ * Computed here rather than inside the frame loop because it only changes when
+ * the line does. One glyph for a Han character, one per letter for a Latin word,
+ * so a uniform walk covers both without the view branching on language — and
+ * because the sweep advances by pixels, a wide character is crossed more slowly
+ * than a narrow letter without any counting at all.
+ */
+const glyphs = computed(() => tokens.value.map(token => glyphsOf(token)))
+
+/**
+ * Lays the line out in pixels: the row's width, and every token's and glyph's
+ * offset inside it.
+ *
+ * Cached in JS rather than read from the DOM each frame. `offsetLeft` forces a
+ * layout, and the frame loop both reads and writes styles — measuring twelve
+ * times a frame for nine letters is how a smooth sweep turns into a stutter. The
+ * boxes only change when the words do, or when the type size does, so they are
+ * measured at exactly those two moments and read from the cache in between.
+ *
+ * `offsetLeft`/`offsetWidth` rather than client rects: the breath floats the
+ * hero and the line change scales the block, and a rect is measured *through*
+ * those transforms. Layout metrics ignore them.
+ */
+interface Box {
+  left: number
+  width: number
+}
+
+const tokenBoxes: Box[] = []
+const glyphBoxes: Box[] = []
+
+function layoutGlyphs(run: HTMLElement): void {
+  tokenBoxes.length = 0
+  glyphBoxes.length = 0
+  for (const node of run.querySelectorAll<HTMLElement>('.qp-lyrics-token'))
+    tokenBoxes.push({ left: node.offsetLeft - run.offsetLeft, width: node.offsetWidth })
+  for (const node of run.querySelectorAll<HTMLElement>('.qp-lyrics-glyph'))
+    glyphBoxes.push({ left: node.offsetLeft - run.offsetLeft, width: node.offsetWidth })
+}
+
+/**
+ * Where the voice currently is along the row, in pixels.
+ *
+ * The current token's window is walked by `progress`, so the boundary crosses
+ * each word at a constant px/second — and because the letters inside a word are
+ * laid out proportionally, it crosses a wide letter slower than a narrow one for
+ * free. That is the whole "advance by width, not by count" requirement: there is
+ * no per-language arithmetic anywhere, only a pixel position.
+ */
+function sweepAt(head: LyricPlayhead): number {
+  const token = tokenBoxes[head.token]
+  if (!token)
+    return 0
+  const into = head.revealing ? head.progress : 1
+  return token.left + token.width * into
+}
+
+/**
+ * The glyph the sweep is currently inside, or the last one before it.
+ *
+ * Scanned rather than indexed: a line is a handful of glyphs, so the loop is
+ * cheaper than keeping an index in sync with a playhead that can jump when the
+ * clock is seeked.
+ */
+function glyphIndexAt(sweep: number): number {
+  let found = -1
+  for (let index = 0; index < glyphBoxes.length; index += 1) {
+    if (glyphBoxes[index]!.left > sweep)
+      break
+    found = index
+  }
+  return found
+}
 
 const translation = computed(() => (
   mode.value === 'line' ? playhead.value.frame?.translation?.trim() || '' : ''
@@ -302,64 +380,81 @@ function onWheel(event: WheelEvent): void {
   shiftBy(lineShift.value, translationShift.value, -delta)
 }
 
-/** How much of this token is filled, and how soft the moving edge is. */
-function tokenFill(head: LyricPlayhead, index: number): { fill: string, feather: string } {
-  if (!head.revealing || index < head.token)
-    return { fill: '100%', feather: '0px' }
-  if (index > head.token)
-    return { fill: '0%', feather: '0px' }
-  return { fill: `${Math.round(head.progress * 1000) / 10}%`, feather: '0.16em' }
-}
-
 /**
- * Write the sweep onto the tokens directly.
+ * Write the sweep and the swell onto the line.
  *
- * The gradient is the animation. Routing it through Vue stepped it, because
- * the playhead was only published a hundred times per token.
+ * The gradient is the animation. Routing it through Vue stepped it, because the
+ * playhead was only published a hundred times per token — and with the sweep
+ * expressed as one pixel position along the row, the whole line costs one style
+ * write per frame instead of one per token.
  */
 function applyLine(): void {
   const run = runOf(lineEl.value)
   if (!run || mode.value !== 'line') {
-    liveWord(null)
+    liveGlyph(null)
     return
   }
   const head = live
-  const nodes = run.querySelectorAll<HTMLElement>('.qp-lyrics-token')
-  nodes.forEach((node, index) => {
-    const next = tokenFill(head, index)
-    if (node.style.getPropertyValue('--fill') !== next.fill)
-      node.style.setProperty('--fill', next.fill)
-    if (node.style.getPropertyValue('--feather') !== next.feather)
-      node.style.setProperty('--feather', next.feather)
-  })
-  // The lit word is picked here rather than in its own pass: both read the same
-  // token list, and querying it twice per frame for a line that can be forty
-  // words long is the difference between a smooth sweep and a stuttering one.
-  liveWord(head.phase === 'revealing' && head.token >= 0 ? nodes[head.token] ?? null : null)
+  const sweep = sweepAt(head, run)
+  setVar(run, '--qp-sweep', `${Math.round((sweep ?? 0) * 4) / 4}px`)
+  liveGlyph(head.phase === 'revealing' ? glyphAt(sweep, run) : null)
 }
 
 /**
- * The word being sung, which swells a little as the voice reaches it.
+ * Write the sweep and the swell onto the line.
  *
- * Nothing is animated in JavaScript. One class moves from word to word, and the
- * motion is a CSS transition the compositor runs — which is the only reason this
- * can follow a fast line without stuttering, and the reason it looks like Apple
- * rather than like a karaoke bounce.
- *
- * The *timing* is the part that matters. Growing the new word quickly while the
- * previous one is let go slowly means two words are briefly enlarged at once,
- * and the one just sung trails behind the voice before settling. That overlap is
- * what reads as a hand-off; making both instant turns the line into a row of
- * blinking words, which is the effect this is trying not to be.
+ * The gradient is the animation. Routing it through Vue stepped it, because the
+ * playhead was only published a hundred times per token — and with the boundary
+ * expressed as one pixel position on the row, the whole line costs a single
+ * style write per frame however many glyphs it holds.
  */
-let liveWordEl: HTMLElement | null = null
-
-function liveWord(next: HTMLElement | null): void {
-  if (next === liveWordEl)
+function applyLine(): void {
+  const run = runOf(lineEl.value)
+  if (!run || mode.value !== 'line') {
+    liveGlyph(null)
     return
-  liveWordEl?.classList.remove('is-live')
+  }
+  const head = live
+  const sweep = sweepAt(head)
+  // Quarter-pixel rounding: the value is already damped by the playhead, and a
+  // sub-pixel difference is invisible while still dirtying the style each frame.
+  setVar(run, '--qp-sweep', `${Math.round(sweep * 4) / 4}px`)
+  liveGlyph(head.phase === 'revealing' ? glyphNodeAt(run, glyphIndexAt(sweep)) : null)
+}
+
+/** The nth glyph in the row, by the order it paints. */
+function glyphNodeAt(run: HTMLElement, index: number): HTMLElement | null {
+  if (index < 0)
+    return null
+  return run.querySelectorAll<HTMLElement>('.qp-lyrics-glyph')[index] ?? null
+}
+
+/**
+ * The glyph the voice is on, which swells a little as the sweep reaches it.
+ *
+ * Nothing is animated in JavaScript. One class moves from glyph to glyph, and
+ * the motion is a CSS transition the compositor runs — which is the only reason
+ * this can follow a fast line without stuttering, and the reason it looks like
+ * Apple rather than like a karaoke bounce.
+ *
+ * The *timing* is the part that matters. Growing the new glyph quickly while the
+ * previous one is let go slowly means two are briefly enlarged at once, and the
+ * one just sung trails behind the voice before settling. That overlap is what
+ * reads as a hand-off across the row; making both instant turns the line into a
+ * row of blinking letters, which is the effect this is trying not to be.
+ *
+ * Because the target is picked by pixel rather than by count, the hand-off is
+ * already language-neutral: a wide Han character holds the swell for its own
+ * width, a narrow `i` lets go of it almost at once.
+ */
+let liveGlyphEl: HTMLElement | null = null
+
+function liveGlyph(next: HTMLElement | null): void {
+  if (next === liveGlyphEl)
+    return
+  liveGlyphEl?.classList.remove('is-live')
   next?.classList.add('is-live')
-  liveWordEl = next
+  liveGlyphEl = next
 }
 
 /**
@@ -585,6 +680,14 @@ function stepFont(direction: -1 | 1): void {
     return
   fontSize.value = next
   window.quickplay?.lyrics.setFont(next)
+  // Every glyph offset is a layout measurement, so they all change with the type
+  // size. Re-measuring after the patch is the same point the line change does
+  // it, and cheaper than watching the row for the rest of the track's life.
+  void nextTick(() => {
+    const run = runOf(lineEl.value)
+    if (run)
+      layoutGlyphs(run)
+  })
 }
 
 function setLocked(next: boolean): void {
@@ -664,6 +767,11 @@ watch(frameIndex, () => {
     translationShift.value = translationTarget
     placeShift(lineEl.value, shiftTarget)
     placeShift(translationEl.value, translationTarget)
+    // The glyph offsets are measured once, after the new line is on screen: the
+    // sweep reads them every frame, but they only change when the words do.
+    const run = runOf(lineEl.value)
+    if (run)
+      layoutGlyphs(run)
     applyLine()
   })
 })
@@ -815,7 +923,13 @@ onScopeDispose(() => {
                       :key="`${frameIndex}-${index}`"
                       class="qp-lyrics-token"
                       :class="hasGap(index) ? 'has-gap' : ''"
-                    >{{ token.text }}</span>
+                    >
+                      <span
+                        v-for="(glyph, place) in glyphs[index]"
+                        :key="`${frameIndex}-${index}-${place}`"
+                        class="qp-lyrics-glyph"
+                      >{{ glyph.text }}</span>
+                    </span>
                   </span>
                 </p>
                 <p v-if="translation" ref="translationEl" class="qp-lyrics-translation">
