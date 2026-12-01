@@ -14,7 +14,6 @@ import {
   QQMUSIC_CANCEL,
   QQMUSIC_CACHED_STATUS,
   QQMUSIC_HIGHLIGHT,
-  QQMUSIC_LYRIC,
   QQMUSIC_PLAY,
   QQMUSIC_POLL,
   QQMUSIC_QUALITIES,
@@ -23,6 +22,7 @@ import {
   QQMUSIC_START,
 } from './contract.js'
 import { resolveHighlight, resolveLyric, resolvePlayback, resolveQualities } from './play.js'
+import { registerLyricProvider } from '../lyric/registry.js'
 import { cancelLogin, pollLogin, startLogin } from './session.js'
 import { cachedStatus, clearSaved, publicStatus } from './store.js'
 
@@ -37,6 +37,10 @@ export function installQQMusic(): void {
   if (installed)
     return
   installed = true
+
+  // Lyrics go through the provider-neutral registry, so the overlay asks for a
+  // sheet by provider id and this module only has to say how QQ answers one.
+  registerLyricProvider('qqmusic', resolveLyric)
 
   // The last answer, without a network call. Lets the settings row paint before
   // the round trip finishes.
@@ -55,11 +59,6 @@ export function installQQMusic(): void {
     if (typeof rawId !== 'string' || rawId.length === 0 || rawId.length > 128)
       return null
     return resolveQualities(rawId)
-  })
-  ipcMain.handle(QQMUSIC_LYRIC, async (_event, rawId: unknown) => {
-    if (typeof rawId !== 'string' || rawId.length === 0 || rawId.length > 128)
-      return null
-    return resolveLyric(rawId)
   })
   ipcMain.handle(QQMUSIC_HIGHLIGHT, async (_event, rawId: unknown) => {
     if (typeof rawId !== 'string' || rawId.length === 0 || rawId.length > 128)

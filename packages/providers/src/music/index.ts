@@ -55,6 +55,30 @@ export { providerIds } from './model'
 export { chorusFromLyrics } from './highlight'
 export type { ChorusOptions, HighlightPoint, HighlightSource, TimedTextLine } from './highlight'
 export {
+  emptyLyricSheet,
+  hasWordTimings,
+  isWordTimed,
+  lineSpanReader,
+  lrcReader,
+  pairTranslations,
+  parseLrc,
+  parseSheetBody,
+  READER_RANK,
+  readSheet,
+  unwrapBody,
+  usableGloss,
+  usableLines,
+} from './lyric'
+export type {
+  GlossLine,
+  LyricSheet,
+  ReadOptions,
+  ReadResult,
+  SheetLine,
+  SheetReader,
+  TimedText,
+} from './lyric'
+export {
   compareMembership,
   DEFAULT_MEMBERSHIP,
   isMembership,

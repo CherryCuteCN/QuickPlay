@@ -51,11 +51,12 @@ export interface LyricSourceWord {
 }
 
 /**
- * One timed line, as the providers hand it over.
+ * One timed line, as it crosses into the timing model.
  *
- * Deliberately structural rather than importing the providers package, so the
- * lyrics layer keeps its own vocabulary and stays testable on its own. Every
- * provider's `LyricLine` satisfies this shape.
+ * Structural on purpose — it names only the fields the planner reads — but the
+ * neutral sheet every provider now answers with (`LyricLine` in
+ * `@quickplay/providers`) satisfies it exactly, so no adapter stands between the
+ * reader and the view.
  *
  * `words` is the difference between two plans. When a provider ships the
  * performance — QQ's word-timed sheet does — the reveal replays it, and nothing

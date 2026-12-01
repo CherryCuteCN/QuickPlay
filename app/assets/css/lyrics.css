@@ -42,6 +42,18 @@ html.qp-glass .qp-lyrics-body {
   initial-value: rgb(250, 250, 252);
 }
 
+/* The one value the voice drives, written by the page on animation frames.
+ *
+ * Registered so it is parsed once as a number: an unregistered custom property
+ * is re-tokenised at every use, which matters here because it is read inside
+ * `rgb()` — the one place a stray token silently voids the whole declaration
+ * instead of falling back to the initial value. */
+@property --qp-glow {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
 html.qp-glass {
   color-scheme: light;
   --qp-lyric-sung: rgb(250 250 252);
@@ -269,24 +281,41 @@ html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
    the hero, which wraps every row: a `text-shadow` on a token painted through
    `background-clip: text` shows up as a solid copy of the glyph behind the
    gradient, and a filter on the line itself would be cut off by the row's own
-   horizontal clip. */
+   horizontal clip.
+
+   The second shadow is the bloom the line carries while it is being sung:
+   `--qp-glow` is written by the page off the song's clock, so the light rises
+   and falls over a few seconds instead of on every word. A blurred drop-shadow
+   of a transparent-fill glyph is the honest way to glow text painted by a
+   background gradient — its alpha is the glyph shape, not a stand-in for it. */
 .qp-lyrics-hero {
   position: relative;
   margin: 0;
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%));
+  filter:
+    drop-shadow(0 1px 2px rgb(0 0 0 / 45%))
+    drop-shadow(0 0 0.3em rgb(255 255 255 / var(--qp-glow, 0)));
+  /* Only the breath writes this, and it is written every frame, so the browser
+     is told once that it will move rather than re-deciding each time. */
+  will-change: translate;
 }
 
 .qp-lyrics-block {
   width: 100%;
+  /* The line-change animation scales the block, and this is where that swell
+     should grow from: slightly below the middle, so the words appear to rise
+     into place instead of ballooning around their own centre. */
+  transform-origin: 50% 62%;
 }
 
 /* The new line rises into the one that is leaving. Travel stays inside the
-   card: the window is exactly the card, and a 3D transform blurs the type on
-   a clear window, so this is a flat translate. */
+   card: the window is exactly the card, and a 3D transform blurs the type on a
+   clear window. The scale is gentle — 0.97 to 1 reads as arriving, 0.9 reads as
+   a zoom, and the line-change happens often enough that the bigger move starts
+   to feel nervous. */
 .qp-lyrics-swap-enter-active {
   transition:
-    opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+    opacity 0.46s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .qp-lyrics-swap-leave-active {
@@ -302,12 +331,12 @@ html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
 
 .qp-lyrics-swap-enter-from {
   opacity: 0;
-  transform: translateY(0.28em);
+  transform: translateY(0.22em) scale(0.965);
 }
 
 .qp-lyrics-swap-leave-to {
   opacity: 0;
-  transform: translateY(-0.32em);
+  transform: translateY(-0.26em) scale(0.985);
 }
 
 .qp-lyrics-line {
@@ -347,17 +376,26 @@ html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
 .qp-lyrics-token {
   --fill: 0%;
   --feather: 0px;
-  /* A `background-clip: text` fill is only painted inside the inline box's own
-     background area, and for a run of text that area is the font's
-     ascent-to-descent box — not the line box. This face descends further than
-     its own metrics admit: `g`, `j`, `p`, `q`, `y` reach -0.23em against a
-     -0.15em descent, so the tail of every one of them fell outside the
-     gradient's paint box and was never drawn. That reads as a line box that is
-     too short even though the card has room to spare.
-     Vertical padding on an inline box does not move the line box, so the words
-     stay where they were; it only gives the gradient somewhere to reach. It
-     stays inside the 0.16em the row itself clips at. */
+  /* An inline box cannot be transformed, so the token is made an inline-block to
+     give the sung word a scale to grow from. The metrics keep the line exactly
+     where it was: an inline-block with a negative block margin equal to its block
+     padding occupies the same line box as the inline box it replaced.
+
+     That block padding is also what the gradient needs. A `background-clip: text`
+     fill is only painted inside the inline box's own background area, and for a
+     run of text that area is the font's ascent-to-descent box — not the line
+     box. This face descends further than its own metrics admit: `g`, `j`, `p`,
+     `q`, `y` reach -0.23em against a -0.15em descent, so the tail of every one
+     of them fell outside the gradient's paint box and was never drawn. That read
+     as a line box that was too short even though the card had room to spare.
+     Vertical padding does not move the line box, so the words stay put; it only
+     gives the gradient somewhere to reach. It stays inside the 0.16em the row
+     itself clips at. */
+  display: inline-block;
   padding-block: 0.16em;
+  margin-block: -0.16em;
+  transform-origin: 50% 76%;
+  transition: transform 0.46s cubic-bezier(0.22, 1, 0.36, 1);
   background-image: linear-gradient(
     90deg,
     var(--qp-lyric-sung) calc(var(--fill) - var(--feather)),
@@ -367,6 +405,20 @@ html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
   background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
+}
+
+/* The word the voice is on, and — because the two transitions differ in length —
+   also the word it has just left, still on its way back down.
+ *
+ * The overlap is the whole trick. Growing in 0.3s and letting go in 0.44s means
+ * the incoming word is already rising while the outgoing one is still relaxing,
+ * so for a moment two words are enlarged and the eye reads a wave travelling
+ * along the line rather than a single word blinking on and off. That is the
+ * difference between this and a karaoke bounce — and it is gentler than it
+ * sounds: 7% is barely a hair at lyric size. */
+.qp-lyrics-token.is-live {
+  transform: scale(1.07);
+  transition-duration: 0.3s;
 }
 
 .qp-lyrics-translation {
@@ -407,9 +459,16 @@ html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
   .qp-lyrics-card,
   .qp-lyrics-bar,
   .qp-lyrics-unlock,
+  .qp-lyrics-token,
   .qp-lyrics-swap-enter-active,
   .qp-lyrics-swap-leave-active {
     transition: none;
+  }
+
+  /* A reduced-motion listener gets no swell on the sung word. The gradient sweep
+     still marks where the voice is, so nothing is lost but the movement. */
+  .qp-lyrics-token.is-live {
+    transform: none;
   }
 }
 

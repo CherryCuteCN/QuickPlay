@@ -3,7 +3,6 @@ import {
   QQMUSIC_CACHED_STATUS,
   QQMUSIC_CANCEL,
   QQMUSIC_HIGHLIGHT,
-  QQMUSIC_LYRIC,
   QQMUSIC_PLAY,
   QQMUSIC_POLL,
   QQMUSIC_QUALITIES,
@@ -12,7 +11,6 @@ import {
   QQMUSIC_START,
   type QQMusicAuthStatus,
   type QQMusicHighlight,
-  type QQMusicLyricSheet,
   type QQMusicPlayback,
   type QQMusicPollResult,
   type QQMusicQrImage,
@@ -31,8 +29,6 @@ export function installQQMusicPreload(): {
   revoke: () => Promise<void>
   qualities: (songId: string) => Promise<QQMusicQualityMenu | null>
   highlight: (songId: string) => Promise<QQMusicHighlight | null>
-  /** Timed lines for one song. Null when the lookup failed; empty lines when it has no words. */
-  lyric: (songId: string) => Promise<QQMusicLyricSheet | null>
   play: (songId: string, quality?: QualityRequest) => Promise<QQMusicPlayback | null>
 } {
   return {
@@ -59,9 +55,6 @@ export function installQQMusicPreload(): {
     },
     highlight(songId: string): Promise<QQMusicHighlight | null> {
       return ipcRenderer.invoke(QQMUSIC_HIGHLIGHT, songId)
-    },
-    lyric(songId: string): Promise<QQMusicLyricSheet | null> {
-      return ipcRenderer.invoke(QQMUSIC_LYRIC, songId)
     },
     play(songId: string, quality: QualityRequest = 'auto'): Promise<QQMusicPlayback | null> {
       return ipcRenderer.invoke(QQMUSIC_PLAY, songId, quality)

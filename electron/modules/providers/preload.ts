@@ -1,7 +1,13 @@
+import { installLyricPreload } from './lyric/preload.js'
 import { installQQMusicPreload } from './qqmusic/preload.js'
 
 export function installProvidersPreload() {
   return {
     qqmusic: installQQMusicPreload(),
   }
+}
+
+/** The provider-neutral surface, mounted next to the per-provider ones. */
+export function installLyricBridgePreload() {
+  return installLyricPreload()
 }

@@ -1,8 +1,9 @@
 import type { ThemePreference } from './modules/chrome/contract.js'
 import type { MediaCommandEvent, MediaState } from './modules/media/contract.js'
-import type { QQMusicAuthStatus, QQMusicHighlight, QQMusicLyricSheet, QQMusicPlayback, QQMusicPollResult, QQMusicQrImage, QQMusicQualityMenu, QualityRequest } from './modules/providers/qqmusic/contract.js'
+import type { QQMusicAuthStatus, QQMusicHighlight, QQMusicPlayback, QQMusicPollResult, QQMusicQrImage, QQMusicQualityMenu, QualityRequest } from './modules/providers/qqmusic/contract.js'
 
 import type { DesktopShell } from './modules/shell/contract.js'
+import type { LyricSheet } from '@quickplay/providers'
 import type { LyricClock, LyricWindowState } from '../shared/lyrics.js'
 import type { PlayPayload } from '../shared/player.js'
 import type { SearchPage, SearchRequest } from '../shared/search.js'
@@ -40,11 +41,19 @@ export interface QuickPlayDesktop {
       qualities: (songId: string) => Promise<QQMusicQualityMenu | null>
       /** The chorus start of one song; null when the platform declares none. */
       highlight: (songId: string) => Promise<QQMusicHighlight | null>
-      /** Timed lyric lines. Null when the lookup failed; empty lines when the song has no words. */
-      lyric: (songId: string) => Promise<QQMusicLyricSheet | null>
       /** Resolves a time-limited stream url plus the cover the OS panel needs. */
       play: (songId: string, quality?: QualityRequest) => Promise<QQMusicPlayback | null>
     }
+  }
+  lyric: {
+    /**
+     * The lyric sheet for one song, whichever provider it belongs to.
+     *
+     * Null means the lookup failed; a sheet with no lines means the track has no
+     * words. The overlay reads the second as "nothing to sing" and keeps its
+     * state, so the two must not be conflated.
+     */
+    sheet: (provider: string, songId: string) => Promise<LyricSheet | null>
   }
   shortcuts: {
     list: () => Promise<ShortcutState>

@@ -118,7 +118,7 @@ async function song(client: QQMusicClient, id: string): Promise<Song | null> {
 }
 
 async function lyric(client: QQMusicClient, id: string): Promise<Lyric> {
-  return mapLyric(id, await client.getLyric(id))
+  return mapLyric(await client.getLyric(id))
 }
 
 /**
@@ -264,16 +264,16 @@ function mapAlbumRef(id: string, name: string): AlbumRef {
 }
 
 /**
- * One line of the provider's sheet in the neutral shape.
+ * The provider's sheet in the catalogue's own shape.
  *
- * The word list is passed through when there is one, and left absent when there
- * is not — the difference between "the platform timed this line" and "we have a
- * start and nothing else" is the entire reason the overlay plans two ways.
+ * Both are the neutral lyric line now — the reader already answers in the shape
+ * the view draws — but `Lyric` carries the catalog identity a caller may not
+ * have kept, so the fields are copied across explicitly rather than spread.
  */
-function mapLyric(songId: string, lyric: QQMusicLyric): Lyric {
+function mapLyric(lyric: QQMusicLyric): Lyric {
   return {
     provider: PROVIDER,
-    songId,
+    songId: lyric.songId,
     lines: lyric.lines.map(line => ({
       time: line.time,
       text: line.text,

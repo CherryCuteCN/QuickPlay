@@ -18,13 +18,12 @@ function song(file: Record<string, unknown> = {}) {
   return normalizeSong({ mid: 'song1', name: '晴天', interval: 269, file })
 }
 
-/** A lyric body with the same shape the API returns after alignment. */
+/** A lyric sheet with the same shape the reader returns. */
 function lyric(...lines: Array<[number, string]>): QQMusicLyric {
   return {
-    lyricBase64: null,
-    translationBase64: null,
-    lyric: null,
-    translation: null,
+    provider: 'qqmusic',
+    songId: 'song1',
+    format: 'lrc',
     wordTimed: false,
     lines: lines.map(([time, text]) => ({
       time,

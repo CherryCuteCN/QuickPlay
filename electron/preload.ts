@@ -3,7 +3,7 @@ import { installChromePreload } from './modules/chrome/preload.js'
 import { installMediaPreload } from './modules/media/preload.js'
 import { installLyricsPreload } from './modules/lyrics/preload.js'
 import { installPlayerPreload } from './modules/player/preload.js'
-import { installProvidersPreload } from './modules/providers/preload.js'
+import { installProvidersPreload, installLyricBridgePreload } from './modules/providers/preload.js'
 import { installShellPreload } from './modules/shell/preload.js'
 import { installSearchPreload } from './modules/search/preload.js'
 import { installShortcutsPreload } from './modules/shortcuts/preload.js'
@@ -25,6 +25,7 @@ const api = {
   onThemeChanged: chrome.onThemeChanged,
   media: installMediaPreload(),
   providers: installProvidersPreload(),
+  lyric: installLyricBridgePreload(),
   shortcuts: installShortcutsPreload(),
   search: installSearchPreload(),
   player: installPlayerPreload(),

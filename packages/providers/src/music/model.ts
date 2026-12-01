@@ -9,6 +9,7 @@ import type { AccountStatus } from './account'
 import type { Membership } from './membership'
 import type { HighlightPoint } from './highlight'
 import type { AudioQuality, QualityOffer, QualityRequest, QualityShortfall } from './quality'
+import type { LyricLine, LyricSheet, LyricWord } from './lyric'
 
 export const providerIds = ['qqmusic'] as const
 
@@ -64,41 +65,20 @@ export interface Song {
   highlight: HighlightPoint | null
 }
 
-export interface LyricLine {
-  /** Start time in seconds. */
-  time: number
-  text: string
-  translation: string | null
-  /**
-   * End time in seconds, when the platform timed the line itself.
-   *
-   * Null on a line-timed sheet: the platform said when the line starts and
-   * nothing else. The lyric view distinguishes that from a line it merely has no
-   * duration for, and plans its own length instead of drawing a zero-length one.
-   */
-  end?: number | null
-  /**
-   * Word-level timings, in order, when the platform shipped them.
-   *
-   * This is the difference between replaying a performance and estimating one.
-   * A view that receives words lights each one at its own timestamp; a view that
-   * receives none plans the line from its text and the track's own tempo.
-   */
-  words?: LyricWord[]
-}
-
-/** One timed word, in seconds from the top of the track. */
-export interface LyricWord {
-  text: string
-  start: number
-  end: number
-}
-
+/**
+ * The catalog's lyric answer.
+ *
+ * The lines are the neutral `LyricLine` the shared reader produces — the same
+ * type a provider's own sheet uses — so nothing has to be reshaped between the
+ * catalog call and the view.
+ */
 export interface Lyric {
   provider: ProviderId
   songId: string
   lines: LyricLine[]
 }
+
+export type { LyricLine, LyricSheet, LyricWord }
 
 /**
  * The hook point of one song — where the chorus starts.

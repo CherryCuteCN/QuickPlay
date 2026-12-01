@@ -33,7 +33,8 @@ import {
   type QQMusicPlayOption,
   type QualityOffer,
 } from '@quickplay/providers'
-import type { QQMusicHighlight, QQMusicLyricSheet, QQMusicPlayback, QQMusicQualityMenu, QualityTierInfo } from './contract.js'
+import type { LyricSheet } from '@quickplay/providers'
+import type { QQMusicHighlight, QQMusicPlayback, QQMusicQualityMenu, QualityTierInfo } from './contract.js'
 import { savedCredential } from './store.js'
 
 let music: QQMusicClient | null = null
@@ -213,34 +214,14 @@ export async function availableQualities(songId: string): Promise<AudioQuality[]
  *
  * Empty `lines` is a real answer — an instrumental, or a song the platform
  * ships without words — and is distinct from null, which is a failed lookup.
- * The overlay plans the animation itself; this only crosses the process
- * boundary with the lines the provider already aligned.
+ * The sheet already arrives in the neutral shape the overlay plans from, so
+ * nothing is reshaped here: the reader that ranked the formats is the only place
+ * that knows what a QRC or an LRC body is.
  */
-export async function resolveLyric(songId: string): Promise<QQMusicLyricSheet | null> {
+export async function resolveLyric(songId: string): Promise<LyricSheet | null> {
   if (!/^[0-9A-Za-z]+$/.test(songId))
     return null
-  const lyric = await client().getLyric(songId).catch(() => null)
-  if (!lyric)
-    return null
-  const lines = lyric.lines.flatMap((line) => {
-    if (!Number.isFinite(line.time) || line.time < 0)
-      return []
-    const text = line.text.trim()
-    const translation = line.translation?.trim() || null
-    if (!text && !translation)
-      return []
-    return [{
-      time: line.time,
-      text,
-      translation,
-      end: line.end,
-      // Only timings the sheet actually made are passed on: a word with no
-      // duration still tells the view when to light it, which is more than a
-      // line start ever could.
-      words: line.words.map(word => ({ text: word.text, start: word.start, end: word.end })),
-    }]
-  })
-  return { songId, wordTimed: lyric.wordTimed, lines }
+  return await client().getLyric(songId).catch(() => null)
 }
 
 /**

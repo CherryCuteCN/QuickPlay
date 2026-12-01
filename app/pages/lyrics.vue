@@ -31,6 +31,7 @@ const duration = ref(0)
 
 const card = ref<HTMLElement | null>(null)
 const viewportEl = ref<HTMLElement | null>(null)
+const heroEl = ref<HTMLElement | null>(null)
 const lineEl = ref<HTMLElement | null>(null)
 const translationEl = ref<HTMLElement | null>(null)
 const dotsEl = ref<HTMLElement | null>(null)
@@ -99,6 +100,15 @@ const songName = computed(() => clock.value?.name || t('lyrics.title'))
 let ticket = 0
 let painted = ''
 let frame = 0
+/**
+ * The playhead in seconds, written by `paint` each frame.
+ *
+ * The bloom needs a continuous time, and re-deriving it inside the tick would
+ * mean calling `currentSeconds` twice per frame from two different `Date.now()`
+ * reads — two slightly different instants feeding the fill and the glow, which
+ * is exactly the kind of sub-frame drift this file already avoids elsewhere.
+ */
+let now = 0
 let dotsTween: gsap.core.Tween | undefined
 let leaving = false
 /** Where the auto-follow wants the two rows. A drag writes these directly. */
@@ -145,7 +155,16 @@ function contentShift(content: number, view: number, anchor: number): number {
   return Math.min(0, Math.max(min, view * PAN_ANCHOR - anchor))
 }
 
-/** The sung point, measured along the row rather than the card. */
+/**
+ * The sung point, measured along the row rather than the card.
+ *
+ * Layout metrics, not client rects: the breath floats the hero and the line
+ * change scales the block it sits in, and a rect is measured *through* those
+ * transforms — the follow would then chase a point that drifts a couple of
+ * pixels on every breath. `offsetLeft`/`offsetWidth` are layout and ignore
+ * transforms entirely. Every node here shares the hero as its offset parent, so
+ * the two are comparable.
+ */
 function sungAnchor(run: HTMLElement): number {
   const head = live
   if (head.token < 0)
@@ -154,9 +173,7 @@ function sungAnchor(run: HTMLElement): number {
   if (!(token instanceof HTMLElement))
     return 0
   const into = head.revealing ? head.progress : 1
-  const runBox = run.getBoundingClientRect()
-  const tokenBox = token.getBoundingClientRect()
-  return tokenBox.left - runBox.left + tokenBox.width * into
+  return token.offsetLeft - run.offsetLeft + token.offsetWidth * into
 }
 
 /**
@@ -300,21 +317,177 @@ function tokenFill(head: LyricPlayhead, index: number): { fill: string, feather:
  * The gradient is the animation. Routing it through Vue stepped it, because
  * the playhead was only published a hundred times per token.
  */
-function applyFill(): void {
+function applyLine(): void {
   const run = runOf(lineEl.value)
-  if (!run || mode.value !== 'line')
+  if (!run || mode.value !== 'line') {
+    liveWord(null)
     return
+  }
   const head = live
-  const nodes = run.querySelectorAll('.qp-lyrics-token')
+  const nodes = run.querySelectorAll<HTMLElement>('.qp-lyrics-token')
   nodes.forEach((node, index) => {
-    if (!(node instanceof HTMLElement))
-      return
     const next = tokenFill(head, index)
     if (node.style.getPropertyValue('--fill') !== next.fill)
       node.style.setProperty('--fill', next.fill)
     if (node.style.getPropertyValue('--feather') !== next.feather)
       node.style.setProperty('--feather', next.feather)
   })
+  // The lit word is picked here rather than in its own pass: both read the same
+  // token list, and querying it twice per frame for a line that can be forty
+  // words long is the difference between a smooth sweep and a stuttering one.
+  liveWord(head.phase === 'revealing' && head.token >= 0 ? nodes[head.token] ?? null : null)
+}
+
+/**
+ * The word being sung, which swells a little as the voice reaches it.
+ *
+ * Nothing is animated in JavaScript. One class moves from word to word, and the
+ * motion is a CSS transition the compositor runs — which is the only reason this
+ * can follow a fast line without stuttering, and the reason it looks like Apple
+ * rather than like a karaoke bounce.
+ *
+ * The *timing* is the part that matters. Growing the new word quickly while the
+ * previous one is let go slowly means two words are briefly enlarged at once,
+ * and the one just sung trails behind the voice before settling. That overlap is
+ * what reads as a hand-off; making both instant turns the line into a row of
+ * blinking words, which is the effect this is trying not to be.
+ */
+let liveWordEl: HTMLElement | null = null
+
+function liveWord(next: HTMLElement | null): void {
+  if (next === liveWordEl)
+    return
+  liveWordEl?.classList.remove('is-live')
+  next?.classList.add('is-live')
+  liveWordEl = next
+}
+
+/**
+ * What the line looks like at this instant of the voice, 0..1 each.
+ *
+ * Apple's lyric view never leaves the current line flat, but it is never busy
+ * either: the words do the moving, and the whole line only *breathes* under
+ * them — a slow rise and fall, far slower than the syllables going by.
+ *
+ * That slowness is the whole design. Driving the bloom from each token's
+ * progress looks right on a ballad and strobes on anything faster: a chorus
+ * lands two words a second, and a pulse per word becomes a flicker at exactly
+ * the frequency the eye is most sensitive to. So the breath runs off the
+ * song's clock instead, at a period of a few seconds, and stays legible at any
+ * tempo because it never resets when a word lands.
+ *
+ * The two numbers are kept apart rather than derived from one another: the
+ * travel is a transform that should go back to zero when the line settles, and
+ * the light should not.
+ */
+interface Breath {
+  /** How much of the white bloom is on, 0..1. */
+  glow: number
+  /** How far the line is floating above its own baseline, 0..1. */
+  lift: number
+}
+
+/**
+ * One breath, in seconds.
+ *
+ * Slow on purpose — 3.6s is about two relaxed breaths a lyric line, and it is
+ * far enough from any singing tempo that it reads as the card being alive
+ * rather than as the card reacting to a beat.
+ */
+const BREATH_PERIOD = 3.6
+const NO_BREATH: Breath = { glow: 0, lift: 0 }
+
+function breath(head: LyricPlayhead, seconds: number): Breath {
+  if (!head.frame)
+    return NO_BREATH
+  // A cosine on the song's own clock, not on the line's. Tying it to the line
+  // would restart the breath at every line change — the line would jump to the
+  // bottom of a new cycle the moment it appears, which reads as a hiccup right
+  // where the listener is looking. One continuous wave across the whole track
+  // means the card simply keeps breathing while its words change.
+  const wave = 0.5 - 0.5 * Math.cos((seconds / BREATH_PERIOD) * Math.PI * 2)
+  if (head.phase === 'revealing')
+    return { glow: 0.36 + 0.3 * wave, lift: wave }
+  if (head.phase === 'holding') {
+    // The words are done and the band is holding the note. The breath does not
+    // stop — a line that freezes the instant it finishes looks switched off —
+    // it just gets quieter and shorter, so the finished line sits there calmly
+    // while the card is still alive under it.
+    return { glow: 0.3 + 0.16 * wave, lift: wave * 0.45 }
+  }
+  return NO_BREATH
+}
+
+/**
+ * Both values as last written, so a filter or a translate is only rewritten when
+ * the number actually moved. `-1` forces the first write.
+ */
+let glowNow = -1
+let liftNow = -1
+
+function applyBeat(): void {
+  const hero = heroEl.value
+  if (!hero)
+    return
+  const active = mode.value === 'line' && !motionReduced()
+  const want = active ? breath(live, now) : NO_BREATH
+  // First frame: start where the voice is instead of riding up from a stand-in.
+  if (glowNow < 0) {
+    glowNow = want.glow
+    liftNow = want.lift
+  }
+  // Damped, but on a short time constant — it only smooths the seam where a
+  // line arrives or leaves, it does not shape the wave, because the wave is
+  // already a slow cosine that the eye reads as breathing. Damping the wave
+  // itself is what turns a rise and fall into a lag.
+  glowNow += (want.glow - glowNow) * 0.12
+  liftNow += (want.lift - liftNow) * 0.12
+  if (Math.abs(want.glow - glowNow) < 0.003)
+    glowNow = want.glow
+  if (Math.abs(want.lift - liftNow) < 0.003)
+    liftNow = want.lift
+
+  // Travel, not scale: the line floats on its baseline by a hair. Scaling type
+  // resamples the glyphs and softens them on every breath, and this runs for as
+  // long as the line is on screen — the one thing that must not happen is the
+  // letterforms being redrawn slightly differently twice a second. The
+  // independent `translate` property is used rather than `transform` so it
+  // cannot collide with the line-change animation the transition owns.
+  //
+  // The travel is sub-pixel at the small end of the type range on purpose: a
+  // lyric card that visibly bobs is distracting, while one that has to be
+  // caught out of the corner of the eye reads as alive.
+  const float = liftNow > 0.004 ? `0 ${(-0.055 * liftNow).toFixed(4)}em` : ''
+  if (hero.style.translate !== float)
+    hero.style.translate = float
+
+  writeGlow(hero, glowNow * 0.38)
+}
+
+/**
+ * The bloom's alpha as last written, in 1/64ths.
+ *
+ * A filter rebuilds its layer whenever it changes, so the value is quantised —
+ * but finely: 64ths of the peak is about a 1% alpha step, which lands below what
+ * the eye can resolve on an edge this soft while still collapsing the sixty
+ * writes a second down to a handful. `-1` forces the first write.
+ */
+let glowStep = -1
+
+function writeGlow(hero: HTMLElement, alpha: number): void {
+  const step = Math.round(alpha * 64)
+  if (step === glowStep)
+    return
+  glowStep = step
+  // Written as the alpha it will be used as. A `calc()` inside a colour's alpha
+  // is where a browser that does not parse it drops the whole declaration, and
+  // the legibility shadow lives in the same `filter` list.
+  setVar(hero, '--qp-glow', (step / 64).toFixed(3))
+}
+
+function setVar(el: HTMLElement, name: string, value: string): void {
+  if (el.style.getPropertyValue(name) !== value)
+    el.style.setProperty(name, value)
 }
 
 function currentSeconds(sample: LyricClock): number {
@@ -335,7 +508,8 @@ function paint(): void {
   const sample = clock.value
   if (!sample || status.value !== 'ready')
     return
-  const next = timeline.value.stateAt(currentSeconds(sample))
+  now = currentSeconds(sample)
+  const next = timeline.value.stateAt(now)
   live = next
   const sign = structural(next)
   if (sign === painted)
@@ -348,20 +522,18 @@ function tick(): void {
   paint()
   measure()
   easeShift()
-  applyFill()
+  applyLine()
+  applyBeat()
   frame = requestAnimationFrame(tick)
 }
 
 async function loadSheet(sample: LyricClock): Promise<void> {
   const current = ++ticket
-  if (sample.provider !== 'qqmusic') {
-    lines.value = []
-    status.value = 'empty'
-    return
-  }
   status.value = 'loading'
-  const fetchLyric = window.quickplay?.providers.qqmusic.lyric
-  const sheet = fetchLyric ? await fetchLyric(sample.id).catch(() => null) : null
+  // Asked by provider id rather than through a per-platform bridge: the overlay
+  // knows which song is playing, and nothing about which platform serves it.
+  const fetchSheet = window.quickplay?.lyric?.sheet
+  const sheet = fetchSheet ? await fetchSheet(sample.provider, sample.id).catch(() => null) : null
   if (current !== ticket)
     return
   if (!clock.value || clock.value.id !== sample.id || clock.value.provider !== sample.provider)
@@ -371,15 +543,7 @@ async function loadSheet(sample: LyricClock): Promise<void> {
     status.value = 'failed'
     return
   }
-  lines.value = sheet.lines.map(line => ({
-    time: line.time,
-    text: line.text,
-    translation: line.translation,
-    // Passed through rather than flattened away: a word-timed sheet is what lets
-    // the reveal replay the performance instead of estimating it from the text.
-    end: line.end,
-    words: line.words,
-  }))
+  lines.value = sheet.lines
   status.value = lines.value.length === 0 ? 'empty' : 'ready'
   painted = ''
   paint()
@@ -500,7 +664,7 @@ watch(frameIndex, () => {
     translationShift.value = translationTarget
     placeShift(lineEl.value, shiftTarget)
     placeShift(translationEl.value, translationTarget)
-    applyFill()
+    applyLine()
   })
 })
 
@@ -637,7 +801,7 @@ onScopeDispose(() => {
           @pointercancel="onPanUp"
           @wheel="onWheel"
         >
-          <div class="qp-lyrics-hero">
+          <div ref="heroEl" class="qp-lyrics-hero">
             <Transition name="qp-lyrics-swap">
               <div
                 v-if="mode === 'line'"

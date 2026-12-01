@@ -8,21 +8,12 @@
  * line starts alone.
  */
 
+import {emptyLyricSheet} from '../../music/lyric'
 import {cgi, type QQRequestContext} from '../http'
 import type {QQMusicLyric, QQMusicPlayQuality, QQMusicSong} from '../types'
 import {asArray, asObject, asString} from '../util'
 import {readLyric} from '../lyric'
 import {normalizeSizes, normalizeSong} from './normalize'
-
-const EMPTY_LYRIC: QQMusicLyric = {
-  lyricBase64: null,
-  translationBase64: null,
-  lyric: null,
-  translation: null,
-  wordTimed: false,
-  lines: [],
-}
-
 /**
  * The audio files one track declares, from the endpoint that actually reports
  * the whole tier list.
@@ -71,8 +62,16 @@ export async function getSongInfo(ctx: QQRequestContext, songmid: string): Promi
   return normalizeSong(asObject(data.track_info))
 }
 
+/**
+ * The lyric sheet for one track.
+ *
+ * The endpoint answers whichever format it has for the track and `readLyric`
+ * ranks them, so a track with word timings is never drawn from line starts
+ * alone. Empty `lines` is a real answer — an instrumental — and is distinct from
+ * a failed lookup, which the caller sees as a thrown error.
+ */
 export async function getLyric(ctx: QQRequestContext, songmid: string): Promise<QQMusicLyric> {
-  if (!songmid) return EMPTY_LYRIC
+  if (!songmid) return emptyLyricSheet('qqmusic', songmid)
   const data = asObject(
     await cgi(ctx, {
       module: 'music.musichallSong.PlayLyricInfo',
@@ -99,5 +98,5 @@ export async function getLyric(ctx: QQRequestContext, songmid: string): Promise<
   // `crypt` is echoed back on every payload, so a platform that stops encrypting
   // does not turn every track into a failed decode.
   const encrypted = Number(data.crypt) === 1
-  return readLyric({lyric, translation, encrypted})
+  return readLyric(songmid, {lyric, translation, encrypted})
 }

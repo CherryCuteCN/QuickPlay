@@ -1,5 +1,5 @@
 /**
- * Reading a QRC sheet.
+ * Reading the `[start,duration]` word-timed sheet.
  *
  * The format writes a word's text *before* the timing token that describes it,
  * so the cases here are mostly about that order: a parser that reads tags first
@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { parseQrc, unwrapQrc } from '../../../packages/providers/src/qqmusic/lyric/qrc'
+import { parseSheetBody, unwrapBody } from '../../../../packages/providers/src/music/lyric/formats/span'
 
 /** The envelope the endpoint actually serves, trimmed to two lines. */
 const SHEET = `<?xml version="1.0" encoding="utf-8"?>
@@ -24,9 +24,9 @@ const SHEET = `<?xml version="1.0" encoding="utf-8"?>
 </LyricInfo>
 </QrcInfos>`
 
-describe('unwrapQrc', () => {
+describe('unwrapBody', () => {
   it('pulls the body out of the LyricContent attribute', () => {
-    const body = unwrapQrc(SHEET)
+    const body = unwrapBody(SHEET)
     expect(body.startsWith('[ti:晴天]')).toBe(true)
     expect(body).toContain('[1000,2000]Is')
     expect(body).not.toContain('<QrcInfos>')
@@ -35,22 +35,22 @@ describe('unwrapQrc', () => {
   it('decodes the entities an attribute forces on the body', () => {
     // The body lives inside an attribute, so a literal quote or ampersand in a
     // lyric arrives escaped. Leaving them escaped would print `&quot;` on screen.
-    const body = unwrapQrc('<Lyric_1 LyricContent="[0,10]&quot;Hi&quot; &amp; bye"/>')
+    const body = unwrapBody('<Lyric_1 LyricContent="[0,10]&quot;Hi&quot; &amp; bye"/>')
     expect(body).toBe('[0,10]"Hi" & bye')
   })
 
   it('passes a body that is already bare straight through', () => {
     // A cached or hand-written sheet may skip the envelope entirely.
-    expect(unwrapQrc('[0,10]Hi')).toBe('[0,10]Hi')
+    expect(unwrapBody('[0,10]Hi')).toBe('[0,10]Hi')
   })
 
   it('decodes a numeric entity', () => {
-    expect(unwrapQrc('<Lyric_1 LyricContent="[0,10]&#39;Hi&#x27;"/>')).toBe('[0,10]\'Hi\'')
+    expect(unwrapBody('<Lyric_1 LyricContent="[0,10]&#39;Hi&#x27;"/>')).toBe('[0,10]\'Hi\'')
   })
 })
 
-describe('parseQrc', () => {
-  const lines = parseQrc(SHEET)
+describe('parseSheetBody', () => {
+  const lines = parseSheetBody(SHEET)
 
   it('drops the header block and keeps only timed lines', () => {
     expect(lines).toHaveLength(2)
@@ -98,14 +98,14 @@ describe('parseQrc', () => {
 
   it('reads a word whose text contains a bracket', () => {
     // `(` is only a marker when digits follow it; a lyric can print one.
-    const [line] = parseQrc('[0,1000]((0,100)sad(100,100))(200,100)')
+    const [line] = parseSheetBody('[0,1000]((0,100)sad(100,100))(200,100)')
     expect(line!.words.map(word => word.text)).toEqual(['(', 'sad', ')'])
   })
 
   it('accepts a three-field timing marker', () => {
     // Some sheets carry a trailing field. Dropping the word over it would lose
     // a whole syllable, so the extra field is ignored instead.
-    const [line] = parseQrc('[0,1000]Hi(0,500,0)there(500,500,0)')
+    const [line] = parseSheetBody('[0,1000]Hi(0,500,0)there(500,500,0)')
     expect(line!.words.map(word => word.text)).toEqual(['Hi', 'there'])
     expect(line!.words[0]!.end).toBe(0.5)
   })
@@ -113,7 +113,7 @@ describe('parseQrc', () => {
   it('keeps a line that has a span but no words', () => {
     // A line-timed QRC still knows where the line ends, which is more than LRC
     // says — the word list is simply empty.
-    const [line] = parseQrc('[5000,1200]故事的小黄花')
+    const [line] = parseSheetBody('[5000,1200]故事的小黄花')
     expect(line!.start).toBe(5)
     expect(line!.end).toBeCloseTo(6.2, 5)
     expect(line!.text).toBe('故事的小黄花')
@@ -121,12 +121,12 @@ describe('parseQrc', () => {
   })
 
   it('orders a sheet that arrived out of order', () => {
-    const out = parseQrc('[5000,100]Second(5000,100)\n[1000,100]First(1000,100)')
+    const out = parseSheetBody('[5000,100]Second(5000,100)\n[1000,100]First(1000,100)')
     expect(out.map(line => line.text)).toEqual(['First', 'Second'])
   })
 
   it('answers with nothing for a body that has no timed lines', () => {
-    expect(parseQrc('[ti:Only a header]')).toEqual([])
-    expect(parseQrc('')).toEqual([])
+    expect(parseSheetBody('[ti:Only a header]')).toEqual([])
+    expect(parseSheetBody('')).toEqual([])
   })
 })

@@ -1,45 +1,21 @@
 /**
- * Reading QQ Music's word-timed lyric sheet.
+ * The line-and-word sheet: `[start,duration]text(start,duration)…`.
  *
- * LRC says when a line starts. QRC says when every word inside it does, which
- * is the difference between a lyric view that guesses a line's rhythm from its
- * text and one that shows the rhythm the singer actually used. The format is an
- * XML envelope whose only payload is one escaped attribute:
+ * This is the format QQ serves for tracks whose words it timed, and the same
+ * shape appears in KRC and several other platforms' exports. It says the most
+ * any sheet can: where the line starts and stops, and where every word inside it
+ * starts and stops.
  *
- * ```text
- * [ti:晴天]
- * [offset:0]
- * [0,2250]晴(0,160)天(160,160) (320,160)-(480,160) (640,160)周(800,160)…
- * ```
- *
- * Each line opens with `[start,duration]` in milliseconds, and each word is
- * *followed* by its own `(start,duration)` — the text precedes the timing that
- * describes it, which is the one thing a naive left-to-right parse gets wrong.
- * A word's span is its own duration, not the space up to the next token: the
- * sheet is telling us the singer paused, and that pause is the animation.
- *
- * This module only reads. Ranking the sources — QRC when a track has it, LRC
- * when it does not — is the caller's job, since only the caller knows what else
- * it fetched.
+ * Two things make it worth a reader of its own rather than a regex on top of the
+ * view. It arrives wrapped in an XML envelope whose payload is one escaped
+ * attribute, and it writes a word's *text before* the timing token that
+ * describes it — so a left-to-right parse that reads tags first loses a word on
+ * every line, and one that splits on whitespace loses the spaces the sheet
+ * deliberately attaches to the end of a word.
  */
 
-/** One timed word, in seconds from the top of the track. */
-export interface QrcWord {
-  text: string
-  /** When the word begins to be sung. */
-  start: number
-  /** When it stops. Equal to `start` when the sheet gives no duration. */
-  end: number
-}
-
-/** One line of a timed sheet, with the words inside it in order. */
-export interface QrcLine {
-  start: number
-  /** Line end from the sheet itself, or the last word's end when it has none. */
-  end: number
-  text: string
-  words: QrcWord[]
-}
+import type { LyricWord, SheetLine } from '../model'
+import { READER_RANK, type SheetReader } from '../read'
 
 /** `[ti:…]`, `[ar:…]`, `[offset:…]` and the rest of the header block. */
 const HEADER_TAG = /^\[[a-z]+:/i
@@ -84,33 +60,31 @@ function decodeEntities(value: string): string {
 }
 
 /**
- * The lyric body, whether or not it arrived wrapped in XML.
+ * The lyric body, whether or not it arrived wrapped in an XML envelope.
  *
- * The request asks for `crypt: 0` and gets LRC back, but the word-timed variant
- * is always delivered as XML with the body inside an attribute. Handing the raw
- * document to the line parser would leave the whole song on one line, so the
- * attribute is unwrapped first — and a body that is already bare is passed
- * through untouched, which keeps this usable for a cached or hand-written sheet.
+ * The body lives inside an attribute, so a bare body — a cached or hand-written
+ * sheet — is passed through untouched. Handing the raw document to the line
+ * parser would leave the whole song on one line.
  */
-export function unwrapQrc(source: string): string {
+export function unwrapBody(source: string): string {
   const match = LYRIC_CONTENT.exec(source)
   // The attribute value holds real newlines, which XML would normally fold.
   return decodeEntities(match ? match[1]! : source)
 }
 
 /**
- * Reads one lyric body into timed lines.
+ * Reads one body into timed lines.
  *
- * Header tags and blanks are dropped, and the remaining text of a line is
- * rebuilt from its words rather than from the raw token stream: the sheet
- * splits words in ways a reader would not ("Is " + "it "), and joining the
- * pieces is exactly what the display wants. A line with no words at all — an
- * interlude marker, a credits row with no timing — is kept as text with an
- * empty `words` list, because the sheet still asked for it to be shown.
+ * Header tags and blanks are dropped, and a line's text is rebuilt from its words
+ * rather than from the raw token stream: the sheet splits words in ways a reader
+ * would not ("Is " + "it "), and joining the pieces is exactly what the display
+ * wants. A line with no words at all — an interlude marker, a credits row with no
+ * timing — is kept as text with an empty word list, because the sheet still asked
+ * for it to be shown.
  */
-export function parseQrc(source: string): QrcLine[] {
-  const body = unwrapQrc(source)
-  const lines: QrcLine[] = []
+export function parseSheetBody(source: string): SheetLine[] {
+  const body = unwrapBody(source)
+  const lines: SheetLine[] = []
 
   for (const raw of body.split(/\r?\n/)) {
     const line = raw.trimEnd()
@@ -125,7 +99,7 @@ export function parseQrc(source: string): QrcLine[] {
     const duration = Number(header[2]) / 1000
     const payload = header[3]!
 
-    const words: QrcWord[] = []
+    const words: LyricWord[] = []
     const text: string[] = []
     let cursor = 0
     WORD_MARKER.lastIndex = 0
@@ -156,4 +130,17 @@ export function parseQrc(source: string): QrcLine[] {
 
   lines.sort((left, right) => left.start - right.start)
   return lines
+}
+
+/**
+ * The line-and-word reader.
+ *
+ * Anything it cannot find a `[start,duration]` header in yields nothing, so the
+ * pipeline falls through to the LRC reader for a plain body. That is what makes
+ * one endpoint that serves either format work without the caller inspecting it.
+ */
+export const lineSpanReader: SheetReader = {
+  format: 'qrc',
+  rank: READER_RANK.word,
+  read: parseSheetBody,
 }
