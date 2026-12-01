@@ -2,6 +2,7 @@ import { ipcRenderer } from 'electron'
 import { isLyricClock, isLyricWindowState, type LyricClock, type LyricWindowState } from '../../../shared/lyrics.js'
 import {
   LYRICS_CLOCK,
+  LYRICS_HOVER,
   LYRICS_FONT,
   LYRICS_HIDDEN,
   LYRICS_HIDE,
@@ -43,6 +44,8 @@ export function installLyricsPreload(): {
   onHidden: (listener: () => void) => () => void
   onState: (listener: (state: LyricWindowState) => void) => () => void
   onClock: (listener: (clock: LyricClock) => void) => () => void
+  /** Overlay only: the pointer entered or left the card. */
+  onHover: (listener: (hot: boolean) => void) => () => void
 } {
   return {
     toggle(): void {
@@ -92,6 +95,17 @@ export function installLyricsPreload(): {
       ipcRenderer.on(LYRICS_CLOCK, wrapped)
       return () => {
         ipcRenderer.removeListener(LYRICS_CLOCK, wrapped)
+      }
+    },
+    onHover(listener: (hot: boolean) => void): () => void {
+      const wrapped = (_event: unknown, raw: unknown): void => {
+        if (typeof raw !== 'boolean')
+          return
+        listener(raw)
+      }
+      ipcRenderer.on(LYRICS_HOVER, wrapped)
+      return () => {
+        ipcRenderer.removeListener(LYRICS_HOVER, wrapped)
       }
     },
   }

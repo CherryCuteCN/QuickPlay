@@ -85,7 +85,7 @@ export interface QuickPlayDesktop {
     ready: () => void
     /** Asks for the current open, lock, and type-size state. */
     sync: () => void
-    /** Lock lets clicks pass through the card. Unlock has to come from the capsule. */
+    /** Lock lets clicks pass through the card, except its own unlock control. */
     lock: (locked: boolean) => void
     /** Overlay only: the lyric type, in CSS pixels. */
     setFont: (size: number) => void
@@ -99,6 +99,8 @@ export interface QuickPlayDesktop {
     onState: (listener: (state: LyricWindowState) => void) => () => void
     /** Overlay only: the latest playback sample. */
     onClock: (listener: (clock: LyricClock) => void) => () => void
+    /** Overlay only: the pointer entered or left the card. */
+    onHover: (listener: (hot: boolean) => void) => () => void
   }
 }
 

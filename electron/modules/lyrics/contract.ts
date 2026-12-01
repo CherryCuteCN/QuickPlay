@@ -16,6 +16,14 @@ export const LYRICS_READY = 'quickplay:lyrics:ready'
 export const LYRICS_SYNC = 'quickplay:lyrics:sync'
 /** Renderer → main: lock or unlock. A locked window lets clicks pass through. */
 export const LYRICS_LOCK = 'quickplay:lyrics:lock'
+/**
+ * Main → overlay: the pointer is inside the card.
+ *
+ * A click-through window does not receive moves while another app is focused,
+ * so the main process watches the cursor and tells the page when to show the
+ * panel or the unlock control.
+ */
+export const LYRICS_HOVER = 'quickplay:lyrics:hover'
 /** Renderer → main: the lyric type, in CSS pixels. */
 export const LYRICS_FONT = 'quickplay:lyrics:font'
 /** Capsule → main: a playback sample to forward to the overlay. */

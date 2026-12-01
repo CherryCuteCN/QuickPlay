@@ -45,10 +45,8 @@ export interface LyricWindowState {
   /** The overlay is on screen (or on its way there). */
   open: boolean
   /**
-   * Clicks pass through the overlay.
-   *
-   * The lock lives on the window, so the capsule is the control that can still
-   * reach it: a locked overlay cannot press its own unlock.
+   * Clicks pass through the overlay, except the unlock control while the
+   * pointer is on it. The capsule can still unlock it too.
    */
   locked: boolean
   /** Current lyric type, in CSS pixels, already clamped. */

@@ -6,6 +6,7 @@ export const lyricsIcons = [
   'i-lucide-minus',
   'i-lucide-plus',
   'i-lucide-lock',
+  'i-lucide-lock-open',
   'i-lucide-x',
 ] as const
 

@@ -27,6 +27,7 @@ const lines = shallowRef<LyricSourceLine[]>([])
 const status = ref<SheetStatus>('idle')
 const fontSize = ref(LYRIC_FONT_DEFAULT)
 const locked = ref(false)
+const hot = ref(false)
 const duration = ref(0)
 
 const card = ref<HTMLElement | null>(null)
@@ -249,8 +250,8 @@ function stepFont(direction: -1 | 1): void {
   window.quickplay?.lyrics.setFont(next)
 }
 
-function lock(): void {
-  window.quickplay?.lyrics.lock(true)
+function setLocked(next: boolean): void {
+  window.quickplay?.lyrics.lock(next)
 }
 
 function hide(): void {
@@ -339,7 +340,12 @@ const offShown = bridge?.onShown(() => {
 })
 
 const offHidden = bridge?.onHidden(() => {
+  hot.value = false
   departure()
+})
+
+const offHover = bridge?.onHover((value) => {
+  hot.value = value
 })
 
 onMounted(() => {
@@ -356,6 +362,7 @@ onScopeDispose(() => {
   offClock?.()
   offShown?.()
   offHidden?.()
+  offHover?.()
   if (!import.meta.client)
     return
   window.removeEventListener('keydown', onKey, true)
@@ -373,8 +380,17 @@ onScopeDispose(() => {
     <article
       ref="card"
       class="qp-lyrics-card"
-      :class="locked ? 'is-locked' : ''"
+      :class="{ 'is-locked': locked, 'is-hot': hot }"
     >
+      <button
+        v-if="locked"
+        type="button"
+        class="qp-lyrics-button qp-lyrics-unlock"
+        :aria-label="t('lyrics.unlock')"
+        @click="setLocked(false)"
+      >
+        <UIcon name="i-lucide-lock-open" class="qp-lyrics-icon" />
+      </button>
       <header class="qp-lyrics-bar">
         <span class="qp-lyrics-song">{{ songName }}</span>
         <span class="qp-lyrics-tools">
@@ -401,8 +417,7 @@ onScopeDispose(() => {
             type="button"
             class="qp-lyrics-button"
             :aria-label="t('lyrics.lock')"
-            :aria-pressed="locked"
-            @click="lock"
+            @click="setLocked(true)"
           >
             <UIcon name="i-lucide-lock" class="qp-lyrics-icon" />
           </button>

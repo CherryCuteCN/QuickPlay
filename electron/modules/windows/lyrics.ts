@@ -10,8 +10,10 @@
  * The window is exactly the card. A transparent gutter around it would swallow
  * clicks meant for the app behind (the same reason the capsule is the size of
  * its pill). Locking goes further: `setIgnoreMouseEvents` lets the click fall
- * through the card itself, which is why unlock has to live on the capsule —
- * a locked card cannot press its own button.
+ * through the card. The main process watches the cursor, because a click-through
+ * window receives no moves while another app is focused: the whole card takes
+ * the click back while it is unlocked and the pointer is on it, and a locked
+ * card takes it back only over the unlock control.
  */
 
 import { app, BrowserWindow, ipcMain, screen, type WebContents } from 'electron'
@@ -24,6 +26,7 @@ import {
 } from '../../../shared/lyrics.js'
 import {
   LYRICS_CLOCK,
+  LYRICS_HOVER,
   LYRICS_FONT,
   LYRICS_HIDDEN,
   LYRICS_HIDE,
@@ -44,6 +47,16 @@ const CARD_WIDTH = 680
 const EDGE_MARGIN = 16
 /** Must match the exit tween in `app/pages/lyrics.vue`. */
 const EXIT_MS = 180
+/** How often the cursor is compared with the card. Fast enough that a click lands. */
+const POINTER_MS = 40
+/**
+ * The locked unlock control, in CSS pixels. Must match `.qp-lyrics-unlock`:
+ * a 32px button, centered, 8px from the top of the card.
+ */
+const UNLOCK_SIZE = 32
+const UNLOCK_TOP = 8
+/** Extra room around that button, so the click does not have to be exact. */
+const UNLOCK_SLOP = 22
 
 let installed = false
 /** The last playback sample. Kept across hides, so reopening is already in time. */
@@ -60,6 +73,11 @@ let pageReady = false
 let hiding = false
 let hideTimer: NodeJS.Timeout | undefined
 let quitting = false
+let pointerTimer: NodeJS.Timeout | undefined
+/** Last hover told to the page, so a still cursor does not spam it. */
+let pointerHot = false
+/** Whether the window is currently taking clicks. */
+let pointerCapture = false
 
 export function installLyrics(): void {
   if (installed)
@@ -179,6 +197,7 @@ export function concealLyricsWindow(): void {
   if (!win || !win.isVisible() || hiding)
     return
   hiding = true
+  stopPointer(win)
   publish()
   if (!win.webContents.isDestroyed())
     win.webContents.send(LYRICS_HIDDEN)
@@ -315,6 +334,7 @@ function present(win: BrowserWindow, animate = true): void {
   win.moveTop()
   publish()
   sendClock(win)
+  startPointer()
   if (win.webContents.isDestroyed())
     return
   if (animate)
@@ -341,11 +361,100 @@ function publish(): void {
   }
 }
 
-/** Lets clicks fall through the card, or takes them back. */
-function applyLock(win: BrowserWindow, locked: boolean): void {
+/**
+ * Lets clicks fall through until {@link trackPointer} takes them back.
+ *
+ * Locking clears the remembered capture, or the next sample would think the
+ * window was already in the right state and leave a locked card clickable.
+ */
+function applyLock(win: BrowserWindow, _locked: boolean): void {
   if (win.isDestroyed())
     return
-  win.setIgnoreMouseEvents(locked)
+  pointerCapture = false
+  win.setIgnoreMouseEvents(true, { forward: true })
+}
+
+function startPointer(): void {
+  if (pointerTimer === undefined)
+    pointerTimer = setInterval(trackPointer, POINTER_MS)
+  trackPointer()
+}
+
+/** Drops the hover. The page hides the panel and the unlock control. */
+function stopPointer(win: BrowserWindow): void {
+  if (pointerTimer !== undefined) {
+    clearInterval(pointerTimer)
+    pointerTimer = undefined
+  }
+  pointerHot = false
+  pointerCapture = false
+  if (!win.isDestroyed())
+    win.setIgnoreMouseEvents(true, { forward: true })
+  sendHover(win, false)
+}
+
+/**
+ * Shows the chrome when the cursor is on the card, and takes the click back
+ * only where a click should land.
+ */
+function trackPointer(): void {
+  const win = heldWindow('lyrics')
+  if (!win || win.isDestroyed() || !win.isVisible() || hiding) {
+    if (win && !win.isDestroyed())
+      stopPointer(win)
+    else if (pointerTimer !== undefined) {
+      clearInterval(pointerTimer)
+      pointerTimer = undefined
+    }
+    return
+  }
+  const cursor = screen.getCursorScreenPoint()
+  const bounds = win.getContentBounds()
+  const inside = contains(bounds, cursor)
+  const overUnlock = placement.locked && contains(unlockBounds(bounds), cursor)
+  setCapture(win, inside && (!placement.locked || overUnlock))
+  if (inside === pointerHot)
+    return
+  pointerHot = inside
+  sendHover(win, inside)
+}
+
+function setCapture(win: BrowserWindow, capture: boolean): void {
+  if (pointerCapture === capture || win.isDestroyed())
+    return
+  pointerCapture = capture
+  if (!capture) {
+    win.setIgnoreMouseEvents(true, { forward: true })
+    return
+  }
+  // On macOS a window that was ignoring the mouse keeps doing so until the
+  // flag is cleared while the cursor is already over it. Setting it twice
+  // makes the click that follows actually land on the unlock control.
+  if (process.platform === 'darwin')
+    win.setIgnoreMouseEvents(true, { forward: true })
+  win.setIgnoreMouseEvents(false)
+}
+
+/** Where the unlock button is, in screen pixels, with room around the icon. */
+function unlockBounds(bounds: Electron.Rectangle): Electron.Rectangle {
+  const size = UNLOCK_SIZE + UNLOCK_SLOP * 2
+  return {
+    x: Math.round(bounds.x + (bounds.width - UNLOCK_SIZE) / 2 - UNLOCK_SLOP),
+    y: bounds.y + UNLOCK_TOP - UNLOCK_SLOP,
+    width: size,
+    height: size,
+  }
+}
+
+function contains(box: Electron.Rectangle, point: Electron.Point): boolean {
+  return point.x >= box.x && point.x < box.x + box.width
+    && point.y >= box.y && point.y < box.y + box.height
+}
+
+function sendHover(win: BrowserWindow, hot: boolean): void {
+  if (win.isDestroyed() || win.webContents.isDestroyed())
+    return
+  win.webContents.send(LYRICS_HOVER, hot)
 }
 
 /**

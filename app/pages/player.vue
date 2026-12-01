@@ -641,9 +641,8 @@ const lyricsLabel = computed(() => {
 /**
  * Opens the lyrics card, closes it, or unlocks it.
  *
- * Unlock is the odd one out and it has to live here: once the card is locked
- * its own buttons no longer receive clicks, so the capsule is the only control
- * that can give them back. A second press, now that it is unlocked, closes it.
+ * A locked card can unlock itself when the pointer is on its own control. This
+ * button does the same, and a second press, once it is unlocked, closes it.
  */
 function onLyrics(): void {
   const lyrics = window.quickplay?.lyrics
