@@ -223,9 +223,15 @@ function contentShift(content: number, view: number, anchor: number): number {
  * already repaired those crossings, so the pan tracks one continuous position.
  * That does mean the anchor is read after the sweep is advanced, which is why
  * `tick` runs the sweep before the follow.
+ *
+ * `NaN` is a real state here, not an error: a new line clears the sweep so it
+ * re-seeds at the point being sung instead of gliding in from the last line's
+ * end. Callers must treat it as "not seeded yet" — feeding it into the pan
+ * poisons the spring with `NaN`, which never recovers, and the row then stops
+ * sliding for the whole line. That is exactly the failure this guard prevents.
  */
 function sungAnchor(): number {
-  return fillSweep
+  return Number.isNaN(fillSweep) ? 0 : fillSweep
 }
 
 /**
@@ -294,7 +300,31 @@ function follow(): void {
     translationTarget = 0
     return
   }
+  // A line whose sweep has not been seeded yet — the frame after the line
+  // changed — has no position to follow. Leaving the targets at their previous
+  // value is correct: they were already placed from the measured layout by the
+  // line-change watcher, and the first real sweep arrives on the next frame.
+  // Computing a target from a stand-in would move the row to a place the voice
+  // is not, and a `NaN` would freeze it for the rest of the line.
+  if (Number.isNaN(fillSweep))
+    return
   shiftTarget = contentShift(lineRunWidth, lineViewWidth, sungAnchor())
+  // A finished line reveals its own end.
+  //
+  // The sweep only ever reaches the *end of the last token*, which is the right
+  // place for the fill — nothing past the final word is sung. But the pan has
+  // to show that word, and a word can straddle the card's right edge: with the
+  // pan anchored a third of the way in, the last few characters of a long line
+  // sit outside the clip until the row travels the final stretch. So once the
+  // line stops revealing, the anchor is carried to the row's end, which lets
+  // the follow reach its own floor and bring the last word fully into view.
+  //
+  // `holding` is the state a line sits in after its words are done, and `dots`
+  // means it is gone — both mean there is nothing left to sing, so the end of
+  // the row is what should be legible. During `revealing` the anchor stays on
+  // the voice, which is what keeps the sung syllable under the eye.
+  if (live.phase !== 'revealing' && live.frame)
+    shiftTarget = contentShift(lineRunWidth, lineViewWidth, lineRunWidth)
   if (!transRun) {
     translationTarget = 0
     return
@@ -307,7 +337,12 @@ function follow(): void {
   // continuous fraction of the row, so the gloss follows the voice at the same
   // rate the lyric does — including the extra beat the longer line needs to
   // catch up when the two do not have the same number of words.
-  const along = lineRunWidth > 0 ? Math.min(1, Math.max(0, fillSweep / lineRunWidth)) : 0
+  //
+  // Once the line stops revealing the gloss goes to its own end, for the same
+  // reason the lyric row does: a finished line is meant to be read, and the
+  // tail of a translation is exactly what a fixed anchor would leave clipped.
+  const sung = live.phase !== 'revealing'
+  const along = sung ? 1 : lineRunWidth > 0 ? Math.min(1, Math.max(0, fillSweep / lineRunWidth)) : 0
   translationTarget = contentShift(transRunWidth, transViewWidth, transRunWidth * along)
 }
 
@@ -360,6 +395,18 @@ const transSpring: Spring = { x: 0, v: 0 }
  * the display most needs the motion to stay smooth.
  */
 function stepSpring(spring: Spring, target: number, dt: number): number {
+  // A non-finite target or state is not recoverable by integration — `NaN`
+  // propagates through every subsequent step, and a spring that is `NaN` never
+  // moves again. That is not a hypothetical: the pan's target derives from the
+  // sweep, and the sweep is deliberately `NaN` between lines while it re-seeds.
+  // Recovering here means a single bad frame parks the row instead of freezing
+  // it for the rest of the song.
+  if (!Number.isFinite(target) || !Number.isFinite(spring.x) || !Number.isFinite(spring.v)) {
+    if (!Number.isFinite(target))
+      return spring.x
+    spring.x = Number.isFinite(spring.x) ? spring.x : 0
+    spring.v = 0
+  }
   const omega = SPRING_HZ * Math.PI * 2
   const stiffness = omega * omega
   const damping = 2 * SPRING_ZETA * omega
@@ -1387,9 +1434,22 @@ watch(frameIndex, () => {
     // worth measuring: `measure` also lays out the glyph boxes and caches the
     // row widths the follow reads on every frame after.
     measure()
+    // Seed the sweep *before* the first `follow`, or the follow would be asked
+    // to place a row at a position that does not exist yet. Left unseeded it
+    // would either skip (leaving the row on the previous line's offset) or, if
+    // the NaN reached the spring, freeze the pan for the whole line — which is
+    // what cut the final word off the end of a long line.
+    //
+    // `paint` first: this callback is not inside `tick`, so the playhead may
+    // still describe the line that just left. Seeding from it would place the
+    // new row at the old line's syllable.
+    paint()
+    advanceSweep()
     follow()
     lineSpring.x = shiftTarget
+    lineSpring.v = 0
     transSpring.x = translationTarget
+    transSpring.v = 0
     lineShift = shiftTarget
     translationShift = translationTarget
     resetRunWrite()
