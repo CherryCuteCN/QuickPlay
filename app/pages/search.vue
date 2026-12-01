@@ -29,6 +29,10 @@ async function applyLocale(): Promise<void> {
  * re-resolve — never the palette's own state. `subtitle` is the catalog's
  * "artists · album" line, which is the only place the album name survives the search
  * hit shape.
+ *
+ * Starting a song deliberately does not surface the pill: the capsule is a manual
+ * surface, brought up by its shortcut or the tray, so picking a track here must not
+ * drop a panel over whatever the listener is doing.
  */
 function openPlayer(hit: SearchHit): void {
   const player = window.quickplay?.player

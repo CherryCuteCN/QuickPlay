@@ -106,14 +106,14 @@ export function installPlayer(): void {
     if (!isPlayPayload(raw))
       return
     current = raw
-    // A new song is a new playback request: it must reach the page even when
-    // the capsule is already up, so push the track straight through. A pill that
-    // is already on screen must not replay its entrance, but one caught mid-exit
-    // has to fade back in or it would stay invisible on a visible window.
-    const win = ensurePlayerWindow()
-    const reversed = cancelHide()
-    sendTrack(win)
-    request(win, !win.isVisible() || reversed)
+    // A pick is a change of song, not a request to surface the pill. The capsule
+    // is a manual surface — its shortcut and the tray menu are the only things
+    // that bring it on screen — so this pushes the new track through and stops
+    // there. The renderer still has to exist to own the audio element, so it is
+    // created when missing; it stays hidden until the listener asks for it. A
+    // pill already on screen simply repaints, and one caught mid-exit is left
+    // alone rather than yanked back.
+    sendTrack(ensurePlayerWindow())
   })
 
   ipcMain.on(PLAYER_HIDE, (event) => {

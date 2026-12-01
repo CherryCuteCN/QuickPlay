@@ -1,6 +1,6 @@
 // Shared by the main process and the sandboxed preload. No Electron or Node imports.
 
-/** Renderer → main: play this song in the capsule (opens it). */
+/** Renderer → main: play this song in the capsule (does not surface it). */
 export const PLAYER_PLAY = 'quickplay:player:play'
 /** Renderer → main: hide the capsule. */
 export const PLAYER_HIDE = 'quickplay:player:hide'

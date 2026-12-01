@@ -23,10 +23,12 @@ function subscribe(channel: string, listener: () => void): () => void {
 /**
  * The player capsule bridge.
  *
- * `play` is sent by any window that has a song (the palette), and the main
- * process opens the capsule with it. The rest only runs inside the capsule:
- * `ready` announces that its handlers exist, because a message sent to a page
- * that is still hydrating is dropped with no error.
+ * `play` is sent by any window that has a song (the palette) and only changes
+ * what is playing — the capsule stays hidden until its shortcut or the tray menu
+ * asks for it, so picking a track never yanks a panel over the screen. The rest
+ * only runs inside the capsule: `ready` announces that its handlers exist,
+ * because a message sent to a page that is still hydrating is dropped with no
+ * error.
  */
 export function installPlayerPreload(): {
   play: (payload: PlayPayload) => void

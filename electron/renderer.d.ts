@@ -70,7 +70,7 @@ export interface QuickPlayDesktop {
     onReset: (listener: () => void) => () => void
   }
   player: {
-    /** Opens the capsule on this song (any window may call it). */
+    /** Starts this song; the capsule stays hidden until it is asked for. */
     play: (payload: PlayPayload) => void
     /** Hides the capsule; playback keeps running. */
     hide: () => void
