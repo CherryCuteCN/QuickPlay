@@ -34,3 +34,10 @@ export const LYRICS_SHOWN = 'quickplay:lyrics:shown'
 export const LYRICS_HIDDEN = 'quickplay:lyrics:hidden'
 /** Main → capsule and overlay: open, locked, and the current type size. */
 export const LYRICS_STATE = 'quickplay:lyrics:state'
+/**
+ * Overlay → main: rectangles, in window CSS pixels, that sit beside the
+ * glyphs rather than on them. The main process samples those pixels.
+ */
+export const LYRICS_PROBE = 'quickplay:lyrics:probe'
+/** Main → overlay: relative luminance of the backdrop behind the line. */
+export const LYRICS_INK = 'quickplay:lyrics:ink'

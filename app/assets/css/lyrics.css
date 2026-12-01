@@ -19,11 +19,32 @@ html.qp-glass .qp-lyrics-body {
   background-color: transparent !important;
 }
 
+/* Lyric ink is not a theme color. The page writes these from the backdrop
+   behind the line; the values here are only the first frame, before a sample
+   arrives. Light and dark mode must not override them. */
+@property --qp-lyric-sung {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgb(244, 244, 246);
+}
+
+@property --qp-lyric-rest {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgb(244, 244, 246);
+}
+
+@property --qp-lyric-context {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgb(244, 244, 246);
+}
+
 html.qp-glass {
   color-scheme: light;
-  --qp-lyric-sung: rgb(28 28 32);
-  --qp-lyric-rest: rgb(28 28 32 / 28%);
-  --qp-lyric-context: rgb(40 42 50 / 46%);
+  --qp-lyric-sung: rgb(244 244 246);
+  --qp-lyric-rest: rgb(244 244 246 / 36%);
+  --qp-lyric-context: rgb(244 244 246 / 62%);
   --qp-chip: rgb(22 22 28 / 6%);
   --qp-chip-hover: rgb(22 22 28 / 10%);
   --ui-text: rgb(28 28 32 / 82%);
@@ -32,9 +53,6 @@ html.qp-glass {
 
 html.dark.qp-glass {
   color-scheme: dark;
-  --qp-lyric-sung: rgb(244 244 246);
-  --qp-lyric-rest: rgb(244 244 246 / 32%);
-  --qp-lyric-context: rgb(244 244 246 / 42%);
   --qp-chip: rgb(255 255 255 / 8%);
   --qp-chip-hover: rgb(255 255 255 / 15%);
   --ui-text: rgb(244 244 246 / 88%);
@@ -73,13 +91,17 @@ html.dark.qp-glass {
   transition:
     background-color 0.16s ease,
     border-color 0.16s ease,
-    box-shadow 0.16s ease;
+    box-shadow 0.16s ease,
+    --qp-lyric-sung 0.18s linear,
+    --qp-lyric-rest 0.18s linear,
+    --qp-lyric-context 0.18s linear;
   -webkit-app-region: drag;
 }
 
 .qp-lyrics-card.is-hot:not(.is-locked) {
+  --qp-card: rgb(252 252 253);
   border-color: rgb(15 15 25 / 8%);
-  background-color: rgb(252 252 253);
+  background-color: var(--qp-card);
   background-image: linear-gradient(180deg, rgb(255 255 255 / 78%), rgb(255 255 255 / 0%) 62%);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 90%),
@@ -87,8 +109,9 @@ html.dark.qp-glass {
 }
 
 html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
+  --qp-card: rgb(30 32 39);
   border-color: rgb(255 255 255 / 10%);
-  background-color: rgb(30 32 39);
+  background-color: var(--qp-card);
   background-image: linear-gradient(180deg, rgb(255 255 255 / 7%), rgb(255 255 255 / 0%) 58%);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 10%),
@@ -219,7 +242,7 @@ html.dark.qp-glass .qp-lyrics-button:focus-visible {
   flex: 1;
   flex-direction: column;
   justify-content: center;
-  padding: 0 18px 12px;
+  padding: 0 28px 20px;
   text-align: center;
 }
 
@@ -240,15 +263,56 @@ html.dark.qp-glass .qp-lyrics-button:focus-visible {
 }
 
 .qp-lyrics-hero {
+  position: relative;
   margin: 0;
 }
 
+.qp-lyrics-block {
+  width: 100%;
+}
+
+/* The new line rises into the one that is leaving. Travel stays inside the
+   card: the window is exactly the card, and a 3D transform blurs the type on
+   a clear window, so this is a flat translate. */
+.qp-lyrics-swap-enter-active {
+  transition:
+    opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.qp-lyrics-swap-leave-active {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.26s ease,
+    transform 0.26s ease;
+}
+
+.qp-lyrics-swap-enter-from {
+  opacity: 0;
+  transform: translateY(0.28em);
+}
+
+.qp-lyrics-swap-leave-to {
+  opacity: 0;
+  transform: translateY(-0.32em);
+}
+
 .qp-lyrics-line {
-  margin: 0;
+  /* The clip is horizontal: a long line slides inside this box. A round face
+     like this one has ascenders taller than its em box, and a tight line box
+     cut their tops off, so the clip box is padded taller than the glyphs and
+     the negative margin keeps the layout as tight as before. */
+  padding: 0.16em 0;
+  margin-block: -0.16em;
   overflow: hidden;
+  margin-inline: 0;
   font-size: 1em;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.42;
   white-space: nowrap;
 }
 
@@ -262,23 +326,37 @@ html.dark.qp-glass .qp-lyrics-button:focus-visible {
   margin-inline-end: 0.28em;
 }
 
+.qp-lyrics-line,
+.qp-lyrics-token,
+.qp-lyrics-translation,
+.qp-lyrics-message {
+  /* No outline, no stroke, no shadow. The ink is chosen from the backdrop
+     instead, so the type never needs a halo to stay readable. */
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+
 .qp-lyrics-token {
+  --fill: 0%;
+  --feather: 0px;
   background-image: linear-gradient(
     90deg,
-    var(--qp-lyric-sung) var(--fill, 0%),
-    var(--qp-lyric-rest) var(--fill, 0%)
+    var(--qp-lyric-sung) calc(var(--fill) - var(--feather)),
+    var(--qp-lyric-rest) calc(var(--fill) + var(--feather))
   );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 
 .qp-lyrics-translation {
-  margin: 0.16em 0 0;
+  padding: 0.1em 0;
+  margin: 0.16em 0 -0.1em;
   overflow: hidden;
-  font-size: 0.46em;
+  font-size: 0.5em;
   font-weight: 500;
-  line-height: 1.35;
+  line-height: 1.4;
   color: var(--qp-lyric-context);
   white-space: nowrap;
 }
@@ -309,7 +387,9 @@ html.dark.qp-glass .qp-lyrics-button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .qp-lyrics-card,
   .qp-lyrics-bar,
-  .qp-lyrics-unlock {
+  .qp-lyrics-unlock,
+  .qp-lyrics-swap-enter-active,
+  .qp-lyrics-swap-leave-active {
     transition: none;
   }
 }

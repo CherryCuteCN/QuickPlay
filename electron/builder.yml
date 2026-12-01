@@ -19,6 +19,7 @@ mac:
   # `modules/windows/activation.ts` raises the policy while a real window is open.
   extendInfo:
     LSUIElement: true
+    NSScreenCaptureUsageDescription: "QuickPlay 会读取歌词后面的画面颜色，用来保持歌词清晰。"
   target:
     - dmg
 win:

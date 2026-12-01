@@ -1,4 +1,5 @@
 import { ipcRenderer } from 'electron'
+import { isLyricInk, type LyricRect } from '../../../shared/lyric-ink.js'
 import { isLyricClock, isLyricWindowState, type LyricClock, type LyricWindowState } from '../../../shared/lyrics.js'
 import {
   LYRICS_CLOCK,
@@ -6,7 +7,9 @@ import {
   LYRICS_FONT,
   LYRICS_HIDDEN,
   LYRICS_HIDE,
+  LYRICS_INK,
   LYRICS_LOCK,
+  LYRICS_PROBE,
   LYRICS_READY,
   LYRICS_SHOWN,
   LYRICS_STATE,
@@ -46,6 +49,13 @@ export function installLyricsPreload(): {
   onClock: (listener: (clock: LyricClock) => void) => () => void
   /** Overlay only: the pointer entered or left the card. */
   onHover: (listener: (hot: boolean) => void) => () => void
+  /**
+   * Overlay only: where to read the backdrop, in window CSS pixels.
+   * Gaps around the glyphs, never the glyphs — a capture includes the words.
+   */
+  backdrop: (areas: LyricRect[]) => void
+  /** Overlay only: luminance of those gaps, 0..1. */
+  onInk: (listener: (luminance: number) => void) => () => void
 } {
   return {
     toggle(): void {
@@ -106,6 +116,20 @@ export function installLyricsPreload(): {
       ipcRenderer.on(LYRICS_HOVER, wrapped)
       return () => {
         ipcRenderer.removeListener(LYRICS_HOVER, wrapped)
+      }
+    },
+    backdrop(areas: LyricRect[]): void {
+      ipcRenderer.send(LYRICS_PROBE, areas)
+    },
+    onInk(listener: (luminance: number) => void): () => void {
+      const wrapped = (_event: unknown, raw: unknown): void => {
+        if (!isLyricInk(raw))
+          return
+        listener(raw.luminance)
+      }
+      ipcRenderer.on(LYRICS_INK, wrapped)
+      return () => {
+        ipcRenderer.removeListener(LYRICS_INK, wrapped)
       }
     },
   }

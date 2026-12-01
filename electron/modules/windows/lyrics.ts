@@ -24,6 +24,7 @@ import {
   type LyricClock,
   type LyricWindowState,
 } from '../../../shared/lyrics.js'
+import { followBackdrop, nudgeBackdrop, offerBackdropProbes, restBackdrop } from '../lyrics/backdrop.js'
 import {
   LYRICS_CLOCK,
   LYRICS_HOVER,
@@ -31,6 +32,7 @@ import {
   LYRICS_HIDDEN,
   LYRICS_HIDE,
   LYRICS_LOCK,
+  LYRICS_PROBE,
   LYRICS_READY,
   LYRICS_SHOWN,
   LYRICS_STATE,
@@ -45,7 +47,7 @@ import { attachLyrics, heldWindow, webPreferences } from './registry.js'
  * One line wide. A longer line slides inside the card, so the window the
  * listener drags stays a caption instead of a bar.
  */
-const CARD_WIDTH = 480
+const CARD_WIDTH = 720
 /** Breathing room between the card and the work-area edge. */
 const EDGE_MARGIN = 16
 /** Must match the exit tween in `app/pages/lyrics.vue`. */
@@ -164,6 +166,12 @@ export function installLyrics(): void {
     if (win)
       sendClock(win)
   })
+
+  ipcMain.on(LYRICS_PROBE, (event, raw: unknown) => {
+    if (!isLyricsContents(event.sender))
+      return
+    offerBackdropProbes(raw)
+  })
 }
 
 /** The shortcut's entry point: show the card, or hide it when it is up. */
@@ -201,6 +209,7 @@ export function concealLyricsWindow(): void {
     return
   hiding = true
   stopPointer(win)
+  restBackdrop()
   publish()
   if (!win.webContents.isDestroyed())
     win.webContents.send(LYRICS_HIDDEN)
@@ -254,10 +263,11 @@ function ensureLyricsWindow(): BrowserWindow {
     autoHideMenuBar: true,
     useContentSize: true,
     roundedCorners: false,
-    // macOS builds the window shadow from the painted alpha channel, so the card
-    // floats with its rounded silhouette intact. Windows would draw a rectangular
-    // shadow around the transparent window, so it is off there.
-    hasShadow: process.platform === 'darwin',
+    // macOS draws the window shadow from the painted alpha channel. On a clear
+    // card that shadow wraps every glyph, which reads as a black outline around
+    // the words. A locked card is clear by design, and the unhovered card is
+    // clear too, so the shadow is off: the type stands on its own.
+    hasShadow: false,
     webPreferences: {
       ...webPreferences('lyrics'),
       // The fill runs on animation frames. A throttled hidden-then-shown panel
@@ -288,6 +298,7 @@ function ensureLyricsWindow(): BrowserWindow {
     const next = win.getContentBounds()
     placement = { ...placement, x: next.x, y: next.y }
     writeLyricPlacement(placement)
+    nudgeBackdrop()
   })
 
   // A reload throws the page state away, so the handshake has to be given up on
@@ -338,6 +349,7 @@ function present(win: BrowserWindow, animate = true): void {
   publish()
   sendClock(win)
   startPointer()
+  followBackdrop(win)
   if (win.webContents.isDestroyed())
     return
   if (animate)
@@ -479,9 +491,10 @@ function resizeCard(win: BrowserWindow, fontSize: number): void {
 
 /** Chrome plus the current line and its translation, in the page's own ems. */
 function heightFor(fontSize: number): number {
-  // Bar, one 1.25em line, and the 0.46em translation under it. The previous
-  // and next lines are not on the card, so the drag target stays short.
-  return Math.round(58 + fontSize * 2.15)
+  // The bar (40), then the line box (1.42em, tall enough for this face's
+  // ascenders), the 0.16em gap, and the 0.5em translation at 1.4 leading.
+  // The last 20px is breathing room so a rounded glyph never touches an edge.
+  return Math.round(76 + fontSize * 2.62)
 }
 
 function fittedHeight(fontSize: number, areaHeight: number): number {
@@ -543,7 +556,7 @@ function fit(x: number, y: number, area: Electron.Rectangle): Electron.Rectangle
 }
 
 function fittedWidth(areaWidth: number): number {
-  return Math.min(CARD_WIDTH, Math.max(320, areaWidth - EDGE_MARGIN * 2))
+  return Math.min(CARD_WIDTH, Math.max(380, areaWidth - EDGE_MARGIN * 2))
 }
 
 function isReady(win: BrowserWindow): boolean {

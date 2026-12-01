@@ -3,6 +3,7 @@ import type { MediaCommandEvent, MediaState } from './modules/media/contract.js'
 import type { QQMusicAuthStatus, QQMusicHighlight, QQMusicLyricSheet, QQMusicPlayback, QQMusicPollResult, QQMusicQrImage, QQMusicQualityMenu, QualityRequest } from './modules/providers/qqmusic/contract.js'
 
 import type { DesktopShell } from './modules/shell/contract.js'
+import type { LyricRect } from '../shared/lyric-ink.js'
 import type { LyricClock, LyricWindowState } from '../shared/lyrics.js'
 import type { PlayPayload } from '../shared/player.js'
 import type { SearchPage, SearchRequest } from '../shared/search.js'
@@ -101,6 +102,10 @@ export interface QuickPlayDesktop {
     onClock: (listener: (clock: LyricClock) => void) => () => void
     /** Overlay only: the pointer entered or left the card. */
     onHover: (listener: (hot: boolean) => void) => () => void
+    /** Overlay only: gaps around the glyphs, in window CSS pixels. */
+    backdrop: (areas: LyricRect[]) => void
+    /** Overlay only: luminance of the backdrop behind the line, 0..1. */
+    onInk: (listener: (luminance: number) => void) => () => void
   }
 }
 
