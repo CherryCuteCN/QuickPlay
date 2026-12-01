@@ -32,6 +32,8 @@ export const QQMUSIC_REVOKE = 'quickplay:qqmusic:revoke'
 export const QQMUSIC_PLAY = 'quickplay:qqmusic:play'
 export const QQMUSIC_QUALITIES = 'quickplay:qqmusic:qualities'
 export const QQMUSIC_HIGHLIGHT = 'quickplay:qqmusic:highlight'
+/** Timed lyric sheet for one song, original and translation already aligned. */
+export const QQMUSIC_LYRIC = 'quickplay:qqmusic:lyric'
 
 /**
  * Shared quality ladder, re-exported here so this contract file stays free of
@@ -189,6 +191,21 @@ export type QQMusicHighlightSource = 'platform' | 'lyric'
  * every platform can answer with one number whether it declares the hook or
  * derives it from lyrics.
  */
+/** One timed lyric line, in the shape the overlay can hand to `@quickplay/lyrics`. */
+export interface QQMusicLyricLine {
+  /** Line start, in seconds from the top of the track. */
+  time: number
+  text: string
+  /** A translation sharing this line's timestamp, when the provider ships one. */
+  translation: string | null
+}
+
+/** The lyric sheet for one song. An empty `lines` means the track has no words. */
+export interface QQMusicLyricSheet {
+  songId: string
+  lines: QQMusicLyricLine[]
+}
+
 export interface QQMusicHighlight {
   songId: string
   /** Chorus start in seconds from the top of the track. */

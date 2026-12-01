@@ -3,6 +3,7 @@ import { restoreChrome } from './modules/chrome/main.js'
 import { DIAG_ACCOUNT_ARGUMENT, runAccountDiagnostic } from './diag/account.js'
 import { installHost, registerPrivilegedScheme } from './modules/host/index.js'
 import { installMedia } from './modules/media/index.js'
+import { installLyrics } from './modules/windows/lyrics.js'
 import { installPlayer } from './modules/windows/player.js'
 import { installProviders } from './modules/providers/index.js'
 import { registerSearchIpc } from './modules/search/main.js'
@@ -57,6 +58,7 @@ function boot(): void {
     installWindows()
     installSearch()
     installPlayer()
+    installLyrics()
     registerSearchIpc()
     installProviders()
     installMedia()

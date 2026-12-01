@@ -468,6 +468,17 @@ html.dark.qp-glass .qp-capsule-cover {
   background: var(--qp-chip-hover);
 }
 
+/* The lyrics card is a second window, so this button is a switch: tinted while
+   the card is up, including when it is locked and the click means "unlock". */
+.qp-capsule-button.is-lyrics.is-active {
+  background: var(--qp-chip);
+  color: var(--ui-text-highlighted, #1c1c1e);
+}
+
+.qp-capsule-button.is-lyrics.is-active:hover:not(:disabled) {
+  background: var(--qp-chip-hover);
+}
+
 /* Hiding the capsule is a secondary action: it stays out of the way until the
    pointer arrives, but is always focusable for the keyboard. */
 .qp-capsule-button.is-quiet {

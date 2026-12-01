@@ -1,3 +1,4 @@
+import { lyricsBundleIcons } from './lyrics-icons'
 import { playerBundleIcons } from './player-icons'
 import { searchBundleIcons } from './search-icons'
 import { THEME_OPTIONS } from './theme'
@@ -44,6 +45,7 @@ export function clientBundleIcons(): string[] {
     'i-lucide-refresh-cw',
     ...searchBundleIcons(),
     ...playerBundleIcons(),
+    ...lyricsBundleIcons(),
   ]
   return [...new Set(names.map(toIconifyName))]
 }

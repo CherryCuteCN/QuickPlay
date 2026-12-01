@@ -35,6 +35,10 @@ const {
 const payload = shallowRef<PlayPayload | null>(null)
 const failure = ref(false)
 const busy = ref(false)
+/** Whether the lyrics card is on screen, so this button can read as a switch. */
+const lyricsOpen = ref(false)
+/** A locked card cannot be clicked, so this button is what unlocks it. */
+const lyricsLocked = ref(false)
 
 /** The current track's hook point, null while unknown or when the platform has none. */
 const highlight = shallowRef<HighlightPoint | null>(null)
@@ -626,6 +630,55 @@ function hide(): void {
   window.quickplay?.player.hide()
 }
 
+const lyricsLabel = computed(() => {
+  if (lyricsOpen.value && lyricsLocked.value)
+    return t('player.lyrics.unlock')
+  if (lyricsOpen.value)
+    return t('player.lyrics.close')
+  return t('player.lyrics.open')
+})
+
+/**
+ * Opens the lyrics card, closes it, or unlocks it.
+ *
+ * Unlock is the odd one out and it has to live here: once the card is locked
+ * its own buttons no longer receive clicks, so the capsule is the only control
+ * that can give them back. A second press, now that it is unlocked, closes it.
+ */
+function onLyrics(): void {
+  const lyrics = window.quickplay?.lyrics
+  if (!lyrics)
+    return
+  if (lyricsOpen.value && lyricsLocked.value) {
+    lyrics.lock(false)
+    return
+  }
+  lyrics.toggle()
+}
+
+/** Hands the overlay a sample it can interpolate. The audio element stays here. */
+function publishClock(): void {
+  if (!import.meta.client)
+    return
+  const track = payload.value
+  if (!track)
+    return
+  window.quickplay?.lyrics.clock({
+    provider: track.provider,
+    id: track.id,
+    name: track.name,
+    position: state.value.position,
+    duration: state.value.duration > 0 ? state.value.duration : Math.max(track.duration ?? 0, 0),
+    playing: state.value.status === 'playing',
+    at: Date.now(),
+  })
+}
+
+watch(
+  () => [payload.value?.id, payload.value?.name, state.value.status, state.value.position, state.value.duration] as const,
+  () => publishClock(),
+)
+
 function entrance(): void {
   // A fresh entrance (including the replay after a page reload) can no longer be
   // mid-departure.
@@ -735,6 +788,12 @@ async function load(next: PlayPayload): Promise<void> {
 }
 
 const bridge = import.meta.client ? window.quickplay?.player : undefined
+const lyricsBridge = import.meta.client ? window.quickplay?.lyrics : undefined
+
+const offLyricsState = lyricsBridge?.onState((incoming) => {
+  lyricsOpen.value = incoming.open
+  lyricsLocked.value = incoming.locked
+})
 
 // Handlers are registered before this point, so announcing readiness here means
 // nothing sent in reply can be dropped. Without it a shortcut pressed while the
@@ -761,12 +820,17 @@ onMounted(() => {
     gsap.set(el, motionReduced() ? { autoAlpha: 1 } : { autoAlpha: 0, scale: 0.9 })
   // Handlers exist from here on, so announcing readiness cannot lose a reply.
   bridge?.ready()
+  // The overlay may already be up from its own shortcut. Ask for that state,
+  // and push a clock so a paused song is not a blank card.
+  lyricsBridge?.sync()
+  publishClock()
 })
 
 onScopeDispose(() => {
   offTrack?.()
   offShown?.()
   offHidden?.()
+  offLyricsState?.()
   window.removeEventListener('keydown', onKey, true)
   heightTween?.kill()
   if (pill.value)
@@ -921,6 +985,20 @@ onScopeDispose(() => {
             @click="togglePanel('volume')"
           >
             <UIcon :name="volumeIcon" class="qp-capsule-icon" />
+          </button>
+          <button
+            type="button"
+            class="qp-capsule-button is-lyrics"
+            :class="lyricsOpen ? 'is-active' : ''"
+            :aria-label="lyricsLabel"
+            :aria-pressed="lyricsOpen"
+            :title="lyricsLabel"
+            @click="onLyrics"
+          >
+            <UIcon
+              :name="lyricsOpen && lyricsLocked ? 'i-lucide-lock' : 'i-lucide-captions'"
+              class="qp-capsule-icon"
+            />
           </button>
           <button
             type="button"

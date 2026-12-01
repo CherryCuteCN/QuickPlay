@@ -33,7 +33,7 @@ import {
   type QQMusicPlayOption,
   type QualityOffer,
 } from '@quickplay/providers'
-import type { QQMusicHighlight, QQMusicPlayback, QQMusicQualityMenu, QualityTierInfo } from './contract.js'
+import type { QQMusicHighlight, QQMusicLyricSheet, QQMusicPlayback, QQMusicQualityMenu, QualityTierInfo } from './contract.js'
 import { savedCredential } from './store.js'
 
 let music: QQMusicClient | null = null
@@ -206,6 +206,32 @@ function isKnownRequest(value: unknown): value is QualityRequest {
 export async function availableQualities(songId: string): Promise<AudioQuality[]> {
   const menu = await resolveQualities(songId)
   return menu?.tiers.filter(tier => tier.reachable).map(tier => tier.quality) ?? []
+}
+
+/**
+ * The timed lyric sheet for one track, for the floating lyrics overlay.
+ *
+ * Empty `lines` is a real answer — an instrumental, or a song the platform
+ * ships without words — and is distinct from null, which is a failed lookup.
+ * The overlay plans the animation itself; this only crosses the process
+ * boundary with the lines the provider already aligned.
+ */
+export async function resolveLyric(songId: string): Promise<QQMusicLyricSheet | null> {
+  if (!/^[0-9A-Za-z]+$/.test(songId))
+    return null
+  const lyric = await client().getLyric(songId).catch(() => null)
+  if (!lyric)
+    return null
+  const lines = lyric.lines.flatMap((line) => {
+    if (!Number.isFinite(line.time) || line.time < 0)
+      return []
+    const text = line.text.trim()
+    const translation = line.translation?.trim() || null
+    if (!text && !translation)
+      return []
+    return [{ time: line.time, text, translation }]
+  })
+  return { songId, lines }
 }
 
 /**

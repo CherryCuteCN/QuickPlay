@@ -10,6 +10,9 @@ export const SHORTCUT_CATALOG = [
   // P for player; M for music is the same shape if P is taken. Alt keeps it out
   // of the browser and editor bindings that own the bare Command/Control+P pair.
   { id: 'openPlayer', accelerator: 'CommandOrControl+Alt+P', fallback: 'CommandOrControl+Alt+M' },
+  // L for lyrics. Y is the same shape if L is taken. Alt keeps it off the
+  // address bar, which owns the bare Command/Control+L pair.
+  { id: 'openLyrics', accelerator: 'CommandOrControl+Alt+L', fallback: 'CommandOrControl+Alt+Y' },
 ] as const satisfies readonly { id: string, accelerator: string, fallback: string }[]
 
 export type ShortcutId = (typeof SHORTCUT_CATALOG)[number]['id']

@@ -1,8 +1,9 @@
 import type { ThemePreference } from './modules/chrome/contract.js'
 import type { MediaCommandEvent, MediaState } from './modules/media/contract.js'
-import type { QQMusicAuthStatus, QQMusicHighlight, QQMusicPlayback, QQMusicPollResult, QQMusicQrImage, QQMusicQualityMenu, QualityRequest } from './modules/providers/qqmusic/contract.js'
+import type { QQMusicAuthStatus, QQMusicHighlight, QQMusicLyricSheet, QQMusicPlayback, QQMusicPollResult, QQMusicQrImage, QQMusicQualityMenu, QualityRequest } from './modules/providers/qqmusic/contract.js'
 
 import type { DesktopShell } from './modules/shell/contract.js'
+import type { LyricClock, LyricWindowState } from '../shared/lyrics.js'
 import type { PlayPayload } from '../shared/player.js'
 import type { SearchPage, SearchRequest } from '../shared/search.js'
 import type { ShortcutId, ShortcutState, ShortcutWriteResult } from '../shared/shortcuts.js'
@@ -39,6 +40,8 @@ export interface QuickPlayDesktop {
       qualities: (songId: string) => Promise<QQMusicQualityMenu | null>
       /** The chorus start of one song; null when the platform declares none. */
       highlight: (songId: string) => Promise<QQMusicHighlight | null>
+      /** Timed lyric lines. Null when the lookup failed; empty lines when the song has no words. */
+      lyric: (songId: string) => Promise<QQMusicLyricSheet | null>
       /** Resolves a time-limited stream url plus the cover the OS panel needs. */
       play: (songId: string, quality?: QualityRequest) => Promise<QQMusicPlayback | null>
     }
@@ -72,6 +75,30 @@ export interface QuickPlayDesktop {
     onShown: (listener: () => void) => () => void
     /** Capsule only: the pill is going away. */
     onHidden: (listener: () => void) => () => void
+  }
+  lyrics: {
+    /** Shows the overlay, or hides it when it is already up. */
+    toggle: () => void
+    /** Hides the overlay. */
+    hide: () => void
+    /** Overlay only: this page is listening and wants the clock. */
+    ready: () => void
+    /** Asks for the current open, lock, and type-size state. */
+    sync: () => void
+    /** Lock lets clicks pass through the card. Unlock has to come from the capsule. */
+    lock: (locked: boolean) => void
+    /** Overlay only: the lyric type, in CSS pixels. */
+    setFont: (size: number) => void
+    /** Capsule only: a playback sample for the overlay to interpolate. */
+    clock: (clock: LyricClock) => void
+    /** Overlay only: the card appeared. */
+    onShown: (listener: () => void) => () => void
+    /** Overlay only: the card is going away. */
+    onHidden: (listener: () => void) => () => void
+    /** Open, locked, and the current type size. */
+    onState: (listener: (state: LyricWindowState) => void) => () => void
+    /** Overlay only: the latest playback sample. */
+    onClock: (listener: (clock: LyricClock) => void) => () => void
   }
 }
 

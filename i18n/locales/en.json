@@ -79,7 +79,8 @@
       "actions": {
         "openSettings": "Open Settings",
         "openSearch": "Open Search",
-        "openPlayer": "Open Player"
+        "openPlayer": "Open Player",
+        "openLyrics": "Open Lyrics"
       },
       "conflict": "{keys} is already used by {name}",
       "reasons": {
@@ -224,6 +225,22 @@
       "unmute": "Unmute",
       "close": "Close",
       "hint": "Adjusts QuickPlay only — your system output stays as it is"
+    },
+    "lyrics": {
+      "open": "Open lyrics",
+      "close": "Close lyrics",
+      "unlock": "Unlock lyrics"
     }
+  },
+  "lyrics": {
+    "title": "Lyrics",
+    "idle": "Nothing playing",
+    "loading": "Fetching lyrics",
+    "failed": "Couldn't load lyrics",
+    "empty": "No lyrics for this song",
+    "smaller": "Smaller text",
+    "larger": "Larger text",
+    "lock": "Lock lyrics",
+    "close": "Close lyrics"
   }
 }

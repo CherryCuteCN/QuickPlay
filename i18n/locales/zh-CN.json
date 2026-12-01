@@ -78,7 +78,8 @@
       "actions": {
         "openSettings": "打开设置",
         "openSearch": "打开搜索",
-        "openPlayer": "打开播放器"
+        "openPlayer": "打开播放器",
+        "openLyrics": "打开歌词"
       },
       "conflict": "{keys} 与「{name}」冲突",
       "reasons": {
@@ -223,6 +224,22 @@
       "unmute": "取消静音",
       "close": "关闭",
       "hint": "只调节QuickPlay自身的音量，系统输出音量保持不变"
+    },
+    "lyrics": {
+      "open": "打开歌词",
+      "close": "关闭歌词",
+      "unlock": "解锁歌词"
     }
+  },
+  "lyrics": {
+    "title": "歌词",
+    "idle": "还没有歌曲",
+    "loading": "正在获取歌词",
+    "failed": "歌词获取失败",
+    "empty": "这首歌没有歌词",
+    "smaller": "减小字号",
+    "larger": "增大字号",
+    "lock": "锁定歌词",
+    "close": "关闭歌词"
   }
 }

@@ -14,6 +14,7 @@ import {
   QQMUSIC_CANCEL,
   QQMUSIC_CACHED_STATUS,
   QQMUSIC_HIGHLIGHT,
+  QQMUSIC_LYRIC,
   QQMUSIC_PLAY,
   QQMUSIC_POLL,
   QQMUSIC_QUALITIES,
@@ -21,7 +22,7 @@ import {
   QQMUSIC_REVOKE,
   QQMUSIC_START,
 } from './contract.js'
-import { resolveHighlight, resolvePlayback, resolveQualities } from './play.js'
+import { resolveHighlight, resolveLyric, resolvePlayback, resolveQualities } from './play.js'
 import { cancelLogin, pollLogin, startLogin } from './session.js'
 import { cachedStatus, clearSaved, publicStatus } from './store.js'
 
@@ -54,6 +55,11 @@ export function installQQMusic(): void {
     if (typeof rawId !== 'string' || rawId.length === 0 || rawId.length > 128)
       return null
     return resolveQualities(rawId)
+  })
+  ipcMain.handle(QQMUSIC_LYRIC, async (_event, rawId: unknown) => {
+    if (typeof rawId !== 'string' || rawId.length === 0 || rawId.length > 128)
+      return null
+    return resolveLyric(rawId)
   })
   ipcMain.handle(QQMUSIC_HIGHLIGHT, async (_event, rawId: unknown) => {
     if (typeof rawId !== 'string' || rawId.length === 0 || rawId.length > 128)
