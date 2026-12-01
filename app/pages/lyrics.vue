@@ -6,13 +6,6 @@ import {
   type LyricSourceLine,
 } from '@quickplay/lyrics'
 import {
-  lyricTone,
-  parseCssRgb,
-  relativeLuminance,
-  type LyricRect,
-  type LyricTone,
-} from '#shared/lyric-ink'
-import {
   clampLyricFont,
   LYRIC_FONT_DEFAULT,
   LYRIC_FONT_MAX,
@@ -59,8 +52,6 @@ const playhead = shallowRef<LyricPlayhead>(timelineFromLyrics([]).stateAt(0))
  * move a gradient, which is what made the sweep step.
  */
 let live: LyricPlayhead = playhead.value
-/** Light until the first backdrop sample. The theme does not choose this. */
-const tone = ref<LyricTone>('light')
 
 const timeline = computed(() => timelineFromLyrics(lines.value, {
   duration: duration.value > 0 ? duration.value : null,
@@ -104,21 +95,6 @@ const spoken = computed(() => {
 })
 
 const songName = computed(() => clock.value?.name || t('lyrics.title'))
-
-const inkVars = computed(() => {
-  if (tone.value === 'dark') {
-    return {
-      '--qp-lyric-sung': 'rgb(22 22 26)',
-      '--qp-lyric-rest': 'rgb(22 22 26 / 34%)',
-      '--qp-lyric-context': 'rgb(22 22 26 / 52%)',
-    }
-  }
-  return {
-    '--qp-lyric-sung': 'rgb(244 244 246)',
-    '--qp-lyric-rest': 'rgb(244 244 246 / 36%)',
-    '--qp-lyric-context': 'rgb(244 244 246 / 62%)',
-  }
-})
 
 let ticket = 0
 let painted = ''
@@ -501,107 +477,7 @@ function placeShift(el: HTMLElement | null, value: number): void {
   run.style.transform = `translate3d(${Math.round(value * 10) / 10}px,0,0)`
 }
 
-/**
- * The unlocked card paints its own fill. Read that color immediately, so the
- * words do not sit white-on-white for the length of a screen capture.
- * A locked card stays clear, and the capture is what knows the desktop.
- */
-function applyPaintedCard(): void {
-  if (!hot.value || locked.value)
-    return
-  const el = card.value
-  if (!el)
-    return
-  // `--qp-card` is the fill the card declares. The background-color itself is
-  // mid-fade for a moment after hover, so reading it would still see clear.
-  const parsed = parseCssRgb(getComputedStyle(el).getPropertyValue('--qp-card'))
-  if (!parsed)
-    return
-  tone.value = lyricTone(relativeLuminance(parsed.r, parsed.g, parsed.b), tone.value)
-}
-
-function clampProbe(rect: LyricRect): LyricRect | null {
-  const x = Math.max(0, rect.x)
-  const y = Math.max(0, rect.y)
-  const right = Math.min(window.innerWidth, rect.x + rect.width)
-  const bottom = Math.min(window.innerHeight, rect.y + rect.height)
-  const width = right - x
-  const height = bottom - y
-  if (width < 2 || height < 2)
-    return null
-  return {
-    x: Math.round(x),
-    y: Math.round(y),
-    width: Math.round(width),
-    height: Math.round(height),
-  }
-}
-
-/**
- * Clear pixels on the current row, not the glyphs.
- *
- * A screen capture includes the overlay, so a rect on the words reads the ink
- * and then asks for that same ink. The padding and the gaps beside a short
- * line are the backdrop those words are sitting on.
- */
-function collectProbes(): LyricRect[] {
-  const anchor = lineEl.value
-    ?? dotsEl.value
-    ?? card.value?.querySelector('.qp-lyrics-message')
-  if (!(anchor instanceof HTMLElement))
-    return []
-  const box = anchor.getBoundingClientRect()
-  if (box.width < 2 || box.height < 2)
-    return []
-  const raw: LyricRect[] = []
-  const run = anchor.querySelector('.qp-lyrics-run')
-  if (run instanceof HTMLElement) {
-    const text = run.getBoundingClientRect()
-    const beside = Math.min(48, text.left - box.left)
-    const after = Math.min(48, box.right - text.right)
-    if (beside >= 4)
-      raw.push({ x: text.left - beside, y: box.top, width: beside, height: box.height })
-    if (after >= 4)
-      raw.push({ x: text.right, y: box.top, width: after, height: box.height })
-  }
-  const copy = anchor.closest('.qp-lyrics-copy')
-  if (copy instanceof HTMLElement) {
-    const host = copy.getBoundingClientRect()
-    const gutter = Math.min(18, Math.max(0, box.left - host.left))
-    if (gutter >= 4) {
-      raw.push({ x: host.left, y: box.top, width: gutter, height: box.height })
-      raw.push({ x: box.right, y: box.top, width: gutter, height: box.height })
-    }
-  }
-  if (raw.length === 0) {
-    const band = Math.min(4, Math.max(2, box.height * 0.1))
-    raw.push({ x: box.left, y: box.top, width: box.width, height: band })
-    raw.push({ x: box.left, y: box.bottom - band, width: box.width, height: band })
-  }
-  const probes: LyricRect[] = []
-  for (const rect of raw) {
-    const next = clampProbe(rect)
-    if (next)
-      probes.push(next)
-  }
-  return probes
-}
-
-/** Last probe key, so a still layout does not ask for another capture. */
-let probeKey = ''
-
 const bridge = import.meta.client ? window.quickplay?.lyrics : undefined
-
-function publishProbes(force: boolean): void {
-  const probes = collectProbes()
-  if (probes.length === 0)
-    return
-  const key = probes.map(item => `${item.x},${item.y},${item.width},${item.height}`).join(';')
-  if (!force && key === probeKey)
-    return
-  probeKey = key
-  bridge?.backdrop(probes)
-}
 
 watch(frameIndex, () => {
   // Drop the previous line's pan before this line paints, or the new words
@@ -621,7 +497,6 @@ watch(frameIndex, () => {
     placeShift(lineEl.value, shiftTarget)
     placeShift(translationEl.value, translationTarget)
     applyFill()
-    publishProbes(true)
   })
 })
 
@@ -635,14 +510,8 @@ watch(mode, (next) => {
   void nextTick(() => {
     if (next === 'dots')
       startDots()
-    publishProbes(true)
   })
 })
-
-watch([hot, locked], () => {
-  applyPaintedCard()
-  publishProbes(true)
-}, { flush: 'post' })
 
 const offState = bridge?.onState((incoming) => {
   fontSize.value = incoming.fontSize
@@ -660,7 +529,6 @@ const offClock = bridge?.onClock((incoming) => {
 
 const offShown = bridge?.onShown(() => {
   entrance()
-  void nextTick(() => publishProbes(true))
 })
 
 const offHidden = bridge?.onHidden(() => {
@@ -672,22 +540,12 @@ const offHover = bridge?.onHover((value) => {
   hot.value = value
 })
 
-const offInk = bridge?.onInk((luminance) => {
-  tone.value = lyricTone(luminance, tone.value)
-})
-
-let probeObserver: ResizeObserver | undefined
-
 onMounted(() => {
   window.addEventListener('keydown', onKey, true)
   const el = card.value
-  if (el) {
+  if (el)
     gsap.set(el, motionReduced() ? { autoAlpha: 1 } : { autoAlpha: 0, y: 8, scale: 0.96 })
-    probeObserver = new ResizeObserver(() => publishProbes(false))
-    probeObserver.observe(el)
-  }
   frame = requestAnimationFrame(tick)
-  void nextTick(() => publishProbes(true))
   bridge?.ready()
 })
 
@@ -697,8 +555,6 @@ onScopeDispose(() => {
   offShown?.()
   offHidden?.()
   offHover?.()
-  offInk?.()
-  probeObserver?.disconnect()
   if (!import.meta.client)
     return
   window.removeEventListener('keydown', onKey, true)
@@ -715,7 +571,6 @@ onScopeDispose(() => {
       ref="card"
       class="qp-lyrics-card"
       :class="{ 'is-locked': locked, 'is-hot': hot }"
-      :style="inkVars"
     >
       <button
         v-if="locked"

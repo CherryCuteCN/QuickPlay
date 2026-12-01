@@ -19,36 +19,41 @@ html.qp-glass .qp-lyrics-body {
   background-color: transparent !important;
 }
 
-/* Lyric ink is not a theme color. The page writes these from the backdrop
-   behind the line; the values here are only the first frame, before a sample
-   arrives. Light and dark mode must not override them. */
+/* Lyric ink is fixed white, not a theme color and not sampled from the desktop.
+   The words float over whatever the listener has open, and a caption that
+   changed from white to black as a window moved behind it read as a glitch. A
+   soft shadow carries the contrast instead, so white stays legible on a light
+   wall. Light and dark mode must not override these. */
 @property --qp-lyric-sung {
   syntax: '<color>';
   inherits: true;
-  initial-value: rgb(244, 244, 246);
+  initial-value: rgb(250, 250, 252);
 }
 
 @property --qp-lyric-rest {
   syntax: '<color>';
   inherits: true;
-  initial-value: rgb(244, 244, 246);
+  initial-value: rgb(250, 250, 252);
 }
 
 @property --qp-lyric-context {
   syntax: '<color>';
   inherits: true;
-  initial-value: rgb(244, 244, 246);
+  initial-value: rgb(250, 250, 252);
 }
 
 html.qp-glass {
   color-scheme: light;
-  --qp-lyric-sung: rgb(244 244 246);
-  --qp-lyric-rest: rgb(244 244 246 / 36%);
-  --qp-lyric-context: rgb(244 244 246 / 62%);
-  --qp-chip: rgb(22 22 28 / 6%);
-  --qp-chip-hover: rgb(22 22 28 / 10%);
-  --ui-text: rgb(28 28 32 / 82%);
-  --ui-text-muted: rgb(60 62 72 / 64%);
+  --qp-lyric-sung: rgb(250 250 252);
+  --qp-lyric-rest: rgb(250 250 252 / 46%);
+  --qp-lyric-context: rgb(250 250 252 / 72%);
+  /* The chrome sits on the dark glass a hovered card paints, so it is light in
+     both color schemes. The card is its own surface: the app's light or dark
+     theme has nothing to say about what is painted over a foreign desktop. */
+  --qp-chip: rgb(255 255 255 / 8%);
+  --qp-chip-hover: rgb(255 255 255 / 16%);
+  --ui-text: rgb(246 246 250 / 92%);
+  --ui-text-muted: rgb(230 232 240 / 62%);
 }
 
 html.dark.qp-glass {
@@ -91,31 +96,31 @@ html.dark.qp-glass {
   transition:
     background-color 0.16s ease,
     border-color 0.16s ease,
-    box-shadow 0.16s ease,
-    --qp-lyric-sung 0.18s linear,
-    --qp-lyric-rest 0.18s linear,
-    --qp-lyric-context 0.18s linear;
+    box-shadow 0.16s ease;
   -webkit-app-region: drag;
 }
 
+/* The panel the words get when the pointer is on the card. It is a dark glass,
+   not white: the ink is fixed white, so a light panel would erase the line the
+   listener is hovering to read. */
 .qp-lyrics-card.is-hot:not(.is-locked) {
-  --qp-card: rgb(252 252 253);
-  border-color: rgb(15 15 25 / 8%);
+  --qp-card: rgb(24 25 30 / 82%);
+  border-color: rgb(255 255 255 / 12%);
   background-color: var(--qp-card);
-  background-image: linear-gradient(180deg, rgb(255 255 255 / 78%), rgb(255 255 255 / 0%) 62%);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 9%), rgb(255 255 255 / 0%) 62%);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 90%),
-    inset 0 0 0 0.5px rgb(255 255 255 / 40%);
+    inset 0 1px 0 rgb(255 255 255 / 14%),
+    inset 0 0 0 0.5px rgb(255 255 255 / 6%);
 }
 
 html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
-  --qp-card: rgb(30 32 39);
-  border-color: rgb(255 255 255 / 10%);
+  --qp-card: rgb(18 19 23 / 84%);
+  border-color: rgb(255 255 255 / 12%);
   background-color: var(--qp-card);
-  background-image: linear-gradient(180deg, rgb(255 255 255 / 7%), rgb(255 255 255 / 0%) 58%);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 8%), rgb(255 255 255 / 0%) 58%);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 10%),
-    inset 0 0 0 0.5px rgb(255 255 255 / 5%);
+    inset 0 1px 0 rgb(255 255 255 / 12%),
+    inset 0 0 0 0.5px rgb(255 255 255 / 6%);
 }
 
 .qp-lyrics-bar {
@@ -222,13 +227,10 @@ html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
   color: var(--qp-lyric-sung);
 }
 
+/* The chrome sits on the dark glass, so the focus ring is light. */
 .qp-lyrics-button:focus-visible {
-  outline: 2px solid rgb(28 28 32 / 45%);
+  outline: 2px solid rgb(255 255 255 / 62%);
   outline-offset: 1px;
-}
-
-html.dark.qp-glass .qp-lyrics-button:focus-visible {
-  outline-color: rgb(255 255 255 / 45%);
 }
 
 .qp-lyrics-icon {
@@ -262,9 +264,16 @@ html.dark.qp-glass .qp-lyrics-button:focus-visible {
   cursor: grabbing;
 }
 
+/* White ink on an unknown wall needs a lift to stay readable over a bright
+   photo — that is what removes the need to flip the ink to black. It lives on
+   the hero, which wraps every row: a `text-shadow` on a token painted through
+   `background-clip: text` shows up as a solid copy of the glyph behind the
+   gradient, and a filter on the line itself would be cut off by the row's own
+   horizontal clip. */
 .qp-lyrics-hero {
   position: relative;
   margin: 0;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%));
 }
 
 .qp-lyrics-block {
@@ -330,8 +339,7 @@ html.dark.qp-glass .qp-lyrics-button:focus-visible {
 .qp-lyrics-token,
 .qp-lyrics-translation,
 .qp-lyrics-message {
-  /* No outline, no stroke, no shadow. The ink is chosen from the backdrop
-     instead, so the type never needs a halo to stay readable. */
+  /* No stroke, no per-glyph shadow: the lift is the hero filter. */
   -webkit-text-stroke: 0;
   text-shadow: none;
 }

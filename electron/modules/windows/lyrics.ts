@@ -24,7 +24,6 @@ import {
   type LyricClock,
   type LyricWindowState,
 } from '../../../shared/lyrics.js'
-import { followBackdrop, nudgeBackdrop, offerBackdropProbes, restBackdrop } from '../lyrics/backdrop.js'
 import { bestDisplay, cardArea, clampOrigin } from '../lyrics/geometry.js'
 import {
   LYRICS_CLOCK,
@@ -33,7 +32,6 @@ import {
   LYRICS_HIDDEN,
   LYRICS_HIDE,
   LYRICS_LOCK,
-  LYRICS_PROBE,
   LYRICS_READY,
   LYRICS_SHOWN,
   LYRICS_STATE,
@@ -177,12 +175,6 @@ export function installLyrics(): void {
     if (win)
       sendClock(win)
   })
-
-  ipcMain.on(LYRICS_PROBE, (event, raw: unknown) => {
-    if (!isLyricsContents(event.sender))
-      return
-    offerBackdropProbes(raw)
-  })
 }
 
 /** The shortcut's entry point: show the card, or hide it when it is up. */
@@ -220,7 +212,6 @@ export function concealLyricsWindow(): void {
     return
   hiding = true
   stopPointer(win)
-  restBackdrop()
   publish()
   if (!win.webContents.isDestroyed())
     win.webContents.send(LYRICS_HIDDEN)
@@ -309,7 +300,6 @@ function ensureLyricsWindow(): BrowserWindow {
     const next = win.getContentBounds()
     placement = { ...placement, x: next.x, y: next.y }
     writeLyricPlacement(placement)
-    nudgeBackdrop()
   })
 
   // A reload throws the page state away, so the handshake has to be given up on
@@ -363,7 +353,6 @@ function present(win: BrowserWindow, animate = true): void {
   publish()
   sendClock(win)
   startPointer()
-  followBackdrop(win)
   if (win.webContents.isDestroyed())
     return
   if (animate)
