@@ -86,71 +86,6 @@ const tokens = computed(() => (mode.value === 'line' ? playhead.value.frame?.tok
  */
 const glyphs = computed(() => tokens.value.map(token => glyphsOf(token)))
 
-/**
- * Lays the line out in pixels: the row's width, and every token's and glyph's
- * offset inside it.
- *
- * Cached in JS rather than read from the DOM each frame. `offsetLeft` forces a
- * layout, and the frame loop both reads and writes styles — measuring twelve
- * times a frame for nine letters is how a smooth sweep turns into a stutter. The
- * boxes only change when the words do, or when the type size does, so they are
- * measured at exactly those two moments and read from the cache in between.
- *
- * `offsetLeft`/`offsetWidth` rather than client rects: the breath floats the
- * hero and the line change scales the block, and a rect is measured *through*
- * those transforms. Layout metrics ignore them.
- */
-interface Box {
-  left: number
-  width: number
-}
-
-const tokenBoxes: Box[] = []
-const glyphBoxes: Box[] = []
-
-function layoutGlyphs(run: HTMLElement): void {
-  tokenBoxes.length = 0
-  glyphBoxes.length = 0
-  for (const node of run.querySelectorAll<HTMLElement>('.qp-lyrics-token'))
-    tokenBoxes.push({ left: node.offsetLeft - run.offsetLeft, width: node.offsetWidth })
-  for (const node of run.querySelectorAll<HTMLElement>('.qp-lyrics-glyph'))
-    glyphBoxes.push({ left: node.offsetLeft - run.offsetLeft, width: node.offsetWidth })
-}
-
-/**
- * Where the voice currently is along the row, in pixels.
- *
- * The current token's window is walked by `progress`, so the boundary crosses
- * each word at a constant px/second — and because the letters inside a word are
- * laid out proportionally, it crosses a wide letter slower than a narrow one for
- * free. That is the whole "advance by width, not by count" requirement: there is
- * no per-language arithmetic anywhere, only a pixel position.
- */
-function sweepAt(head: LyricPlayhead): number {
-  const token = tokenBoxes[head.token]
-  if (!token)
-    return 0
-  const into = head.revealing ? head.progress : 1
-  return token.left + token.width * into
-}
-
-/**
- * The glyph the sweep is currently inside, or the last one before it.
- *
- * Scanned rather than indexed: a line is a handful of glyphs, so the loop is
- * cheaper than keeping an index in sync with a playhead that can jump when the
- * clock is seeked.
- */
-function glyphIndexAt(sweep: number): number {
-  let found = -1
-  for (let index = 0; index < glyphBoxes.length; index += 1) {
-    if (glyphBoxes[index]!.left > sweep)
-      break
-    found = index
-  }
-  return found
-}
-
 const translation = computed(() => (
   mode.value === 'line' ? playhead.value.frame?.translation?.trim() || '' : ''
 ))
@@ -381,32 +316,89 @@ function onWheel(event: WheelEvent): void {
 }
 
 /**
- * Write the sweep and the swell onto the line.
+ * Lays the line out in pixels: the row's width, and every token's and glyph's
+ * offset inside it.
  *
- * The gradient is the animation. Routing it through Vue stepped it, because the
- * playhead was only published a hundred times per token — and with the sweep
- * expressed as one pixel position along the row, the whole line costs one style
- * write per frame instead of one per token.
+ * Cached in JS rather than read from the DOM each frame. `offsetLeft` forces a
+ * layout, and the frame loop both reads and writes styles — measuring twelve
+ * times a frame for nine letters is how a smooth sweep turns into a stutter. The
+ * boxes only change when the words do, or when the type size does, so they are
+ * measured at exactly those two moments and read from the cache in between.
+ *
+ * `offsetLeft`/`offsetWidth` rather than client rects: the breath floats the
+ * hero and the line change scales the block, and a rect is measured *through*
+ * those transforms. Layout metrics ignore them.
  */
-function applyLine(): void {
-  const run = runOf(lineEl.value)
-  if (!run || mode.value !== 'line') {
-    liveGlyph(null)
-    return
+interface Box {
+  left: number
+  width: number
+}
+
+const tokenBoxes: Box[] = []
+const glyphBoxes: Box[] = []
+
+function layoutGlyphs(run: HTMLElement): void {
+  tokenBoxes.length = 0
+  glyphBoxes.length = 0
+  for (const node of run.querySelectorAll<HTMLElement>('.qp-lyrics-token'))
+    tokenBoxes.push({ left: node.offsetLeft - run.offsetLeft, width: node.offsetWidth })
+  for (const node of run.querySelectorAll<HTMLElement>('.qp-lyrics-glyph'))
+    glyphBoxes.push({ left: node.offsetLeft - run.offsetLeft, width: node.offsetWidth })
+}
+
+/**
+ * Where the voice currently is along the row, in pixels.
+ *
+ * The current token's window is walked by `progress`, so the boundary crosses
+ * each word at a constant px/second — and because the letters inside a word are
+ * laid out proportionally, it crosses a wide letter slower than a narrow one for
+ * free. That is the whole "advance by width, not by count" requirement: there is
+ * no per-language arithmetic anywhere, only a pixel position.
+ */
+function sweepAt(head: LyricPlayhead): number {
+  const token = tokenBoxes[head.token]
+  if (!token)
+    return 0
+  const into = head.revealing ? head.progress : 1
+  return token.left + token.width * into
+}
+
+/**
+ * The glyph the sweep is currently inside, or the last one before it.
+ *
+ * Scanned rather than indexed: a line is a handful of glyphs, so the loop is
+ * cheaper than keeping an index in sync with a playhead that can jump when the
+ * clock is seeked.
+ */
+function glyphIndexAt(sweep: number): number {
+  let found = -1
+  for (let index = 0; index < glyphBoxes.length; index += 1) {
+    if (glyphBoxes[index]!.left > sweep)
+      break
+    found = index
   }
-  const head = live
-  const sweep = sweepAt(head, run)
-  setVar(run, '--qp-sweep', `${Math.round((sweep ?? 0) * 4) / 4}px`)
-  liveGlyph(head.phase === 'revealing' ? glyphAt(sweep, run) : null)
+  return found
 }
 
 /**
  * Write the sweep and the swell onto the line.
  *
  * The gradient is the animation. Routing it through Vue stepped it, because the
- * playhead was only published a hundred times per token — and with the boundary
- * expressed as one pixel position on the row, the whole line costs a single
- * style write per frame however many glyphs it holds.
+ * playhead was only published a hundred times per token — and the boundary is
+ * one pixel position along the row, so the whole line costs one read of the
+ * playhead rather than one per glyph.
+ *
+ * The position is converted to a percentage *inside each glyph* before it is
+ * written, because that is the box the gradient is clipped to. See the
+ * `.qp-lyrics-line .qp-lyrics-glyph` rule for why the clip cannot live on the
+ * row: a scaled descendant inside an ancestor's `background-clip: text` is
+ * painted twice.
+ *
+ * The soft edge matters as much as the position. A feather is only applied to
+ * the one glyph the boundary is actually crossing; a glyph wholly behind it is
+ * solid sung and one wholly ahead is solid rest. Feathering every glyph would
+ * give every letter a fading right edge, which reads as a row of separate
+ * highlights instead of one line being filled.
  */
 function applyLine(): void {
   const run = runOf(lineEl.value)
@@ -416,11 +408,45 @@ function applyLine(): void {
   }
   const head = live
   const sweep = sweepAt(head)
-  // Quarter-pixel rounding: the value is already damped by the playhead, and a
-  // sub-pixel difference is invisible while still dirtying the style each frame.
-  setVar(run, '--qp-sweep', `${Math.round(sweep * 4) / 4}px`)
+  const nodes = run.querySelectorAll<HTMLElement>('.qp-lyrics-glyph')
+  for (let index = 0; index < nodes.length; index += 1) {
+    const box = glyphBoxes[index]
+    const node = nodes[index]
+    if (!box || !node)
+      continue
+    const fill = glyphFill(sweep, box)
+    setVar(node, '--qp-fill', fill.fill)
+    setVar(node, '--qp-feather', fill.feather)
+  }
   liveGlyph(head.phase === 'revealing' ? glyphNodeAt(run, glyphIndexAt(sweep)) : null)
 }
+
+/** How far the sweep has crossed one glyph, and how soft its edge should be. */
+function glyphFill(sweep: number, box: Box): { fill: string, feather: string } {
+  if (box.width <= 0)
+    return { fill: sweep >= box.left ? '100%' : '0%', feather: '0px' }
+  if (sweep >= box.left + box.width)
+    return { fill: '100%', feather: '0px' }
+  if (sweep <= box.left)
+    return { fill: '0%', feather: '0px' }
+  const percent = ((sweep - box.left) / box.width) * 100
+  // The feather is expressed in the same percentages the boundary is, so it
+  // scales with the glyph: `FEATHER_PX` of travel either side of the edge
+  // becomes a proportion of this glyph's width. A fixed em would be huge on a
+  // narrow `i` and tiny on a wide Han character.
+  const feather = Math.min(50, (FEATHER_PX / box.width) * 100)
+  return { fill: `${Math.round(percent * 10) / 10}%`, feather: `${Math.round(feather * 10) / 10}%` }
+}
+
+/**
+ * Half-width of the soft edge, in the glyph's own pixels.
+ *
+ * Small on purpose: this is the difference between a wipe and a moving band of
+ * light. The face is 600-weight at lyric size, so a couple of pixels already
+ * reads as a gradient, and anything wider starts to look like the word is
+ * glowing rather than being sung.
+ */
+const FEATHER_PX = 3
 
 /** The nth glyph in the row, by the order it paints. */
 function glyphNodeAt(run: HTMLElement, index: number): HTMLElement | null {

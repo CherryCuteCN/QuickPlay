@@ -364,51 +364,52 @@ html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
   text-shadow: none;
 }
 
-/* The sweep lives on the row, not on each word.
+/* The sweep is painted per glyph, and the boundary is still measured in pixels
+ * along the row.
  *
- * One gradient across the whole line, whose boundary is a *pixel position*
- * (`--qp-sweep`) rather than a percentage of a word. That is what makes the
- * highlight advance at a constant speed across the type instead of restarting at
- * every word: a wide Han character is crossed slowly, a narrow `i` almost
- * instantly, and the hand-off inside a Latin word falls between its letters.
- * Measuring in words would put a seam at every word boundary, which reads as a
- * stutter precisely on the lines that are sung as one phrase.
+ * The pixel part is not an implementation detail, it is the effect: one number
+ * that advances across the whole line at a constant speed means a wide Han
+ * character is crossed slowly and a narrow `i` almost instantly, with no
+ * per-language arithmetic anywhere. Measuring in words would put a seam at every
+ * word boundary and read as a stutter on exactly the lines sung as one phrase.
+ *
+ * The *clipping box*, though, has to be the glyph rather than the row. A
+ * `background-clip: text` on an ancestor clips against that ancestor's layout,
+ * while a transformed descendant is painted in its own coordinate space — so the
+ * glyph being scaled got drawn twice, once through the row's clip and once as
+ * its own text. That is the doubling this replaced. Each glyph now carries its
+ * own gradient, with the row's pixel boundary converted into a percentage of
+ * that one glyph, so nothing is ever clipped from a box it does not own.
  *
  * The padding is the space the gradient needs. A `background-clip: text` fill is
- * only painted inside the box's own background area, and for a run of text that
- * area is the font's ascent-to-descent box — not the line box. This face
- * descends further than its metrics admit: `g`, `j`, `p`, `q`, `y` reach -0.23em
- * against a -0.15em descent, so the tail of every one of them fell outside the
+ * only painted inside the box's own background area, and for text that area is
+ * the font's ascent-to-descent box — not the line box. This face descends
+ * further than its metrics admit: `g`, `j`, `p`, `q`, `y` reach -0.23em against
+ * a -0.15em descent, so the tail of every one of them fell outside the
  * gradient's paint box and was never drawn. Vertical padding does not move the
  * line box, so the words stay put; it only gives the gradient somewhere to
- * reach. It stays inside the 0.16em the row itself clips at.
- *
- * Scoped to the lyric line on purpose: the translation row is the same
- * `qp-lyrics-run` element, and it is one flat colour, not a sweep. */
-.qp-lyrics-line .qp-lyrics-run {
-  --qp-sweep: 0px;
+ * reach. It stays inside the 0.16em the row itself clips at. */
+.qp-lyrics-run {
   display: block;
   width: max-content;
-  padding-block: 0.16em;
-  margin-block: -0.16em;
   white-space: nowrap;
+}
+
+.qp-lyrics-line .qp-lyrics-glyph {
+  /* `--qp-fill` is how far the sweep has crossed *this* glyph, 0..100%;
+     `--qp-feather` is the soft edge, and it is only non-zero for the one glyph
+     the boundary is inside. */
+  --qp-fill: 0%;
+  --qp-feather: 0px;
   background-image: linear-gradient(
     90deg,
-    var(--qp-lyric-sung) calc(var(--qp-sweep) - 0.09em),
-    var(--qp-lyric-rest) calc(var(--qp-sweep) + 0.09em)
+    var(--qp-lyric-sung) calc(var(--qp-fill) - var(--qp-feather)),
+    var(--qp-lyric-rest) calc(var(--qp-fill) + var(--qp-feather))
   );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
-}
-
-/* The translation and the message keep the plain `width: max-content` behaviour:
-   they are static rows that only ever pan horizontally. */
-.qp-lyrics-run {
-  display: block;
-  width: max-content;
-  white-space: nowrap;
 }
 
 /* An inline box cannot be transformed, so a word and a glyph are made
@@ -484,14 +485,15 @@ html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
   .qp-lyrics-bar,
   .qp-lyrics-unlock,
   .qp-lyrics-token,
+  .qp-lyrics-glyph,
   .qp-lyrics-swap-enter-active,
   .qp-lyrics-swap-leave-active {
     transition: none;
   }
 
-  /* A reduced-motion listener gets no swell on the sung word. The gradient sweep
-     still marks where the voice is, so nothing is lost but the movement. */
-  .qp-lyrics-token.is-live {
+  /* A reduced-motion listener gets no swell on the sung glyph. The gradient
+     sweep still marks where the voice is, so nothing is lost but the movement. */
+  .qp-lyrics-glyph.is-live {
     transform: none;
   }
 }
