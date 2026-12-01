@@ -42,17 +42,10 @@ html.qp-glass .qp-lyrics-body {
   initial-value: rgb(250, 250, 252);
 }
 
-/* The one value the voice drives, written by the page on animation frames.
- *
- * Registered so it is parsed once as a number: an unregistered custom property
- * is re-tokenised at every use, which matters here because it is read inside
- * `rgb()` — the one place a stray token silently voids the whole declaration
- * instead of falling back to the initial value. */
-@property --qp-glow {
-  syntax: '<number>';
-  inherits: true;
-  initial-value: 0;
-}
+/* The bloom used to be `--qp-glow` here, a registered number read by a
+   `drop-shadow()` on the hero. It is gone: a filter whose blur changes is the
+   most expensive kind of animated style, so the light now lives on the glyph
+   itself as an inline `text-shadow` written while the arc passes over it. */
 
 html.qp-glass {
   color-scheme: light;
@@ -283,17 +276,18 @@ html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
    gradient, and a filter on the line itself would be cut off by the row's own
    horizontal clip.
 
-   The second shadow is the bloom the line carries while it is being sung:
-   `--qp-glow` is written by the page off the song's clock, so the light rises
-   and falls over a few seconds instead of on every word. A blurred drop-shadow
-   of a transparent-fill glyph is the honest way to glow text painted by a
-   background gradient — its alpha is the glyph shape, not a stand-in for it. */
+   The bloom is *not* here. It used to be a second `drop-shadow()` in this list,
+   driven by `--qp-glow` — and that was the most expensive thing on the page: a
+   filter whose blur radius changes invalidates the whole hero's filter region,
+   so the browser re-rastered every glyph of the line sixty times a second to
+   animate one soft halo. It now lives per glyph as a `text-shadow` (see the
+   `--qp-glyph-glow` rule below), which repaints only the glyph that owns it —
+   and has the happy side effect that the light *travels with the arc* instead
+   of hanging around the whole line. */
 .qp-lyrics-hero {
   position: relative;
   margin: 0;
-  filter:
-    drop-shadow(0 1px 2px rgb(0 0 0 / 45%))
-    drop-shadow(0 0 0.3em rgb(255 255 255 / var(--qp-glow, 0)));
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%));
   /* Only the breath writes this, and it is written every frame, so the browser
      is told once that it will move rather than re-deciding each time. */
   will-change: translate;
@@ -311,11 +305,18 @@ html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
    card: the window is exactly the card, and a 3D transform blurs the type on a
    clear window. The scale is gentle — 0.97 to 1 reads as arriving, 0.9 reads as
    a zoom, and the line-change happens often enough that the bigger move starts
-   to feel nervous. */
+   to feel nervous.
+
+   Opacity and travel now finish together, on one curve. They used to be two
+   different durations (0.46s and 0.62s), which meant the new line went fully
+   solid while it was still drifting the last fraction of an em — the eye reads
+   that tail as the line *settling late*, which is most of what "not smooth"
+   was. A shared curve also makes the arrival land on a single beat. */
 .qp-lyrics-swap-enter-active {
   transition:
-    opacity 0.46s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
 }
 
 .qp-lyrics-swap-leave-active {
@@ -325,18 +326,19 @@ html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
   left: 0;
   pointer-events: none;
   transition:
-    opacity 0.26s ease,
-    transform 0.26s ease;
+    opacity 0.3s cubic-bezier(0.4, 0, 1, 1),
+    transform 0.3s cubic-bezier(0.4, 0, 1, 1);
+  will-change: opacity, transform;
 }
 
 .qp-lyrics-swap-enter-from {
   opacity: 0;
-  transform: translateY(0.22em) scale(0.965);
+  transform: translateY(0.2em) scale(0.972);
 }
 
 .qp-lyrics-swap-leave-to {
   opacity: 0;
-  transform: translateY(-0.26em) scale(0.985);
+  transform: translateY(-0.2em) scale(0.99);
 }
 
 .qp-lyrics-line {
@@ -346,12 +348,12 @@ html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
      the negative margin keeps the layout as tight as before.
 
      0.34em rather than the bare ascender's worth: the arc lifts a glyph up to
-     0.08em × 3 ≈ 0.24em at its peak and the swell grows the cap height by
-     another ~0.09em from its origin, so the box has to clear ~0.33em above the
+     0.095em × 3 ≈ 0.29em at its peak and the swell grows the glyph another
+     ~0.12em above its own origin, so the box has to clear ~0.44em above the
      baseline or the crest of the wave gets shaved off — which reads as the
      lift being clipped rather than as a shape. */
-  padding: 0.34em 0;
-  margin-block: -0.34em;
+  padding: 0.44em 0;
+  margin-block: -0.44em;
   overflow: hidden;
   margin-inline: 0;
   font-size: 1em;
@@ -365,7 +367,9 @@ html.dark.qp-glass .qp-lyrics-card.is-hot:not(.is-locked) {
 .qp-lyrics-glyph,
 .qp-lyrics-translation,
 .qp-lyrics-message {
-  /* No stroke, no per-glyph shadow: the lift is the hero filter. */
+  /* No stroke, no per-glyph shadow at rest: the lift is the hero filter. The
+     crest's halo is written inline per glyph while it is sung, which outranks
+     this and clears itself when the glyph settles. */
   -webkit-text-stroke: 0;
   text-shadow: none;
 }
