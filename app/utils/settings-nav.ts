@@ -17,6 +17,9 @@ export const settingsNav = [
   // The library sheet's placement and shelves, right after the other floating
   // surface: the two panels are configured together.
   { labelKey: 'settings.nav.library', icon: 'i-lucide-library', to: '/settings/library' },
+  // Desktop output the app produces on its own, right after the surfaces it draws:
+  // the banner is the one thing that appears outside every window.
+  { labelKey: 'settings.nav.notify', icon: 'i-lucide-bell', to: '/settings/notify' },
   { labelKey: 'settings.nav.shortcuts', icon: 'i-lucide-keyboard', to: '/settings/shortcuts' },
   { labelKey: 'settings.nav.language', icon: 'i-lucide-languages', to: '/settings/language' },
   { labelKey: 'settings.nav.providers', icon: 'i-lucide-blocks', to: '/settings/providers' },
@@ -51,6 +54,8 @@ export function clientBundleIcons(): string[] {
     'i-lucide-calendar-clock',
     'i-lucide-repeat',
     'i-lucide-refresh-cw',
+    // Rendered by the notifications page's sample banner.
+    'i-lucide-music',
     ...searchBundleIcons(),
     ...playerBundleIcons(),
     ...lyricsBundleIcons(),

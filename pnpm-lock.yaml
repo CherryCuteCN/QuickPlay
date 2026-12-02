@@ -26,6 +26,9 @@ importers:
       '@quickplay/lyrics':
         specifier: workspace:*
         version: link:packages/lyrics
+      '@quickplay/notify':
+        specifier: workspace:*
+        version: link:packages/notify
       '@quickplay/player':
         specifier: workspace:*
         version: link:packages/player
@@ -94,6 +97,8 @@ importers:
   packages/log: {}
 
   packages/lyrics: {}
+
+  packages/notify: {}
 
   packages/player:
     dependencies:

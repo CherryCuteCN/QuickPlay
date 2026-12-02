@@ -19,6 +19,15 @@ let owner: WebContents | null = null
 let transport: MediaTransport = EMPTY_TRANSPORT
 const transportListeners = new Set<() => void>()
 
+/**
+ * Everything that wants the whole snapshot, not just the menu's slice.
+ *
+ * The tray only needs status/title/mode, but a "now playing" banner needs the
+ * performer and the cover too. Rather than have every such consumer re-parse the
+ * IPC payload, the already-validated snapshot is fanned out from here.
+ */
+const stateListeners = new Set<(state: MediaState) => void>()
+
 function artworkUrl(value: unknown): string | null {
   if (typeof value !== 'string')
     return null
@@ -102,6 +111,7 @@ export function installMedia(): void {
     owner = event.sender
     syncMpris(state)
     publishTransport(state)
+    publishState(state)
   })
 
   listenMpris((command: MediaCommandEvent) => {
@@ -145,8 +155,29 @@ function publishTransport(state: MediaState): void {
   for (const listener of transportListeners) listener()
 }
 
+/**
+ * Calls `listener` with every validated playback snapshot.
+ *
+ * Deliberately unfiltered: the transport listener above exists so the tray is
+ * *not* woken four times a second, while a consumer that has to notice a track
+ * change (a now-playing banner) needs each snapshot to decide that for itself.
+ * It is one function call per publish, which is cheap next to the IPC that
+ * carried it here.
+ */
+export function onMediaState(listener: (state: MediaState) => void): () => void {
+  stateListeners.add(listener)
+  return () => {
+    stateListeners.delete(listener)
+  }
+}
+
+function publishState(state: MediaState): void {
+  for (const listener of stateListeners) listener(state)
+}
+
 export function disposeMedia(): void {
   owner = null
   transportListeners.clear()
+  stateListeners.clear()
   destroyMpris()
 }

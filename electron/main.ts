@@ -6,6 +6,7 @@ import { runCrashVerification, VERIFY_CRASH_ARGUMENT } from './diag/verify-crash
 import { installHost, registerPrivilegedScheme } from './modules/host/index.js'
 import { captureConsole, installLogFile, logger } from './modules/log/index.js'
 import { installMedia } from './modules/media/index.js'
+import { installNotifyModule } from './modules/notify/index.js'
 import { installLyrics } from './modules/windows/lyrics.js'
 import { installLibraryModule } from './modules/library/index.js'
 import { installPlayer } from './modules/windows/player.js'
@@ -90,6 +91,10 @@ function boot(): void {
     registerSearchIpc()
     installProviders()
     installMedia()
+    // After the media module: the banner listens to the snapshots that module
+    // validates and fans out, so subscribing before it exists would miss the
+    // first song of the session.
+    installNotifyModule()
     installHost()
     installShortcuts(refreshShellMenu)
 

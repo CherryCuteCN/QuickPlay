@@ -182,6 +182,22 @@ export function togglePlayerWindow(): void {
 }
 
 /**
+ * Shows the capsule if it is not already up.
+ *
+ * The idempotent half of {@link togglePlayerWindow}, for a caller that means
+ * "put this on screen" rather than "flip it" — a notification click, where a
+ * listener who already has the pill open must not have it dismissed.
+ */
+export function showPlayerWindow(): void {
+  const win = heldWindow('player')
+  if (win && win.isVisible() && !hiding)
+    return
+  const reversed = cancelHide()
+  pendingPresent = false
+  request(ensurePlayerWindow(), !win || !win.isVisible() || reversed)
+}
+
+/**
  * Fades the pill out, then hides the window.
  *
  * A hidden renderer stops painting, so the window cannot animate itself away —

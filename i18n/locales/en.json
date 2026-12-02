@@ -8,6 +8,7 @@
       "appearance": "Appearance",
       "lyrics": "Floating lyrics",
       "library": "Library",
+      "notify": "Notifications",
       "language": "Language",
       "quality": "Audio quality",
       "shortcuts": "Shortcuts",
@@ -75,6 +76,17 @@
         "liked": "The platform's own “Liked” collection, read once you are signed in.",
         "playlists": "Playlists you built, read once you are signed in."
       }
+    },
+    "notify": {
+      "title": "Notifications",
+      "enabled": "Notify when the song changes",
+      "hint": "A system notification with the song and artist appears whenever a new song starts — whether you picked it or the queue moved on.",
+      "denied": "QuickPlay is not allowed to send notifications. Allow it in System Settings → Notifications, then restart the app.",
+      "unsupported": "This system cannot show desktop notifications.",
+      "preview": "Preview",
+      "previewTitle": "晴天",
+      "previewBody": "周杰伦 · 叶惠美",
+      "note": "Every play surface notifies: search, the library, and the capsule. Resuming a paused song does not notify again."
     },
     "language": {
       "title": "Language",
@@ -202,7 +214,10 @@
       "librarySideSaved": "Library position saved",
       "librarySideFailed": "Couldn't save that, please try again",
       "libraryProviderSaved": "Library platform switched",
-      "libraryProviderFailed": "Couldn't switch, please try again"
+      "libraryProviderFailed": "Couldn't switch, please try again",
+      "notifyEnabled": "Song notifications on",
+      "notifyDisabled": "Song notifications off",
+      "notifyFailed": "Couldn't save that, please try again"
     }
   },
   "search": {

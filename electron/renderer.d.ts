@@ -6,6 +6,7 @@ import type { DesktopShell } from './modules/shell/contract.js'
 import type { LyricSheet } from '@quickplay/providers'
 import type { LibraryPage, LibraryPageRequest, LibraryPlaylistDetail, LibraryProviderId, LibrarySettings, LibraryView } from '../shared/library.js'
 import type { LyricClock, LyricFaceFile, LyricFacePick, LyricWindowState } from '../shared/lyrics.js'
+import type { NotifySettings, NotifyStatus } from '../shared/notify.js'
 import type { PlayPayload } from '../shared/player.js'
 import type { SearchPage, SearchRequest } from '../shared/search.js'
 import type { ShortcutId, ShortcutState, ShortcutWriteResult } from '../shared/shortcuts.js'
@@ -154,6 +155,19 @@ export interface QuickPlayDesktop {
     onHidden: (listener: () => void) => () => void
     /** The saved edge changed (from settings or the panel's own handle). */
     onState: (listener: (settings: LibrarySettings) => void) => () => void
+  }
+  notify: {
+    /** The saved switch. */
+    settings: () => Promise<NotifySettings>
+    /**
+     * Whether announcing is possible at all: the host's own answer, plus whether
+     * the OS refused a banner this session.
+     */
+    status: () => Promise<NotifyStatus>
+    /** Saves the switch; returns the stored answer. */
+    setEnabled: (enabled: boolean) => Promise<NotifySettings>
+    /** The switch or the OS's verdict changed. */
+    onState: (listener: (state: { settings: NotifySettings, status: NotifyStatus }) => void) => () => void
   }
 }
 

@@ -100,20 +100,24 @@ function systemMediaBridge(): SystemMediaBridge | undefined {
   if (!desktop?.media)
     return undefined
   // Linux MPRIS follows the position (its `Seeked` signal), so nothing there
-  // may be dropped. The tray only paints a status and a title, so everywhere
-  // else a snapshot that would repaint the same rows is not worth an IPC hop —
-  // the engine publishes on every `timeupdate`, four times a second.
+  // may be dropped. Everywhere else the snapshot is only worth an IPC hop when
+  // something a main-process surface paints has moved: the tray's status row and
+  // the now-playing banner. The engine publishes on every `timeupdate`, four
+  // times a second, and none of those is news.
   const needsPosition = desktop.platform === 'linux'
   let lastStatus: string | null = null
-  let lastName: string | null = null
+  let lastTrack: string | null = null
   return {
     sync: (state) => {
       if (!needsPosition) {
-        const name = state.track?.title ?? ''
-        if (state.status === lastStatus && name === lastName)
+        // The track's identity, not just its title: two songs can share a name,
+        // and a change that were filtered out here would leave the banner and
+        // the tray naming the previous track.
+        const track = state.track ? `${state.track.id}\u0000${state.track.title}` : ''
+        if (state.status === lastStatus && track === lastTrack)
           return
         lastStatus = state.status
-        lastName = name
+        lastTrack = track
       }
       desktop.media.sync(state)
     },
