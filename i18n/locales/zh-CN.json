@@ -64,6 +64,11 @@
         "right": "面板停靠屏幕右边缘，从右侧滑出。默认位置。"
       },
       "sideNote": "面板已经打开时也会立即移过去，不用重新打开。",
+      "platformGroup": "读取哪个平台",
+      "platformHints": {
+        "qqmusic": "「我喜欢」和「我的歌单」都从QQ音乐读取，登录后可用。"
+      },
+      "platformNote": "音乐库面板会跟着切换，已经打开的面板会立刻重新读取。播放记录始终来自本机。",
       "shelves": "包含的分类",
       "shelfHints": {
         "recent": "本机记录的播放历史。平台没有开放最近播放接口，所以这份记录只在这台设备上。",
@@ -194,7 +199,9 @@
       "shortcutFailed": "快捷键没有保存成功",
       "shortcutReset": "已恢复默认快捷键",
       "librarySideSaved": "音乐库位置已保存",
-      "librarySideFailed": "没有保存成功，请重试"
+      "librarySideFailed": "没有保存成功，请重试",
+      "libraryProviderSaved": "音乐库平台已切换",
+      "libraryProviderFailed": "没有切换成功，请重试"
     }
   },
   "search": {
@@ -242,6 +249,11 @@
     },
     "sourceJournal": "本机播放记录",
     "sourcePlatform": "来自平台",
+    "providers": {
+      "qqmusic": "QQ音乐"
+    },
+    "switchPlatform": "当前平台：{provider}，点击切换",
+    "platformGroup": "选择平台",
     "systemLiked": "平台收藏",
     "songCount": "{count} 首",
     "progress": "{shown} / {total}",

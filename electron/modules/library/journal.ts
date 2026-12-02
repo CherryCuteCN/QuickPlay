@@ -32,11 +32,11 @@ export function recordPlay(song: LibrarySong): void {
   store().record(song)
 }
 
-/** One page of the journal, newest first. */
-export function recentPlays(page: number, limit: number): {
+/** One page of the journal, newest first. `provider` narrows it to one platform. */
+export function recentPlays(page: number, limit: number, provider?: string): {
   songs: LibrarySong[]
   total: number
   hasMore: boolean
 } {
-  return store().page(page, limit)
+  return store().page(page, limit, provider ? { provider } : undefined)
 }

@@ -15,7 +15,7 @@
  * Nothing here touches the DOM: the page owns the layout and the window sizing.
  */
 
-import type { LibraryPlaylistRow, LibrarySection, LibrarySong } from '#shared/library'
+import type { LibraryPlaylistRow, LibraryProviderId, LibrarySection, LibrarySong } from '#shared/library'
 
 export type LibraryStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error'
 
@@ -25,6 +25,13 @@ export interface LibraryPickOptions {
   play: (song: LibrarySong) => void
   /** Hides the panel. */
   dismiss: () => void
+  /**
+   * Records which platform the sheet should read from.
+   *
+   * Saved through the host rather than kept here: the setting outlives the
+   * window, and the settings page paints the same value.
+   */
+  chooseProvider: (provider: LibraryProviderId) => Promise<LibraryProviderId>
 }
 
 /** How many rows a PageDown/PageUp jump covers. */
@@ -32,6 +39,8 @@ const PAGE_STEP = 8
 
 export function useLibraryPanel(options: LibraryPickOptions) {
   const shelf = ref<LibrarySection>('recent')
+  /** The platform the shelves are read from; every request carries it. */
+  const provider = ref<LibraryProviderId>('qqmusic')
   const status = ref<LibraryStatus>('idle')
   const songs = ref<LibrarySong[]>([])
   const playlists = ref<LibraryPlaylistRow[]>([])
@@ -91,6 +100,7 @@ export function useLibraryPanel(options: LibraryPickOptions) {
     if (mode === 'append' && (paging.value || !hasMore.value || status.value === 'loading'))
       return
     const token = mode === 'replace' ? ++ticket : ticket
+    const asking = provider.value
     if (mode === 'replace') {
       resetShelf()
       pending.value = true
@@ -100,8 +110,8 @@ export function useLibraryPanel(options: LibraryPickOptions) {
       paging.value = true
     }
     try {
-      const result = await api.page({ provider: 'qqmusic', section, page, limit: 50 })
-      if (token !== ticket || shelf.value !== section)
+      const result = await api.page({ provider: asking, section, page, limit: 50 })
+      if (token !== ticket || shelf.value !== section || provider.value !== asking)
         return
       if (!result) {
         status.value = 'error'
@@ -162,6 +172,51 @@ export function useLibraryPanel(options: LibraryPickOptions) {
     const next = order[(index + (backward ? -1 : 1) + order.length) % order.length]
     if (next)
       select(next)
+  }
+
+  /**
+   * Switches the platform the sheet reads from.
+   *
+   * The saved value is the authority, so the switch paints optimistically and
+   * then adopts the host's reply — a refused change leaves the previous
+   * platform on screen instead of a list that no longer matches its label. The
+   * shelf reloads through the ordinary path, which resets the list and the
+   * cursor: another platform's rows are not this one's rows.
+   */
+  async function switchProvider(next: LibraryProviderId): Promise<void> {
+    if (provider.value === next)
+      return
+    const previous = provider.value
+    provider.value = next
+    close()
+    try {
+      const saved = await options.chooseProvider(next)
+      provider.value = saved
+    }
+    catch {
+      provider.value = previous
+    }
+    void load(shelf.value, 1, 'replace')
+  }
+
+  /**
+   * Adopts a platform chosen elsewhere — the settings page, or this host's own
+   * broadcast — and reloads only when the change is visible.
+   *
+   * Two things are skipped on purpose. The same value is a no-op, because the
+   * settings page writes what this sheet already saved. An untouched shelf is
+   * also a no-op: the sheet is mounted before it is shown, so the settings
+   * answer that arrives first must not start a request; the reveal that follows
+   * loads the right platform on its own.
+   */
+  function adoptProvider(next: LibraryProviderId): void {
+    if (provider.value === next)
+      return
+    provider.value = next
+    close()
+    if (status.value === 'idle')
+      return
+    void load(shelf.value, 1, 'replace')
   }
 
   /** Opens a playlist row, loading its first page of songs. */
@@ -335,6 +390,7 @@ export function useLibraryPanel(options: LibraryPickOptions) {
 
   return {
     shelf,
+    provider,
     status,
     songs,
     playlists,
@@ -356,6 +412,8 @@ export function useLibraryPanel(options: LibraryPickOptions) {
     inPlaylist,
     select,
     step,
+    switchProvider,
+    adoptProvider,
     open,
     openMore,
     close,

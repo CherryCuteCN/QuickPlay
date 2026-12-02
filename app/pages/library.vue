@@ -4,16 +4,21 @@
  *
  * Wiring only: the session lives in `useLibraryPanel`, the rail and the rows are
  * their own components, and the window owns its own height. What stays here is
- * what belongs to *this* window — the reveal, the exit, the side handle, and the
- * keys.
+ * what belongs to *this* window — the reveal, the exit, the side handle, the
+ * platform chip, and the keys.
  *
- * The side handle is the one thing worth explaining: the panel's edge is a saved
- * setting owned by the host, so the button only records the new edge and lets the
- * window carry itself across. The page never tries to animate the move itself — a
- * transform here would be clipped by the window the moment it slid.
+ * Two things are worth explaining:
+ *
+ * - The side handle: the panel's edge is a saved setting owned by the host, so
+ *   the button only records the new edge and lets the window carry itself across.
+ *   The page never tries to animate the move itself — a transform here would be
+ *   clipped by the window the moment it slid.
+ * - The platform chip: the sheet reads one platform's shelves at a time, and the
+ *   header always names which. It is a saved setting too, which is why the switch
+ *   goes through the host and waits for its answer instead of only repainting.
  */
 
-import type { LibrarySection, LibrarySettings, LibrarySong } from '#shared/library'
+import type { LibraryProviderId, LibrarySection, LibrarySettings, LibrarySong } from '#shared/library'
 import { libraryShelves } from '~/utils/library-icons'
 import { useLibraryPanel } from '~/composables/useLibraryPanel'
 
@@ -21,13 +26,23 @@ definePageMeta({ layout: 'library' })
 
 const { t } = useI18n()
 
+const bridge = import.meta.client ? window.quickplay?.library : undefined
+
 const session = useLibraryPanel({
   play: openPlayer,
   dismiss: () => window.quickplay?.library.hide(),
+  chooseProvider: async (provider: LibraryProviderId) => {
+    const api = window.quickplay?.library
+    if (!api)
+      return provider
+    const saved = await api.setProvider(provider)
+    return saved.provider
+  },
 })
 
 const {
   shelf,
+  provider,
   status,
   songs,
   playlists,
@@ -45,6 +60,8 @@ const {
   detailPaging,
   inPlaylist,
   select,
+  switchProvider,
+  adoptProvider,
   open,
   openMore,
   close,
@@ -54,10 +71,11 @@ const {
   onKey,
 } = session
 
-const bridge = import.meta.client ? window.quickplay?.library : undefined
-
 /** The saved edge, mirrored so the handle paints the opposite of where it sits. */
 const side = ref<LibrarySettings['side']>('right')
+
+/** The platform chip, so Escape can close its menu before dismissing the sheet. */
+const platformSwitch = ref<{ close: () => boolean } | null>(null)
 
 /**
  * Hands the pick to the capsule.
@@ -108,25 +126,73 @@ const heading = computed(() => {
 
 const shelved = computed(() => libraryShelves.find(item => item.id === shelf.value))
 
+/**
+ * The line beside the platform chip: the shelf's name, or the open playlist's
+ * song count.
+ *
+ * One computed rather than two template branches, because it also decides
+ * whether the separator dot is painted — a dot with nothing after it is a
+ * dangling mark, which is exactly what an empty playlist used to produce.
+ */
+const subhead = computed(() => {
+  if (inPlaylist.value)
+    return opened.value?.total ? t('library.songCount', { count: opened.value.total }) : ''
+  return t(shelved.value?.labelKey ?? 'library.title')
+})
+
 /** Playlist view's own list, in the shape the rows component expects. */
 const detailSongs = computed(() => opened.value?.songs ?? [])
 
-function onSideState(incoming: LibrarySettings): void {
+/**
+ * Applies a saved setting.
+ *
+ * The provider is adopted unconditionally — the chip must name the platform the
+ * sheet will read from — and the reload is left to the session, which skips it
+ * while nothing is on screen (a fresh sheet loads on its own `reveal`). Any
+ * later change is live: the settings page can switch the platform while this
+ * sheet stays mounted behind it, and the rows on screen then belong to the
+ * platform that just went away.
+ */
+function onState(incoming: LibrarySettings): void {
   side.value = incoming.side
+  adoptProvider(incoming.provider)
 }
 
-const offShown = bridge?.onShown(() => reveal())
+/**
+ * Escape closes the platform menu first.
+ *
+ * A menu is the topmost thing on screen, so dismissing the whole sheet while one
+ * is open would answer a different question than the press asked. The menu's
+ * close is consumed here rather than in the session, which knows nothing about
+ * the chip.
+ */
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && platformSwitch.value?.close()) {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    return
+  }
+  onKey(event)
+}
+
+const offShown = bridge?.onShown(() => {
+  // A menu left open under a hidden window would be waiting for a click that
+  // went to whatever the listener opened the sheet over.
+  platformSwitch.value?.close()
+  reveal()
+})
 const offHidden = bridge?.onHidden(() => {
+  platformSwitch.value?.close()
   // A hidden sheet keeps its scroll so reopening is instant; the active row is
   // dropped, or a stale highlight would land under the pointer on the next open.
   active.value = 0
   detailActive.value = 0
 })
-const offState = bridge?.onState(onSideState)
+const offState = bridge?.onState(onState)
 
 onMounted(() => {
-  window.addEventListener('keydown', onKey, true)
-  void bridge?.settings().then(onSideState).catch(() => {})
+  window.addEventListener('keydown', onKeydown, true)
+  void bridge?.settings().then(onState).catch(() => {})
   bridge?.ready()
 })
 
@@ -135,7 +201,7 @@ onScopeDispose(() => {
   offHidden?.()
   offState?.()
   if (import.meta.client)
-    window.removeEventListener('keydown', onKey, true)
+    window.removeEventListener('keydown', onKeydown, true)
 })
 </script>
 
@@ -154,12 +220,17 @@ onScopeDispose(() => {
         </button>
         <div class="qp-lib-head-text">
           <h1 class="qp-lib-heading">{{ heading }}</h1>
-          <p v-if="inPlaylist && opened?.total" class="qp-lib-subhead">
-            {{ t('library.songCount', { count: opened.total }) }}
-          </p>
-          <p v-else-if="!inPlaylist" class="qp-lib-subhead">
-            {{ t(shelved?.labelKey ?? 'library.title') }}
-          </p>
+          <div class="qp-lib-head-meta">
+            <LibraryProviderSwitch
+              ref="platformSwitch"
+              :provider="provider"
+              @select="switchProvider"
+            />
+            <template v-if="subhead">
+              <span class="qp-lib-meta-dot" aria-hidden="true" />
+              <p class="qp-lib-subhead">{{ subhead }}</p>
+            </template>
+          </div>
         </div>
       </div>
 

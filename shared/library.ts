@@ -29,6 +29,23 @@ export function isLibrarySide(value: unknown): value is LibrarySide {
 }
 
 /**
+ * Platforms the sheet can read a library from, in the order the switch lists
+ * them.
+ *
+ * Mirrors `providerIds` in `@quickplay/providers` and the host resolver's own
+ * list. It is repeated here because this file is bundled into the sandboxed
+ * preload, which cannot resolve workspace packages at runtime — the settings
+ * store and the IPC validators both read this copy.
+ */
+export const libraryProviderIds = ['qqmusic'] as const
+
+export type LibraryProviderId = (typeof libraryProviderIds)[number]
+
+export function isLibraryProviderId(value: unknown): value is LibraryProviderId {
+  return typeof value === 'string' && (libraryProviderIds as readonly string[]).includes(value)
+}
+
+/**
  * One song row.
  *
  * Flat on purpose: this is what crosses IPC, and the panel paints it and hands
@@ -112,9 +129,42 @@ export interface LibraryPlaylistDetail {
   hasMore: boolean
 }
 
-/** What the settings page reads and writes. */
+/**
+ * What the settings page reads and writes.
+ *
+ * The edge is a window property; the provider is a content property: it says
+ * which platform the shelves are read from, and it is saved for the same reason
+ * — a listener who only ever uses one platform should not have to re-pick it on
+ * every open.
+ */
 export interface LibrarySettings {
   side: LibrarySide
+  provider: LibraryProviderId
+}
+
+/**
+ * The defaults a fresh install starts from.
+ *
+ * The right edge, because the capsule already lives at the bottom centre and a
+ * listener reading a list usually has their app content on the left. The first
+ * platform, because it is the only one the catalog ships.
+ */
+export const DEFAULT_LIBRARY_SETTINGS: LibrarySettings = { side: 'right', provider: 'qqmusic' }
+
+/**
+ * The settings an unreadable or partial stored file still describes.
+ *
+ * The two fields are settled independently: a file written before the platform
+ * field existed still names a valid edge, and losing the saved edge because one
+ * field is stale would move the window for no reason. Anything unrecognised
+ * falls back to its own default rather than discarding the whole record.
+ */
+export function librarySettings(value: unknown): LibrarySettings {
+  const body = value && typeof value === 'object' ? value as Record<string, unknown> : null
+  return {
+    side: isLibrarySide(body?.side) ? body.side : DEFAULT_LIBRARY_SETTINGS.side,
+    provider: isLibraryProviderId(body?.provider) ? body.provider : DEFAULT_LIBRARY_SETTINGS.provider,
+  }
 }
 
 /** The shelves a fresh panel asks for, in the order the rail paints them. */

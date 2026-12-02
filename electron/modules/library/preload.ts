@@ -3,6 +3,7 @@ import type {
   LibraryPage,
   LibraryPageRequest,
   LibraryPlaylistDetail,
+  LibraryProviderId,
   LibrarySettings,
 } from '../../../shared/library.js'
 import {
@@ -10,6 +11,7 @@ import {
   LIBRARY_HIDE,
   LIBRARY_PAGE,
   LIBRARY_PLAYLIST,
+  LIBRARY_PROVIDER_WRITE,
   LIBRARY_READY,
   LIBRARY_SETTINGS,
   LIBRARY_SHOWN,
@@ -43,6 +45,7 @@ export function installLibraryPreload(): {
   playlist: (provider: string, id: string, page?: number) => Promise<LibraryPlaylistDetail | null>
   settings: () => Promise<LibrarySettings>
   setSide: (side: LibrarySettings['side']) => Promise<LibrarySettings>
+  setProvider: (provider: LibraryProviderId) => Promise<LibrarySettings>
   toggle: () => void
   hide: () => void
   ready: () => void
@@ -62,6 +65,9 @@ export function installLibraryPreload(): {
     },
     setSide(side: LibrarySettings['side']): Promise<LibrarySettings> {
       return ipcRenderer.invoke(LIBRARY_SIDE_WRITE, side)
+    },
+    setProvider(provider: LibraryProviderId): Promise<LibrarySettings> {
+      return ipcRenderer.invoke(LIBRARY_PROVIDER_WRITE, provider)
     },
     toggle(): void {
       ipcRenderer.send(LIBRARY_TOGGLE)

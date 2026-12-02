@@ -1,19 +1,25 @@
 <script setup lang="ts">
 /**
- * Where the library sheet docks.
+ * Where the library sheet docks, and which platform it reads.
  *
- * The setting lives in the main process because the window it describes is
- * placed there — a renderer-side copy would have to be shipped over before the
- * sheet could be positioned. This page is therefore a thin editor over that
- * native value: it reads it, writes it, and follows broadcasts so a change made
- * from the panel's own handle shows up here too.
+ * Both settings live in the main process because the window and the panel's
+ * shelves are placed and read there — a renderer-side copy would have to be
+ * shipped over before the sheet could be positioned. This page is therefore a
+ * thin editor over those native values: it reads them, writes them, and follows
+ * broadcasts so a change made from the panel's own controls shows up here too.
  *
- * The choice takes effect immediately: an open panel is carried across to the new
+ * The edge takes effect immediately: an open panel is carried across to the new
  * edge, so the radio answers with the product itself rather than with a note
- * saying the change will apply later.
+ * saying the change will apply later. The platform does the same — the open
+ * sheet reloads its shelves from the platform just picked.
  */
 
-import { librarySides, type LibrarySettings } from '#shared/library'
+import {
+  libraryProviderIds,
+  librarySides,
+  type LibraryProviderId,
+  type LibrarySettings,
+} from '#shared/library'
 import { libraryShelves } from '~/utils/library-icons'
 
 definePageMeta({ layout: 'settings' })
@@ -26,15 +32,17 @@ const bridge = import.meta.client ? window.quickplay?.library : undefined
 /** False until the native value has been read, so the first pass matches the server. */
 const ready = ref(false)
 /**
- * The saved side.
+ * The saved edge, and the saved platform.
  *
- * Starts on the product default and is corrected on mount: the prerendered HTML
+ * Start on the product defaults and are corrected on mount: the prerendered HTML
  * cannot know what the listener saved, and binding straight to the native value
  * would make hydration compare two different selections.
  */
 const side = ref<LibrarySettings['side']>('right')
+const provider = ref<LibraryProviderId>('qqmusic')
 
 const sides = librarySides
+const platforms = libraryProviderIds
 
 function label(id: LibrarySettings['side']): string {
   return t(`settings.library.sides.${id}`)
@@ -42,6 +50,10 @@ function label(id: LibrarySettings['side']): string {
 
 function hint(id: LibrarySettings['side']): string {
   return t(`settings.library.sideHints.${id}`)
+}
+
+function platformName(id: LibraryProviderId): string {
+  return t(`library.providers.${id}`)
 }
 
 async function choose(next: LibrarySettings['side']): Promise<void> {
@@ -62,8 +74,25 @@ async function choose(next: LibrarySettings['side']): Promise<void> {
   }
 }
 
+async function choosePlatform(next: LibraryProviderId): Promise<void> {
+  if (!bridge || provider.value === next)
+    return
+  const previous = provider.value
+  provider.value = next
+  try {
+    const saved = await bridge.setProvider(next)
+    provider.value = saved.provider
+    notice.success(t('settings.notice.libraryProviderSaved'), { description: platformName(saved.provider) })
+  }
+  catch {
+    provider.value = previous
+    notice.failure(t('settings.notice.libraryProviderFailed'))
+  }
+}
+
 const offState = bridge?.onState((incoming) => {
   side.value = incoming.side
+  provider.value = incoming.provider
   ready.value = true
 })
 
@@ -74,6 +103,7 @@ onMounted(() => {
   }
   void bridge.settings().then((saved) => {
     side.value = saved.side
+    provider.value = saved.provider
     ready.value = true
   }).catch(() => {
     ready.value = true
@@ -121,6 +151,42 @@ onScopeDispose(() => {
 
       <p class="qp-lib-side-note">
         {{ t('settings.library.sideNote') }}
+      </p>
+    </SettingsSection>
+
+    <SettingsSection class="qp-lib-platform-section">
+      <div class="qp-lib-shelf-head">
+        <span class="qp-lib-shelf-title">{{ t('settings.library.platformGroup') }}</span>
+      </div>
+      <div role="radiogroup" :aria-label="t('settings.library.platformGroup')">
+        <button
+          v-for="option in platforms"
+          :key="option"
+          type="button"
+          role="radio"
+          class="qp-lib-platform-row"
+          :aria-checked="ready && provider === option"
+          :tabindex="provider === option ? 0 : -1"
+          @click="choosePlatform(option)"
+        >
+          <span class="qp-lib-platform-badge">
+            <QQIcon v-if="option === 'qqmusic'" class="qp-lib-platform-mark" />
+            <UIcon v-else name="i-lucide-radio" class="qp-lib-platform-mark" />
+          </span>
+          <span class="qp-lib-side-copy">
+            <span class="qp-lib-side-name">{{ platformName(option) }}</span>
+            <span class="qp-lib-side-hint">{{ t(`settings.library.platformHints.${option}`) }}</span>
+          </span>
+          <UIcon
+            v-if="ready && provider === option"
+            name="i-lucide-check"
+            class="size-4 shrink-0 text-primary"
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+      <p class="qp-lib-side-note">
+        {{ t('settings.library.platformNote') }}
       </p>
     </SettingsSection>
 
@@ -260,6 +326,58 @@ onScopeDispose(() => {
 
 .qp-lib-shelf-section {
   margin-top: 12px;
+}
+
+/* The platform picker sits above the shelves it switches: what is read comes
+   before how it is listed. */
+.qp-lib-platform-section {
+  margin-top: 12px;
+}
+
+.qp-lib-platform-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border: 0;
+  border-top: 1px solid var(--ui-border);
+  background: transparent;
+  color: var(--ui-text-muted);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.qp-lib-platform-row:hover {
+  background: var(--ui-bg-elevated);
+}
+
+.qp-lib-platform-row[aria-checked='true'] {
+  color: var(--ui-text-highlighted);
+}
+
+.qp-lib-platform-row:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: -2px;
+}
+
+.qp-lib-platform-badge {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+}
+
+.qp-lib-platform-mark {
+  display: block;
+  width: 26px;
+  height: 26px;
 }
 
 .qp-lib-shelf-head {

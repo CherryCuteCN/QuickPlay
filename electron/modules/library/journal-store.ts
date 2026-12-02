@@ -29,11 +29,23 @@ export interface JournalPage {
   hasMore: boolean
 }
 
+/** Narrows a page request to one platform's plays, when the shelf asks for one. */
+export interface JournalFilter {
+  /**
+   * Provider id to keep, or undefined for every platform.
+   *
+   * A shelf is one platform's library, so its "recent" rows must be that
+   * platform's plays; without this, switching platforms would leave yesterday's
+   * other-platform history in a list that now claims to be somewhere else.
+   */
+  provider?: string
+}
+
 export interface PlayJournal {
   /** Records that a song started; a replay moves it to the top. */
   record: (song: LibrarySong) => void
   /** One page, newest first. */
-  page: (page: number, limit: number) => JournalPage
+  page: (page: number, limit: number, filter?: JournalFilter) => JournalPage
   /** How many songs are remembered. */
   count: () => number
 }
@@ -109,8 +121,8 @@ export function createPlayJournal(filePath: string, options: { limit?: number } 
       const rest = current.filter(entry => key(entry) !== identity)
       write([song, ...rest].slice(0, limit))
     },
-    page(page, pageSize) {
-      const all = read()
+    page(page, pageSize, filter) {
+      const all = filter?.provider ? read().filter(entry => entry.provider === filter.provider) : read()
       const size = Math.max(1, pageSize)
       const start = Math.max(0, (Math.max(1, page) - 1) * size)
       return {

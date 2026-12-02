@@ -19,6 +19,10 @@ export const libraryChromeIcons = [
   'i-lucide-panel-right',
   'i-lucide-arrow-left',
   'i-lucide-chevron-right',
+  // The platform chip and the platform menu's selected row.
+  'i-lucide-chevron-down',
+  'i-lucide-check',
+  'i-lucide-radio',
   // Row and empty states.
   'i-lucide-music',
   'i-lucide-clock',

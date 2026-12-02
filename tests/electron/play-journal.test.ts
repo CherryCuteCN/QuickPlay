@@ -134,4 +134,41 @@ describe('play journal', () => {
     const parsed = JSON.parse(readFileSync(file, 'utf8')) as { songs: unknown[] }
     expect(parsed.songs).toHaveLength(1)
   })
+
+  it('narrows a shelf to one platform, keeping the order and the count', () => {
+    const store = journal()
+
+    store.record(song('a'))
+    store.record({ ...song('b'), provider: 'other' })
+    store.record(song('c'))
+
+    const page = store.page(1, 10, { provider: 'qqmusic' })
+    expect(page.songs.map(entry => entry.id)).toEqual(['c', 'a'])
+    expect(page.total).toBe(2)
+    expect(page.hasMore).toBe(false)
+  })
+
+  it('pages within one platform without leaking the others', () => {
+    const store = journal()
+    for (const id of ['a', 'b', 'c', 'd'])
+      store.record(song(id))
+    store.record({ ...song('x'), provider: 'other' })
+
+    const first = store.page(1, 2, { provider: 'qqmusic' })
+    const second = store.page(2, 2, { provider: 'qqmusic' })
+
+    expect(first.songs.map(entry => entry.id)).toEqual(['d', 'c'])
+    expect(first.total).toBe(4)
+    expect(first.hasMore).toBe(true)
+    expect(second.songs.map(entry => entry.id)).toEqual(['b', 'a'])
+    expect(second.hasMore).toBe(false)
+  })
+
+  it('returns every platform when no filter is asked for', () => {
+    const store = journal()
+    store.record(song('a'))
+    store.record({ ...song('b'), provider: 'other' })
+
+    expect(store.page(1, 10).total).toBe(2)
+  })
 })

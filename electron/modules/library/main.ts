@@ -22,6 +22,7 @@ import { app, BrowserWindow, ipcMain, screen, systemPreferences, type WebContent
 import { MAC_VIBRANCY } from '../chrome/main.js'
 import {
   isLibraryPageRequest,
+  isLibraryProviderId,
   isLibrarySide,
   LIBRARY_MAX_PAGE,
   LIBRARY_PAGE_SIZE,
@@ -36,6 +37,7 @@ import {
   LIBRARY_HIDE,
   LIBRARY_PAGE,
   LIBRARY_PLAYLIST,
+  LIBRARY_PROVIDER_WRITE,
   LIBRARY_READY,
   LIBRARY_SETTINGS,
   LIBRARY_SHOWN,
@@ -125,9 +127,10 @@ export function installLibrary(): void {
   ipcMain.handle(LIBRARY_SETTINGS, () => readLibrarySettings())
 
   ipcMain.handle(LIBRARY_SIDE_WRITE, (_event, raw: unknown) => {
+    const current = readLibrarySettings()
     if (!isLibrarySide(raw))
-      return readLibrarySettings()
-    const settings = { side: raw }
+      return current
+    const settings = { ...current, side: raw }
     writeLibrarySettings(settings)
     // Every surface that paints the setting hears about it, so a settings page
     // and the panel's own handle never disagree.
@@ -138,6 +141,19 @@ export function installLibrary(): void {
     const win = heldWindow('library')
     if (win && !win.isDestroyed() && win.isVisible() && !hiding)
       slideSide(win)
+    return settings
+  })
+
+  ipcMain.handle(LIBRARY_PROVIDER_WRITE, (_event, raw: unknown) => {
+    const current = readLibrarySettings()
+    if (!isLibraryProviderId(raw))
+      return current
+    const settings = { ...current, provider: raw }
+    writeLibrarySettings(settings)
+    // The panel reloads its shelves off this broadcast: the platform is what the
+    // whole sheet is showing, so the switch has to reach the list, not just the
+    // saved file.
+    broadcastState()
     return settings
   })
 

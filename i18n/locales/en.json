@@ -64,6 +64,11 @@
         "right": "Docks on the right edge and slides in from it. This is the default."
       },
       "sideNote": "An open panel moves right away — no need to reopen it.",
+      "platformGroup": "Platform to read",
+      "platformHints": {
+        "qqmusic": "“Liked” and “My playlists” are read from QQ Music once you are signed in."
+      },
+      "platformNote": "The library panel follows the switch; an open panel reloads immediately. Play history always comes from this device.",
       "shelves": "Shelves included",
       "shelfHints": {
         "recent": "Playback history recorded on this device. The platform exposes no recent-play read, so this list stays local.",
@@ -194,7 +199,9 @@
       "shortcutFailed": "The shortcut wasn't saved",
       "shortcutReset": "Default shortcuts restored",
       "librarySideSaved": "Library position saved",
-      "librarySideFailed": "Couldn't save that, please try again"
+      "librarySideFailed": "Couldn't save that, please try again",
+      "libraryProviderSaved": "Library platform switched",
+      "libraryProviderFailed": "Couldn't switch, please try again"
     }
   },
   "search": {
@@ -242,6 +249,11 @@
     },
     "sourceJournal": "Played on this device",
     "sourcePlatform": "From platform",
+    "providers": {
+      "qqmusic": "QQ Music"
+    },
+    "switchPlatform": "Reading {provider} — click to switch",
+    "platformGroup": "Choose a platform",
     "systemLiked": "Platform collection",
     "songCount": "{count} songs",
     "progress": "{shown} / {total}",

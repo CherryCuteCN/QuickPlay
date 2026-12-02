@@ -21,12 +21,13 @@ import {
   type Song,
 } from '@quickplay/providers'
 import { QQMusicClient } from '@quickplay/providers'
-import type {
-  LibraryPage,
-  LibraryPageRequest,
-  LibraryPlaylistDetail,
-  LibraryPlaylistRow,
-  LibrarySong,
+import {
+  libraryProviderIds,
+  type LibraryPage,
+  type LibraryPageRequest,
+  type LibraryPlaylistDetail,
+  type LibraryPlaylistRow,
+  type LibrarySong,
 } from '../../../shared/library.js'
 import { LIBRARY_PAGE_SIZE } from '../../../shared/library.js'
 import { logger } from '../log/index.js'
@@ -58,8 +59,13 @@ function api(): ReturnType<typeof createMusicApi> {
   return music
 }
 
-/** Providers the shelf may ask. Mirrors the catalog's own list. */
-const PROVIDERS: readonly ProviderId[] = ['qqmusic']
+/**
+ * Providers the shelf may ask.
+ *
+ * Read off the shared list the panel's switch paints, so a platform can never be
+ * offered in the chip and then rejected here — the two would drift otherwise.
+ */
+const PROVIDERS: readonly ProviderId[] = libraryProviderIds
 
 function isProvider(value: string): value is ProviderId {
   return (PROVIDERS as readonly string[]).includes(value)
@@ -100,7 +106,10 @@ export async function readPage(request: LibraryPageRequest): Promise<LibraryPage
 
 /** The journal shelf. Always "signed in": it is this device's own history. */
 function recentPage(request: LibraryPageRequest): LibraryPage {
-  const page = recentPlays(request.page, request.limit)
+  // Filtered to the requested platform: the shelf is that platform's library,
+  // so its history must be that platform's plays — otherwise switching
+  // platforms leaves another platform's rows under the new label.
+  const page = recentPlays(request.page, request.limit, request.provider)
   return {
     provider: request.provider,
     section: 'recent',

@@ -4,7 +4,7 @@ import type { QQMusicAuthStatus, QQMusicHighlight, QQMusicPlayback, QQMusicPollR
 
 import type { DesktopShell } from './modules/shell/contract.js'
 import type { LyricSheet } from '@quickplay/providers'
-import type { LibraryPage, LibraryPageRequest, LibraryPlaylistDetail, LibrarySettings } from '../shared/library.js'
+import type { LibraryPage, LibraryPageRequest, LibraryPlaylistDetail, LibraryProviderId, LibrarySettings } from '../shared/library.js'
 import type { LyricClock, LyricFaceFile, LyricFacePick, LyricWindowState } from '../shared/lyrics.js'
 import type { PlayPayload } from '../shared/player.js'
 import type { SearchPage, SearchRequest } from '../shared/search.js'
@@ -131,6 +131,8 @@ export interface QuickPlayDesktop {
     settings: () => Promise<LibrarySettings>
     /** Moves the panel to the other edge; returns the stored answer. */
     setSide: (side: LibrarySettings['side']) => Promise<LibrarySettings>
+    /** Switches which platform the shelves are read from; returns the stored answer. */
+    setProvider: (provider: LibraryProviderId) => Promise<LibrarySettings>
     /** Shows the panel, or hides it when it is already up. */
     toggle: () => void
     /** Hides the panel. */
