@@ -3,7 +3,7 @@ export type { LogBuffer, LogBufferListener, LogBufferOptions } from './buffer'
 export { createLogBus } from './bus'
 export type { LogBus, LogBusOptions, Logger, LogSink } from './bus'
 export type { CrashReport, CrashSource } from './crash'
-export { formatCrashReport } from './crash'
+export { formatCrashReport, sanitizeCrashText } from './crash'
 export {
   formatClock,
   formatRecord,

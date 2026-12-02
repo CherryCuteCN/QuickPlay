@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { formatCrashReport, type CrashReport } from '../../packages/log/src/crash'
+import { formatCrashReport, sanitizeCrashText, type CrashReport } from '../../packages/log/src/crash'
 
 function report(overrides: Partial<CrashReport> = {}): CrashReport {
   return {
@@ -62,5 +62,30 @@ describe('formatCrashReport', () => {
     const text = formatCrashReport(report({ detail: null }))
     expect(text.split('──── 错误 ────')[1]?.split('──── 日志 ────')[0]?.trim())
       .toBe('TypeError: cannot read properties of undefined')
+  })
+})
+
+describe('sanitizeCrashText', () => {
+  it('redacts a credential quoted by an exception message', () => {
+    const text = sanitizeCrashText('GET https://u.y.qq.com/x?qm_keyst=SECRETKEY failed')
+    expect(text).not.toContain('SECRETKEY')
+    expect(text).toContain('[redacted]')
+  })
+
+  it('redacts an e-mail and a phone number in a stack', () => {
+    const text = sanitizeCrashText('at login (user a@b.com, 13812345678)')
+    expect(text).not.toContain('a@b.com')
+    expect(text).not.toContain('13812345678')
+  })
+
+  it('returns null for an absent value rather than an empty string', () => {
+    expect(sanitizeCrashText(null)).toBeNull()
+    expect(sanitizeCrashText('')).toBeNull()
+  })
+
+  it('bounds a stack that quotes a whole response body', () => {
+    const text = sanitizeCrashText('at handler (request failed) '.repeat(800))
+    expect(text?.length).toBeLessThan(9_000)
+    expect(text).toContain('truncated')
   })
 })

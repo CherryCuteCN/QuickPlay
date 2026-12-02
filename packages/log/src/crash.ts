@@ -7,6 +7,7 @@
  */
 
 import { formatTimestamp } from './model'
+import { redactText } from './redact'
 
 /** Where the failure was noticed. */
 export type CrashSource
@@ -40,7 +41,7 @@ export interface CrashReport {
   exitCode: number
   /** One-line headline, e.g. `renderer crashed (oom)` or `TypeError: x is undefined`. */
   summary: string
-  /** The stack or the process-gone reason; already redacted. */
+  /** The stack or the process-gone reason; already redacted and bounded. */
   detail: string | null
   /** The redacted log tail at the moment of the failure, oldest first. */
   log: string[]
@@ -54,6 +55,27 @@ export interface CrashReport {
   }
   /** Where the full log file lives on this machine, if it could be written. */
   logFile: string | null
+}
+
+/** Ceiling on the persisted stack, which can quote a whole request body. */
+const MAX_DETAIL_LENGTH = 8000
+
+/**
+ * Redacts and bounds a free-text failure field.
+ *
+ * A report is written beside the log and its text is what a native dialog
+ * shows, so it leaves the process exactly like a log line does — and an
+ * exception message routinely quotes the request that failed
+ * (`?qm_keyst=…`, a signed url, an e-mail). Records that go through the bus are
+ * redacted there; these fields are built before that, so they are redacted here.
+ */
+export function sanitizeCrashText(text: string | null | undefined): string | null {
+  if (text === null || text === undefined || text === '')
+    return null
+  const redacted = redactText(text)
+  return redacted.length <= MAX_DETAIL_LENGTH
+    ? redacted
+    : `${redacted.slice(0, MAX_DETAIL_LENGTH)}… (truncated)`
 }
 
 /** The readable text the window shows and the "copy" button copies. */

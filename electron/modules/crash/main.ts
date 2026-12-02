@@ -21,7 +21,7 @@
 
 import { app, dialog, type WebContents } from 'electron'
 import { formatCrashReport, type CrashReport, type CrashSource } from '@quickplay/log'
-import { logger } from '../log/index.js'
+import { flushLogFile, logger } from '../log/index.js'
 import { buildCrashReport, describeThrown, recordCrash } from './report.js'
 import { crashLogFolder, persistCrashReport } from './store.js'
 
@@ -42,6 +42,8 @@ export function installCrashHandlers(): void {
 
   app.on('before-quit', () => {
     shuttingDown = true
+    // A batched write may still be in memory when the user quits normally.
+    flushLogFile()
   })
 
   process.on('uncaughtException', (error) => {
@@ -129,6 +131,35 @@ interface ReportOptions {
 }
 
 /**
+ * How many non-fatal reports may raise a native box in one window.
+ *
+ * A page that throws on every render (or an OOM loop in a child process) used to
+ * queue one modal box per error, and `showErrorBox` is synchronous and modal —
+ * the app becomes unclosable. Past this many, the failure is still recorded and
+ * archived; only the interruption stops.
+ */
+const MAX_BOXES_PER_WINDOW = 3
+const BOX_WINDOW_MS = 60_000
+
+let boxCount = 0
+let boxWindowStart = 0
+
+/** True when this report may raise a box without burying the user in them. */
+function boxAllowed(fatal: boolean): boolean {
+  if (fatal)
+    return true
+  const now = Date.now()
+  if (now - boxWindowStart > BOX_WINDOW_MS) {
+    boxWindowStart = now
+    boxCount = 0
+  }
+  if (boxCount >= MAX_BOXES_PER_WINDOW)
+    return false
+  boxCount += 1
+  return true
+}
+
+/**
  * Builds, persists, logs, and shows one report.
  *
  * Re-entrancy guard: a failure inside this path must not recurse into itself.
@@ -143,10 +174,16 @@ function report(
   }
   reporting = true
   try {
+    // The report is built from the ring, but the file it points at must carry
+    // the lines that led here — a batched write may still be in memory.
+    flushLogFile()
     latest = buildCrashReport({ ...described, ...options })
     recordCrash(latest)
     persistCrashReport(latest)
-    showReport(latest)
+    if (boxAllowed(latest.fatal))
+      showReport(latest)
+    else
+      logger('crash').warn('错误提示过于频繁，本次仅记录', { report: latest.id, source: latest.source })
   }
   catch (error) {
     // Last resort. The log bus may be what just failed, so this cannot go through

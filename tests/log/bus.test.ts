@@ -7,7 +7,7 @@
  * growing forever.
  */
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, statSync, existsSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, statSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -131,6 +131,18 @@ describe('formatRecord', () => {
     const line = formatRecord(record({ detail: cyclic }))
     expect(line).toContain('[detail unavailable]')
   })
+
+  it('escapes newlines so one record stays one line', () => {
+    const line = formatRecord(record({ message: 'boom\n    at boot (main.ts:42:7)\r\nnext' }))
+    expect(line).not.toContain('\n')
+    expect(line).toContain('boom\\n    at boot (main.ts:42:7)\\nnext')
+  })
+
+  it('caps a message that would otherwise own the file', () => {
+    const line = formatRecord(record({ message: 'x'.repeat(10_000) }))
+    expect(line.length).toBeLessThan(5_000)
+    expect(line).toContain('more chars')
+  })
 })
 
 describe('createFileSink', () => {
@@ -145,15 +157,67 @@ describe('createFileSink', () => {
     expect(lines[1]).toContain('second')
   })
 
-  it('rotates once past the size limit, keeping one generation', () => {
+  it('rotates past the size limit into a timestamped generation', () => {
     const dir = tempDir()
     const file = join(dir, 'app.log')
     const sink = createFileSink({ file, maxBytes: 120 })
     for (let index = 0; index < 20; index += 1)
       sink.write(record({ message: `line ${index} ${'x'.repeat(30)}` }))
 
-    expect(existsSync(`${file}.1`)).toBe(true)
+    const generations = readdirSync(dir).filter(name => name.startsWith('app.log.'))
+    expect(generations.length).toBeGreaterThan(0)
+    // The name states when it was written, in a portable, sortable shape.
+    expect(generations[0]).toMatch(/^app\.log\.\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}(-\d+)?$/)
     expect(statSync(file).size).toBeLessThan(2 * 120)
+  })
+
+  it('keeps only maxFiles generations, oldest first out', () => {
+    const dir = tempDir()
+    const file = join(dir, 'app.log')
+    let clock = Date.UTC(2026, 11, 2, 5, 0, 0)
+    const sink = createFileSink({
+      file,
+      maxBytes: 100,
+      maxFiles: 2,
+      now: () => (clock += 1000),
+    })
+    for (let index = 0; index < 60; index += 1)
+      sink.write(record({ message: `line ${index} ${'x'.repeat(30)}` }))
+
+    expect(readdirSync(dir).filter(name => name.startsWith('app.log.')).length).toBeLessThanOrEqual(2)
+  })
+
+  it('keeps nothing when maxFiles is 0', () => {
+    const dir = tempDir()
+    const file = join(dir, 'app.log')
+    const sink = createFileSink({ file, maxBytes: 100, maxFiles: 0 })
+    for (let index = 0; index < 20; index += 1)
+      sink.write(record({ message: `line ${index} ${'x'.repeat(30)}` }))
+
+    expect(readdirSync(dir).filter(name => name.startsWith('app.log.'))).toHaveLength(0)
+  })
+
+  it('batches writes and still lands them when flushed', () => {
+    const dir = tempDir()
+    const file = join(dir, 'app.log')
+    const sink = createFileSink({ file, bufferMs: 60_000 })
+    sink.write(record({ message: 'first' }))
+    sink.write(record({ message: 'second' }))
+    expect(existsSync(file)).toBe(false)
+
+    sink.flush()
+    const lines = readFileSync(file, 'utf8').trim().split('\n')
+    expect(lines).toHaveLength(2)
+    expect(lines[1]).toContain('second')
+  })
+
+  it('flushes what is buffered when closed', () => {
+    const dir = tempDir()
+    const file = join(dir, 'app.log')
+    const sink = createFileSink({ file, bufferMs: 60_000 })
+    sink.write(record({ message: 'buffered' }))
+    sink.close()
+    expect(readFileSync(file, 'utf8')).toContain('buffered')
   })
 
   it('swallows a write failure instead of throwing into the caller', () => {

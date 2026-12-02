@@ -14,7 +14,7 @@
  * for* with the right text, not how the OS paints it.
  */
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, BrowserWindow, dialog } from 'electron'
 import { watchRendererErrors, suppressFatalExit } from '../modules/crash/main.js'
@@ -90,20 +90,36 @@ export async function runCrashVerification(): Promise<void> {
     return fail('the log file has no [redacted] marker')
   step('log file is redacted')
 
-  const reportFile = join(app.getPath('userData'), 'logs', 'last-crash.json')
-  const persisted = JSON.parse(readFileSync(reportFile, 'utf8')) as { summary: string, log: string[], fatal: boolean }
-  if (!persisted.summary.includes('probe renderer boom'))
-    return fail(`last-crash.json has the wrong summary: ${persisted.summary}`)
-  if (persisted.log.some(line => line.includes(SECRET)))
-    return fail('the persisted report leaked the secret')
-  step('last-crash.json written and redacted')
+  const logsFolder = app.getPath('userData')
+  const archiveFolder = join(logsFolder, 'logs', 'crash')
+  const archived = readdirSync(archiveFolder).filter(name => name.endsWith('.json'))
+  if (archived.length === 0)
+    return fail('no crash report was archived')
+  const rendererReport = JSON.parse(
+    readFileSync(join(archiveFolder, archived[archived.length - 1] ?? ''), 'utf8'),
+  ) as { summary: string, log: string[], fatal: boolean, source: string }
+  if (!rendererReport.summary.includes('probe renderer boom'))
+    return fail(`the archived report has the wrong summary: ${rendererReport.summary}`)
+  if (rendererReport.log.some(line => line.includes(SECRET)))
+    return fail('the archived report leaked the secret')
+  step('renderer failure archived and redacted')
 
-  // --- a fatal failure must also be reported --------------------------------
   suppressFatalExit()
   const before = boxes.length
   process.emit('uncaughtException', new Error('synthetic fatal verification failure'))
   await waitFor(() => boxes.length > before, 'the fatal error box to be requested')
   step('fatal failure reported with a native box')
+
+  // Only a primary failure moves the pointer; the renderer error above must not
+  // have claimed it.
+  const pointer = JSON.parse(
+    readFileSync(join(logsFolder, 'logs', 'last-crash.json'), 'utf8'),
+  ) as { summary: string, source: string }
+  if (!pointer.summary.includes('synthetic fatal verification failure'))
+    return fail(`last-crash.json has the wrong summary: ${pointer.summary}`)
+  if (pointer.source !== 'main')
+    return fail(`last-crash.json has the wrong source: ${pointer.source}`)
+  step('last-crash.json points at the fatal failure')
 
   process.stdout.write(`\nPASS: crash path verified (log: ${logFilePath()})\n`)
   // `app.exit` skips `before-quit`, so the teardown guard is set by hand or the

@@ -10,7 +10,14 @@
 
 import { randomUUID } from 'node:crypto'
 import { app } from 'electron'
-import { formatRecord, type CrashReport, type CrashSource, type LogRecord } from '@quickplay/log'
+import {
+  formatRecord,
+  redactText,
+  sanitizeCrashText,
+  type CrashReport,
+  type CrashSource,
+  type LogRecord,
+} from '@quickplay/log'
 import { logBus, logFilePath, logger } from '../log/index.js'
 
 /** How many trailing records a report carries. Enough for context, not a dump. */
@@ -36,8 +43,8 @@ export function buildCrashReport(input: CrashInput): CrashReport {
     source: input.source,
     fatal: input.fatal ?? false,
     exitCode: input.exitCode ?? 1,
-    summary: input.summary,
-    detail: input.detail ?? null,
+    summary: redactText(input.summary).split('\n')[0] ?? '',
+    detail: sanitizeCrashText(input.detail),
     log: tail.map(renderLine),
     environment: {
       app: app.getVersion(),
@@ -59,7 +66,9 @@ function renderLine(record: LogRecord): string {
  *
  * V8's stack is used as-is: it names the function and the line, which is what
  * makes the report actionable. Only the first line becomes the summary, because
- * the window's headline is one line.
+ * the window's headline is one line. Neither field is redacted here — the caller
+ * redacts both once they are assembled into a report, so this stays a pure
+ * conversion from an unknown thrown value to text.
  */
 export function describeThrown(error: unknown): { summary: string, detail: string | null } {
   if (error instanceof Error) {

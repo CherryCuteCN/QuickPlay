@@ -72,9 +72,34 @@ function renderDetail(detail: unknown): string {
   }
 }
 
+/**
+ * How much of one message reaches the file.
+ *
+ * The detail object is bounded by {@link redactValue} (depth and item count),
+ * but a message is an arbitrary string — a provider that dumps a whole response
+ * body into one `console.error` would otherwise own the file. The tail is
+ * dropped, not the head: the beginning is where the failure usually is.
+ */
+const MAX_MESSAGE_LENGTH = 4000
+
+/**
+ * Flattens anything that would break the one-record-per-line contract.
+ *
+ * A message is frequently third-party text (a captured `console.error`, a
+ * library that prints a multi-line stack), and an embedded newline would turn
+ * one record into several unattributable lines. Escaping rather than deleting
+ * keeps the shape of what was logged.
+ */
+function singleLine(text: string): string {
+  const flat = text.replace(/\r\n|\r|\n/g, '\\n').replace(/\t/g, '\\t')
+  return flat.length <= MAX_MESSAGE_LENGTH
+    ? flat
+    : `${flat.slice(0, MAX_MESSAGE_LENGTH)}… (${flat.length - MAX_MESSAGE_LENGTH} more chars)`
+}
+
 /** One file line: `<timestamp> <LEVEL> <scope> <message> <detail json>`. */
 export function formatRecord(record: LogRecord): string {
   const level = record.level.toUpperCase().padEnd(5)
   const detail = record.detail === undefined ? '' : renderDetail(record.detail)
-  return `${formatTimestamp(record.time)} ${level} ${record.scope} ${record.message}${detail}`
+  return `${formatTimestamp(record.time)} ${level} ${singleLine(record.scope)} ${singleLine(record.message)}${detail}`
 }

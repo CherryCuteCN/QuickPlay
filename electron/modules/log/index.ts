@@ -16,10 +16,17 @@
 import { app } from 'electron'
 import { join } from 'node:path'
 import { createLogBus, type Logger, type LogBus } from '@quickplay/log'
-import { createConsoleSink, createFileSink, type ConsoleWriter } from '@quickplay/log/node'
+import { createConsoleSink, createFileSink, type ConsoleWriter, type FileSink } from '@quickplay/log/node'
 
 const VERBOSE_ARGUMENT = '--verbose'
 const LOG_FILE = 'quickplay.log'
+/**
+ * How long a record may sit in memory before it is written.
+ *
+ * Short enough that a `tail -f` still looks live and a crash loses at most a
+ * fraction of a second, long enough to batch a burst of lines into one append.
+ */
+const WRITE_INTERVAL_MS = 250
 
 /**
  * The terminal methods as they were before {@link captureConsole} replaced them.
@@ -39,6 +46,7 @@ const terminal: ConsoleWriter = {
 let bus: LogBus | null = null
 let fileSinkInstalled = false
 let filePath: string | null = null
+let fileSink: FileSink | null = null
 
 /** The process-wide bus. Safe to call before `app` is ready. */
 export function logBus(): LogBus {
@@ -66,9 +74,18 @@ export function installLogFile(): string | null {
     return filePath
   try {
     const file = join(app.getPath('userData'), 'logs', LOG_FILE)
-    logBus().addSink(createFileSink({ file }))
+    // Batched: a busy main process (captured `console.*` from Electron and the
+    // providers included) logs several lines a second, and one synchronous
+    // append per line is a real cost on the event loop. Anything still buffered
+    // is written by `flushLogFile`, which runs on quit and before a report.
+    const sink = createFileSink({ file, bufferMs: WRITE_INTERVAL_MS })
+    logBus().addSink(sink)
+    fileSink = sink
     fileSinkInstalled = true
     filePath = file
+    // `before-quit` covers a normal quit; this covers a path that skips it
+    // (`app.exit`, a diagnostic run, a signal) so the last interval is never lost.
+    process.on('exit', flushLogFile)
     logger('log').info('日志文件已打开', { file })
     return file
   }
@@ -78,6 +95,17 @@ export function installLogFile(): string | null {
     logger('log').error('日志文件不可用', { error })
     return null
   }
+}
+
+/**
+ * Writes everything buffered to disk now.
+ *
+ * Used before the process exits and by the crash path: a report is built from
+ * the ring, but the *file* the report points at must not be missing the last
+ * lines that led to the failure.
+ */
+export function flushLogFile(): void {
+  fileSink?.flush()
 }
 
 /** The path the file sink writes to, or null when it could not be opened. */
