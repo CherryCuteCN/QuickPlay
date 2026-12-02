@@ -123,9 +123,14 @@
       "title": "音质",
       "group": "首选音质",
       "hint": "每个平台有自己的档位名称。会员等级不够、或这首歌本身没有该档位时，会自动落到能播的最高一档。",
-      "account": "当前会员",
-      "accountFree": "未登录，只能播放免费档位",
-      "accountHint": "会员等级决定平台愿意给你哪几档音质。到「提供商」里登录后即可解锁其余档位。",
+      "accountPlan": "当前会员 · {plan}",
+      "accountFree": "未登录 · 免费档位",
+      "requiresPlan": "需要{plan}",
+      "platformPlans": {
+        "free": "免费",
+        "vip": "会员",
+        "svip": "超级会员"
+      },
       "levels": {
         "auto": "跟随平台",
         "low": "流畅",

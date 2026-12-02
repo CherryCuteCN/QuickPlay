@@ -124,9 +124,14 @@
       "title": "Audio quality",
       "group": "Preferred level",
       "hint": "Each platform names its tiers differently. When your plan or the song itself does not reach a tier, playback drops to the best one that is available.",
-      "account": "Account plan",
-      "accountFree": "Not signed in — free tiers only",
-      "accountHint": "The plan decides which tiers a platform will serve. Sign in under Providers to unlock the rest.",
+      "accountPlan": "Current plan · {plan}",
+      "accountFree": "Not signed in · Free tiers",
+      "requiresPlan": "Requires {plan}",
+      "platformPlans": {
+        "free": "Free",
+        "vip": "VIP",
+        "svip": "Super VIP"
+      },
       "levels": {
         "auto": "Follow the platform",
         "low": "Low",
