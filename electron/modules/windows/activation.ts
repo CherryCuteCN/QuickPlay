@@ -1,4 +1,5 @@
 import { app } from 'electron'
+import { appIcon } from '../branding/index.js'
 
 // macOS reads a process's activation policy from Info.plist before main() runs,
 // so the packaged app declares `LSUIElement` and boots as an accessory process:
@@ -13,6 +14,32 @@ import { app } from 'electron'
 let trayAvailable = false
 let regularWindowOpen = false
 
+/**
+ * Re-applies our icon to the Dock.
+ *
+ * `dock.setIcon` is lost every time the activation policy changes: raising the
+ * app to `regular` makes macOS rebuild the Dock tile from the bundle, which in
+ * development is Electron.app. So this has to run *after* every policy write,
+ * not once at startup — otherwise `pnpm electron:dev` shows Electron's logo the
+ * moment the settings window opens.
+ *
+ * Packaged builds read their icon from the bundle itself, so they skip this.
+ */
+function applyDockIcon(): void {
+  // `app.dock` only exists once the app is ready; the activation policy is set
+  // before that on purpose (so dev never flashes an icon), and that call stays
+  // on the `accessory` branch anyway.
+  if (app.isPackaged || !app.isReady())
+    return
+  try {
+    app.dock?.setIcon(appIcon())
+  }
+  catch (error) {
+    // A Dock icon is cosmetic; never take the app down over it.
+    console.error('[activation] failed to set the dock icon', error)
+  }
+}
+
 function sync(): void {
   if (process.platform !== 'darwin')
     return
@@ -26,6 +53,15 @@ function sync(): void {
   catch (error) {
     // Never let a Dock/activation failure take the app down with it.
     console.error('[activation] failed to set the activation policy', error)
+  }
+  // Only meaningful while the policy is `regular`; with `accessory` there is no
+  // tile to paint, and the call is a harmless no-op.
+  if (policy === 'regular') {
+    applyDockIcon()
+    // Raising the policy makes macOS rebuild the Dock tile from the bundle, and
+    // that rebuild can land a run loop later — which would silently undo the
+    // call above. Re-applying once on the next tick is cheap and covers it.
+    setImmediate(applyDockIcon)
   }
 }
 

@@ -1,7 +1,7 @@
-import { BrowserWindow, nativeImage } from 'electron'
+import { BrowserWindow } from 'electron'
+import { appIconSmall } from '../branding/index.js'
 import { canvasColor } from '../chrome/main.js'
 import { loadRenderer } from '../host/load.js'
-import { SETTINGS_ICON_DATA_URL } from './icon.js'
 import { bindWindow, heldWindow, showWindow, webPreferences } from './registry.js'
 import { openSettingsWindow } from './settings.js'
 
@@ -9,7 +9,7 @@ function attachTaskbarButton(win: BrowserWindow): void {
   if (process.platform !== 'win32')
     return
 
-  const icon = nativeImage.createFromDataURL(SETTINGS_ICON_DATA_URL)
+  const icon = appIconSmall()
   if (icon.isEmpty())
     return
 

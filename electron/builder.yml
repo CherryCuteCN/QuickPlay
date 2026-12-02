@@ -14,6 +14,8 @@ asarUnpack:
 npmRebuild: false
 mac:
   category: public.app-category.utilities
+  # Icon set comes from `pnpm icons:build` (scripts/build-app-icons.mjs).
+  icon: build/icon.icns
   # Menu-bar-only app: declaring the accessory role in Info.plist keeps macOS
   # from ever creating a Dock icon, so a cold start no longer flashes one.
   # `modules/windows/activation.ts` raises the policy while a real window is open.
@@ -23,8 +25,14 @@ mac:
   target:
     - dmg
 win:
+  icon: build/icon.ico
   target:
     - nsis
+nsis:
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
 linux:
+  icon: build/icons
   target:
     - AppImage

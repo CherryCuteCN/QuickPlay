@@ -1,7 +1,7 @@
 import { Tray, nativeTheme } from 'electron'
+import { trayIcon } from '../branding/index.js'
 import { setTrayAvailable } from '../windows/activation.js'
 import { buildTrayMenu } from './menu.js'
-import { trayIcon } from './icon.js'
 
 let tray: Tray | null = null
 
@@ -42,11 +42,15 @@ export function installTray(): void {
   setTrayAvailable(true)
 
   // Rebuild so the appearance checkmarks follow theme changes made from the
-  // settings page or another tray instance.
+  // settings page or another tray instance. Windows and Linux also need the
+  // glyph redrawn: they never recolour a tray image themselves, so a light
+  // taskbar would leave a white mark invisible without this.
   nativeTheme.on('updated', () => {
     if (!tray || tray.isDestroyed())
       return
     tray.setContextMenu(buildTrayMenu())
+    if (process.platform !== 'darwin')
+      tray.setImage(trayIcon())
   })
 
   tray = created
