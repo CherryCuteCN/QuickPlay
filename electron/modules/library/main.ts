@@ -62,7 +62,16 @@ const EDGE_MARGIN = 12
  * display size.
  */
 const ENTRANCE_MS = 260
-/** The exit is the entrance backwards, and quicker: it is a dismissal, not an arrival. */
+/**
+ * The exit is quicker than the entrance: it is a dismissal, not an arrival.
+ *
+ * It also does not travel. The sheet fades where it stands, because moving this
+ * window is what used to make it strobe: the panel is vibrancy plus rounded
+ * corners plus a system shadow, and AppKit re-samples the desktop behind it for
+ * every frame of a move. Sliding it fully off the screen made that re-sample
+ * window shrink frame by frame, so the sheet flickered for the whole slide.
+ * Opacity is composited once, so a fade cannot reproduce that.
+ */
 const EXIT_MS = 200
 /** A side switch crosses most of the display, so it gets its own, calmer timing. */
 const FLIP_MS = 320
@@ -95,6 +104,14 @@ let hideTimer: NodeJS.Timeout | undefined
  * same rectangle.
  */
 let tweenToken = 0
+/**
+ * The same guard for the opacity loop, kept separate from {@link tweenToken}.
+ *
+ * A dismissal fades the window where it stands, so it stops the geometry loop
+ * without the fade being stopped in turn — sharing one token would make the
+ * conceal cancel its own fade on the first tick.
+ */
+let fadeToken = 0
 let quitting = false
 
 export function installLibrary(): void {
@@ -205,11 +222,16 @@ export function toggleLibraryWindow(): void {
 }
 
 /**
- * Slides the sheet back out to its edge, then hides the window.
+ * Fades the sheet out where it stands, then hides the window.
  *
- * The exit is the entrance played backwards: the panel leaves the way it came,
- * so a dismissal reads as the same object going away rather than as a cut. A
- * hidden renderer stops painting, so the hide waits for the slide.
+ * Deliberately not a slide. The entrance moves the window because a panel has to
+ * arrive from its edge, but the exit must not: a vibrancy window with rounded
+ * corners and a system shadow is re-composited by AppKit on every frame it
+ * moves, and sliding it off the screen shrinks the sampled backdrop frame by
+ * frame — the sheet strobes for the length of the slide. Opacity is one
+ * composite, so the dismissal fades and nothing is re-sampled.
+ *
+ * A hidden renderer stops painting, so the hide waits out the fade.
  */
 export function concealLibraryWindow(): void {
   const win = heldWindow('library')
@@ -222,23 +244,64 @@ export function concealLibraryWindow(): void {
   if (!win.webContents.isDestroyed())
     win.webContents.send(LIBRARY_HIDDEN)
   const reduced = isMotionReduced()
-  if (!reduced) {
-    const current = win.getContentBounds()
-    tween(win, current, offscreen(current, readLibrarySettings().side), EXIT_MS)
-  }
+  if (!reduced)
+    fadeOut(win, EXIT_MS)
   hideTimer = setTimeout(() => finishHide(win), reduced ? 0 : EXIT_MS)
 }
 
 function finishHide(win: BrowserWindow): void {
   hideTimer = undefined
   hiding = false
-  // Any slide still running belongs to the window that is going away.
+  // Any tween still running belongs to the window that is going away.
   tweenToken += 1
+  fadeToken += 1
   if (win.isDestroyed() || !win.isVisible())
     return
   win.hide()
+  // Opacity is per-window state: a hidden sheet that kept the faded value would
+  // come back invisible, so it is restored for the next entrance.
+  setWindowOpacity(win, 1)
   // A hidden topmost window can still paint over the lock screen on macOS.
   win.setAlwaysOnTop(false)
+}
+
+/**
+ * Lowers the window's alpha to zero over `duration`.
+ *
+ * `setOpacity` rather than a page-side CSS fade: the sheet *is* the window, and
+ * the native vibrancy layer is not part of the page, so a CSS transition would
+ * fade the content while the blur stayed opaque — a ghost sheet hanging over the
+ * desktop. Window opacity takes the blur with it.
+ *
+ * The final frame is set to exactly zero instead of trusting the last scheduled
+ * tick: a slow frame could otherwise leave a few percent of the sheet visible
+ * until the hide lands.
+ */
+function fadeOut(win: BrowserWindow, duration: number): void {
+  const token = ++fadeToken
+  const started = Date.now()
+  const step = (): void => {
+    if (token !== fadeToken || win.isDestroyed() || !win.isVisible())
+      return
+    const progress = Math.min(1, (Date.now() - started) / duration)
+    // Ease-in: a dismissal starts moving immediately instead of lingering.
+    setWindowOpacity(win, 1 - progress ** 2)
+    if (progress < 1)
+      setTimeout(step, FRAME_MS)
+  }
+  step()
+}
+
+/**
+ * Applies a window opacity, ignoring platforms that cannot.
+ *
+ * `setOpacity` is a no-op on Linux, where the sheet simply disappears — the
+ * trade the platform already makes for the search palette and the capsule.
+ */
+function setWindowOpacity(win: BrowserWindow, opacity: number): void {
+  if (win.isDestroyed())
+    return
+  win.setOpacity(Math.min(1, Math.max(0, opacity)))
 }
 
 function cancelHide(): boolean {
@@ -247,7 +310,14 @@ function cancelHide(): boolean {
     clearTimeout(hideTimer)
     hideTimer = undefined
   }
+  // A fade in flight is stopped, and the sheet goes back to opaque: the window
+  // kept whatever alpha it had reached, so reversing a dismissal would otherwise
+  // bring back a half-transparent panel.
+  fadeToken += 1
   hiding = false
+  const win = heldWindow('library')
+  if (win && !win.isDestroyed() && win.isVisible())
+    setWindowOpacity(win, 1)
   return was
 }
 
@@ -344,6 +414,9 @@ function present(win: BrowserWindow, animate = true): void {
     ? (enter ? offscreen(target, side) : target)
     : win.getContentBounds()
   win.setAlwaysOnTop(true, 'floating')
+  // A dismissal lowers the window's alpha; anything that arrives here has to be
+  // fully opaque again or the sheet would come back as a ghost of itself.
+  setWindowOpacity(win, 1)
   win.setContentBounds(from, false)
   if (fresh)
     win.showInactive()
