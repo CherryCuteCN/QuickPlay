@@ -38,6 +38,7 @@ import { ensureLyricFace, invalidateLyricFace } from '~/utils/lyric-face-file'
 definePageMeta({ layout: 'settings' })
 
 const { t } = useI18n()
+const notice = useNoticeToast()
 
 const bridge = import.meta.client ? window.quickplay?.lyrics : undefined
 
@@ -68,10 +69,11 @@ const faceFailed = ref(false)
  * Called from every point the file can change, because the flag has to track the
  * current file rather than the one that was current when the page opened.
  */
-async function refreshFace(): Promise<void> {
+async function refreshFace(): Promise<boolean> {
   invalidateLyricFace()
   const ok = await ensureLyricFace()
   faceFailed.value = !ok && faceFile.value.length > 0
+  return ok
 }
 
 /** What the preview paints: the same list the card gets. */
@@ -145,9 +147,16 @@ function onCustomInput(event: Event) {
  */
 function applyCustom() {
   const next = sanitizeLyricFontFamily(customFamily.value)
+  if (customInvalid.value) {
+    // The guard's answer for an unusable list is the same as for an empty one,
+    // so applying silently would look like the press did nothing.
+    notice.failure(t('settings.notice.customRejected'))
+    return
+  }
   applyFamily(next)
   customFamily.value = next
   customDirty.value = false
+  notice.success(t('settings.notice.customApplied'), { description: next || undefined })
 }
 
 /**
@@ -173,10 +182,10 @@ const customPending = computed(() => customDirty.value
  *
  * The dialog is main-process work — a sandboxed renderer cannot see a path — so the
  * page only learns the file's name, and only through the broadcasts that follow: the
- * adopted name arrives on `onState` and the "re-read the bytes" cue on `onFace`. Both
- * are deliberately not written here, because a file picked to replace one with the
- * same name would change the bytes while the name stayed put, and only that separate
- * cue can say so.
+ * adopted name arrives on `onState` and the "re-read the bytes" cue on `onFace`. The
+ * name is also taken straight from the reply here, which is what lets the press
+ * report its own outcome instead of guessing at it from a broadcast that a
+ * same-named replacement would not even trigger.
  */
 async function pickFaceFile() {
   if (!bridge || picking.value)
@@ -185,12 +194,30 @@ async function pickFaceFile() {
   pickRejected.value = null
   try {
     const picked = await bridge.pickFace()
-    if (picked.rejected)
+    if (picked.rejected) {
       pickRejected.value = picked.rejected
+      notice.failure(t('settings.notice.fontFailed'), {
+        description: t('settings.notice.fontFailedDetail'),
+      })
+      return
+    }
+    if (!picked.name)
+      return
+    // A name is not an answer: whether the file is actually a font is only
+    // knowable once the renderer parses it. Reading it here rather than waiting
+    // for the broadcast keeps the confirmation tied to *this* pick — the
+    // broadcast only says "something changed".
+    faceFile.value = picked.name
+    const ok = await refreshFace()
+    if (ok)
+      notice.success(t('settings.notice.fontApplied'), { description: picked.name })
+    else
+      notice.failure(t('settings.notice.fontFailed'), { description: t('settings.lyrics.fileFailedNote') })
   }
   catch {
     // A dialog that failed to open leaves the current face in place; there is
     // nothing to report beyond that.
+    notice.failure(t('settings.notice.fontFailed'))
   }
   finally {
     picking.value = false
@@ -199,6 +226,7 @@ async function pickFaceFile() {
 
 function clearFaceFile() {
   bridge?.clearFace()
+  notice.success(t('settings.notice.fontRemoved'))
 }
 
 /** What the row says under the file name: working, failed, or a hint when empty. */

@@ -5,6 +5,7 @@ import { subscriptionLines, type SubscriptionSummary } from '~/utils/subscriptio
 definePageMeta({ layout: 'settings' })
 
 const { t, locale } = useI18n()
+const notice = useNoticeToast()
 
 type Phase = 'idle' | 'loading' | 'waiting' | 'scanned' | 'done' | 'expired' | 'refused' | 'error' | 'unavailable'
 
@@ -147,6 +148,7 @@ async function follow(current: number) {
       status.value = api
         ? await api.refreshStatus()
         : { signedIn: true, nickname: result.nickname, membership: 'free', expiresAt: null, autoRenew: null, renewPeriod: null }
+      notice.success(t('settings.notice.signedIn'), { description: result.nickname ?? undefined })
       return
     }
     if (result.event === 'expired' || result.event === 'refused')
@@ -202,6 +204,11 @@ async function revoke() {
     await api.revoke()
     status.value = { signedIn: false, nickname: null, membership: 'free', expiresAt: null, autoRenew: null, renewPeriod: null }
     confirmRevoke.value = false
+    notice.success(t('settings.notice.revoked'))
+  }
+  catch {
+    // The row still shows the old account, which is the truth: nothing changed.
+    notice.failure(t('settings.notice.revokeFailed'))
   }
   finally {
     revoking.value = false
@@ -270,15 +277,17 @@ watch(confirmRevoke, (value) => {
  * There is no timer on purpose. This is a settings pane, not a dashboard, and a
  * plan changes at most once a day.
  */
-async function refreshStatus() {
+async function refreshStatus(): Promise<boolean> {
   const api = window.quickplay?.providers.qqmusic
   if (!api)
-    return
+    return false
   try {
     status.value = await api.refreshStatus()
+    return true
   }
   catch {
     // A refresh that fails only costs freshness; the row keeps its last values.
+    return false
   }
 }
 
@@ -321,8 +330,9 @@ async function refreshNow() {
     return
   refreshing.value = true
   const startedAt = Date.now()
+  let ok = false
   try {
-    await refreshStatus()
+    ok = await refreshStatus()
   }
   finally {
     const elapsed = Date.now() - startedAt
@@ -331,6 +341,13 @@ async function refreshNow() {
     if (settle > 0)
       await delay(settle)
     refreshing.value = false
+    // Report only the press, not the page-open lookup: the row already refreshes
+    // itself whenever the page is entered, and a toast for that would land
+    // unasked on a page the listener has not touched yet.
+    if (ok)
+      notice.success(t('settings.notice.refreshed'))
+    else
+      notice.failure(t('settings.notice.refreshFailed'))
   }
 }
 

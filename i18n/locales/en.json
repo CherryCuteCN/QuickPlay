@@ -155,6 +155,23 @@
     },
     "about": {
       "title": "About"
+    },
+    "notice": {
+      "revoked": "Access revoked",
+      "revokeFailed": "Couldn't revoke access. Try again",
+      "refreshed": "Membership info updated",
+      "refreshFailed": "Couldn't refresh membership info. Try again",
+      "signedIn": "Signed in",
+      "fontApplied": "Font file applied",
+      "fontFailed": "That font file can't be used",
+      "fontFailedDetail": "The file is too large (32 MB limit)",
+      "fontRemoved": "Font file removed — the lyrics use the app face again",
+      "customApplied": "Custom typeface applied",
+      "customRejected": "That font list can't be applied",
+      "shortcutSaved": "Shortcut saved",
+      "shortcutUnset": "Shortcut cleared",
+      "shortcutFailed": "The shortcut wasn't saved",
+      "shortcutReset": "Default shortcuts restored"
     }
   },
   "search": {

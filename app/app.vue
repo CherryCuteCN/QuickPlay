@@ -21,7 +21,7 @@ const transition = computed(() =>
 </script>
 
 <template>
-  <UApp>
+  <UApp :toaster="{ position: 'bottom-center', max: 2 }">
     <NuxtLayout>
       <NuxtPage :transition="transition" />
     </NuxtLayout>

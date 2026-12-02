@@ -15,6 +15,9 @@ import {
 definePageMeta({ layout: 'settings' })
 
 const { t } = useI18n()
+// Deliberately not called `notice`: this page already uses that name for the
+// per-row rejection message, which is a different thing from a toast.
+const noticeToast = useNoticeToast()
 
 type NoticeReason = 'conflict' | 'reserved' | 'taken' | 'invalid' | 'needsModifier'
 
@@ -164,8 +167,13 @@ async function commit(id: ShortcutId, accelerator: string | null): Promise<void>
     if (result.ok) {
       stored.value = result.state
       notice.value = null
+      noticeToast.success(t(accelerator ? 'settings.notice.shortcutSaved' : 'settings.notice.shortcutUnset'), {
+        description: accelerator ? formatKeys(accelerator) : actionName(id),
+      })
     }
     else {
+      // A known rejection has its own explanation on the row itself, right where
+      // the listener is looking; repeating it in a toast would say it twice.
       notice.value = {
         id,
         reason: result.reason,
@@ -176,6 +184,7 @@ async function commit(id: ShortcutId, accelerator: string | null): Promise<void>
   }
   catch {
     notice.value = { id, reason: 'invalid', accelerator: accelerator ?? undefined }
+    noticeToast.failure(t('settings.notice.shortcutFailed'), { description: actionName(id) })
   }
   finally {
     await api.suspend(false)
@@ -259,9 +268,11 @@ function restore(id?: ShortcutId): void {
     try {
       stored.value = await api.reset(id)
       notice.value = null
+      noticeToast.success(t('settings.notice.shortcutReset'))
     }
     catch {
       // Keep the bindings already on screen.
+      noticeToast.failure(t('settings.notice.shortcutFailed'))
     }
     finally {
       await api.suspend(false)
