@@ -76,17 +76,36 @@ const volumePreference = sharedVolumePreference()
  */
 const repeatPreferenceShared = sharedRepeatPreference()
 
-/** The desktop bridge, present in Electron and absent in a plain browser tab. */
+/**
+ * The desktop bridge, present in Electron and absent in a plain browser tab.
+ *
+ * Handed over on every platform, not just Linux: the tray menu's play / skip
+ * rows travel the same channel. On macOS and Windows this bridge only ever
+ * receives what the tray sends — the OS itself still reaches playback through
+ * `navigator.mediaSession` — so the two never overlap.
+ */
 function systemMediaBridge(): SystemMediaBridge | undefined {
   const desktop = window.quickplay
   if (!desktop?.media)
     return undefined
-  // Only Linux needs the main-process bridge; macOS and Windows are covered by
-  // `navigator.mediaSession`, which the player package drives directly.
-  if (desktop.platform !== 'linux')
-    return undefined
+  // Linux MPRIS follows the position (its `Seeked` signal), so nothing there
+  // may be dropped. The tray only paints a status and a title, so everywhere
+  // else a snapshot that would repaint the same rows is not worth an IPC hop —
+  // the engine publishes on every `timeupdate`, four times a second.
+  const needsPosition = desktop.platform === 'linux'
+  let lastStatus: string | null = null
+  let lastName: string | null = null
   return {
-    sync: state => desktop.media.sync(state),
+    sync: (state) => {
+      if (!needsPosition) {
+        const name = state.track?.title ?? ''
+        if (state.status === lastStatus && name === lastName)
+          return
+        lastStatus = state.status
+        lastName = name
+      }
+      desktop.media.sync(state)
+    },
     onCommand: listener => desktop.media.onCommand(listener),
   }
 }

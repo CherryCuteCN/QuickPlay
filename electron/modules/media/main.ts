@@ -2,10 +2,22 @@ import { ipcMain, type WebContents } from 'electron'
 import { MEDIA_COMMAND, MEDIA_SYNC, isMediaRepeat, isMediaStatus } from './contract.js'
 import type { MediaCommandEvent, MediaState, MediaTrackState } from './contract.js'
 import { destroyMpris, installMpris, listenMpris, syncMpris } from './mpris.js'
+import { EMPTY_TRANSPORT, sameTransport, transportFrom, type MediaTransport } from './transport.js'
+
+export type { MediaTransport } from './transport.js'
 
 let installed = false
 /** The renderer that most recently published playback; OS controls go there. */
 let owner: WebContents | null = null
+
+/**
+ * The slice of playback the tray menu paints from.
+ *
+ * A playhead moving four times a second must not touch a native menu, so this
+ * only moves when something the menu actually displays does.
+ */
+let transport: MediaTransport = EMPTY_TRANSPORT
+const transportListeners = new Set<() => void>()
 
 function artworkUrl(value: unknown): string | null {
   if (typeof value !== 'string')
@@ -62,12 +74,18 @@ function parseState(raw: unknown): MediaState | null {
 }
 
 /**
- * OS media integration for hosts Chromium does not publish to.
+ * Playback integration owned by the main process.
  *
- * On macOS and Windows the renderer's `navigator.mediaSession` already reaches
- * Now Playing / SMTC, so there is nothing for the main process to do and the
- * renderer simply never calls this channel. Linux needs a real D-Bus service,
- * which only a Node process can own — that is what `mpris.ts` provides.
+ * Two consumers share the one channel:
+ *
+ * - Linux, where Chromium cannot publish to MPRIS under a stable app identity,
+ *   so `mpris.ts` runs a real D-Bus service instead.
+ * - The tray menu, on every platform: its play / skip rows need the current
+ *   status and a way to reach the renderer that owns the audio element.
+ *
+ * macOS and Windows additionally get `navigator.mediaSession` from the
+ * renderer, which is what fills Now Playing and the SMTC flyout. The two paths
+ * are independent — this one only carries what the tray needs.
  */
 export function installMedia(): void {
   if (installed)
@@ -82,16 +100,52 @@ export function installMedia(): void {
       return
     owner = event.sender
     syncMpris(state)
+    publishTransport(state)
   })
 
   listenMpris((command: MediaCommandEvent) => {
-    if (!owner || owner.isDestroyed())
-      return
-    owner.send(MEDIA_COMMAND, command)
+    sendMediaCommand(command)
   })
+}
+
+/** Sends one control to the renderer that last reported playback. */
+export function sendMediaCommand(command: MediaCommandEvent): boolean {
+  if (!owner || owner.isDestroyed())
+    return false
+  owner.send(MEDIA_COMMAND, command)
+  return true
+}
+
+/** The transport state the tray menu paints from, as of the last snapshot. */
+export function mediaTransport(): MediaTransport {
+  return transport
+}
+
+/** Calls `listener` whenever the transport slice changes. Returns an unsubscribe. */
+export function onMediaTransport(listener: () => void): () => void {
+  transportListeners.add(listener)
+  return () => {
+    transportListeners.delete(listener)
+  }
+}
+
+/**
+ * Records the menu-visible part of a snapshot.
+ *
+ * Only a visible change wakes the tray: the renderer republishes on every
+ * `timeupdate`, and rebuilding a native menu four times a second would be pure
+ * churn — and on macOS, a menu that flickers while it is open.
+ */
+function publishTransport(state: MediaState): void {
+  const next = transportFrom(state)
+  if (sameTransport(next, transport))
+    return
+  transport = next
+  for (const listener of transportListeners) listener()
 }
 
 export function disposeMedia(): void {
   owner = null
+  transportListeners.clear()
   destroyMpris()
 }

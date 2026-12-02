@@ -23,9 +23,9 @@ export interface QuickPlayDesktop {
   setWindowChrome: (preference: ThemePreference) => void
   onThemeChanged: (listener: (preference: ThemePreference) => void) => () => void
   media: {
-    /** Publishes playback state to the OS (Linux MPRIS). */
+    /** Publishes playback state to the main process (tray transport, and MPRIS on Linux). */
     sync: (state: MediaState) => void
-    /** Controls coming back from the OS media panel. */
+    /** Controls coming back from the tray menu or the OS media panel. */
     onCommand: (listener: (event: MediaCommandEvent) => void) => () => void
   }
   providers: {

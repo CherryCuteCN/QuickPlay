@@ -3,12 +3,12 @@ import { MEDIA_COMMAND, MEDIA_SYNC } from './contract.js'
 import type { MediaCommandEvent, MediaState } from './contract.js'
 
 /**
- * OS media bridge exposed to the renderer.
+ * Playback bridge exposed to the renderer.
  *
- * Only Linux needs it: macOS and Windows go through `navigator.mediaSession`,
- * which the player package already drives. Registering the IPC channel on every
- * platform keeps the renderer code branch-free — `sync` is a no-op send when the
- * main process has no service to update.
+ * Two consumers, one channel: the Linux MPRIS service (macOS and Windows go
+ * through `navigator.mediaSession` for the OS panel instead), and the tray
+ * menu's transport rows, which exist on every platform. The renderer stays
+ * branch-free — `sync` costs one small IPC message either way.
  */
 export function installMediaPreload(): {
   sync: (state: MediaState) => void

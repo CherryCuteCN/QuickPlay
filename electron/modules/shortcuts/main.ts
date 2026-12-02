@@ -101,6 +101,48 @@ function dispatch(id: ShortcutId): void {
     toggleLibraryWindow()
 }
 
+const hintListeners = new Set<() => void>()
+
+/**
+ * Runs an action by id, for the tray menu's rows.
+ *
+ * The rows display the same accelerators that `globalShortcut` owns, but the
+ * accelerator there is a label, not a second binding: on Linux and Windows
+ * `registerAccelerator: false` keeps the menu from claiming it, and macOS only
+ * applies a tray menu's key equivalent inside the open menu — where the system
+ * routes the keystroke to the menu rather than to a global hotkey. A click on
+ * the row is therefore the only thing that arrives here.
+ */
+export function runShortcut(id: ShortcutId): void {
+  dispatch(id)
+}
+
+/**
+ * The accelerator a menu row should display for a binding, or null.
+ *
+ * Null means "advertise nothing": either the binding was cleared, or the system
+ * refused to register it — a glyph beside a row promises a keystroke, and a
+ * refused one silently does nothing.
+ *
+ * Suspension is deliberately not consulted. It lasts only while the settings
+ * page is capturing a chord, and hints that vanished and reappeared on every
+ * recorded key would make the tray flicker for nothing.
+ */
+export function shortcutHint(id: ShortcutId): string | null {
+  const accelerator = map[id]
+  if (!accelerator || failures.has(id))
+    return null
+  return accelerator
+}
+
+/** Calls `listener` whenever a binding or its registration state changes. */
+export function onShortcutsChanged(listener: () => void): () => void {
+  hintListeners.add(listener)
+  return () => {
+    hintListeners.delete(listener)
+  }
+}
+
 function syncMenu(): void {
   // Leave the menu accelerator in place while a capture is suspended. Rebuilding
   // the menu can blur the settings window and cancel the keystroke we just asked for.
@@ -147,6 +189,7 @@ function apply(): void {
     }
   }
   syncMenu()
+  for (const listener of hintListeners) listener()
 }
 
 function detachHold(): void {
