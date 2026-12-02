@@ -221,7 +221,36 @@
       }
     },
     "about": {
-      "title": "About"
+      "title": "About",
+      "intro": "QuickPlay is an open-source desktop music player. Search for songs, artists, and playlists, manage your play queue, follow synced desktop lyrics, and control playback with keyboard shortcuts.",
+      "provider": "QuickPlay currently supports QQ Music. Sign in to browse your saved music and playlists. Track availability and audio quality depend on the QQ Music catalog and your account permissions.",
+      "links": {
+        "source": {
+          "title": "Source code",
+          "description": "Browse the project code and development history"
+        },
+        "releases": {
+          "title": "Releases",
+          "description": "View the project's release history"
+        },
+        "issues": {
+          "title": "Feedback",
+          "description": "Report a bug, request a feature, or raise a content rights concern"
+        }
+      },
+      "license": {
+        "title": "Copyright and open-source license",
+        "software": "The QuickPlay source code is released under the Apache License 2.0. Follow the license when copying, modifying, or distributing the code, including its requirements for retaining copyright and license notices.",
+        "content": "Songs, lyrics, cover art, and trademarks from third-party services belong to their respective rights holders and are subject to their own terms.",
+        "link": "Read the full Apache License 2.0"
+      },
+      "disclaimer": {
+        "title": "Disclaimer",
+        "service": "QuickPlay is an independently developed third-party client. It is unaffiliated with QQ Music and its operator and has no official partnership or endorsement. Changes to third-party interfaces, catalogs, or access rules may affect search, sign-in, or playback.",
+        "use": "When using third-party services, follow applicable laws, the platform's terms of service, and content licensing requirements. Access and use only content you are authorized to use.",
+        "warranty": "Unless required by applicable law or agreed to in writing, QuickPlay is provided as is, without express or implied warranties. See Section 8 of the Apache License 2.0 for limitations of liability."
+      },
+      "runtime": "Runtime versions"
     },
     "notice": {
       "revoked": "Access revoked",
