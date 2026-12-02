@@ -241,14 +241,12 @@
       "license": {
         "title": "Copyright and open-source license",
         "software": "The QuickPlay source code is released under the Apache License 2.0. Follow the license when copying, modifying, or distributing the code, including its requirements for retaining copyright and license notices.",
-        "content": "Songs, lyrics, cover art, and trademarks from third-party services belong to their respective rights holders and are subject to their own terms.",
+        "content": "Rights in songs, lyrics, and cover art obtained from third-party services, as well as third-party trademarks displayed in the app, remain with their respective rights holders.",
         "link": "Read the full Apache License 2.0"
       },
       "disclaimer": {
         "title": "Disclaimer",
-        "service": "QuickPlay is an independently developed music client. Integrating a third-party music service does not imply official affiliation, partnership, or endorsement by that provider or its operator. Changes to a provider's interfaces, catalog, or access rules may affect search, sign-in, or playback.",
-        "use": "When using any third-party music service, follow applicable laws, that service's terms, and the relevant content licensing requirements. Access and use only content you are authorized to use.",
-        "warranty": "Unless required by applicable law or agreed to in writing, QuickPlay is provided as is, without express or implied warranties. See Section 8 of the Apache License 2.0 for limitations of liability."
+        "text": "QuickPlay is provided as is for learning and technical exchange only. See Sections 7 and 8 of the Apache License 2.0 for warranty and liability terms."
       }
     },
     "notice": {

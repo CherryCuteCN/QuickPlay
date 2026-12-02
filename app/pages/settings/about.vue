@@ -85,9 +85,7 @@ onMounted(() => {
           <h2 class="text-base font-semibold text-highlighted">
             {{ t('settings.about.disclaimer.title') }}
           </h2>
-          <p>{{ t('settings.about.disclaimer.service') }}</p>
-          <p>{{ t('settings.about.disclaimer.use') }}</p>
-          <p>{{ t('settings.about.disclaimer.warranty') }}</p>
+          <p>{{ t('settings.about.disclaimer.text') }}</p>
         </div>
       </SettingsSection>
     </div>
