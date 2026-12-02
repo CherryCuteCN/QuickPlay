@@ -144,4 +144,38 @@ describe('first-run window reveal', () => {
     expect(window.setOpacity).toHaveBeenCalledWith(1)
     expect(mocks.showWindow).toHaveBeenCalledWith(window)
   })
+
+  it('plays the first-run sound without showing or waiting for the glow when animation is disabled', async () => {
+    const window = new TestWindow()
+    const glow = new TestWindow()
+    glow.webContents.executeJavaScript.mockResolvedValue(7730)
+    mocks.createGlow.mockReturnValue(glow)
+    const claimIntro = vi.fn()
+
+    const reveal = revealOnboarding(window as unknown as BrowserWindow, false, claimIntro)
+    expect(window.setOpacity).toHaveBeenCalledWith(1)
+    expect(mocks.showWindow).toHaveBeenCalledWith(window)
+
+    await vi.advanceTimersByTimeAsync(100)
+    expect(glow.showInactive).not.toHaveBeenCalled()
+    expect(glow.webContents.executeJavaScript).toHaveBeenCalledWith('playIntro()')
+    expect(claimIntro).toHaveBeenCalledOnce()
+    expect(glow.destroy).not.toHaveBeenCalled()
+
+    await vi.runAllTimersAsync()
+    await reveal
+    expect(glow.destroy).toHaveBeenCalledOnce()
+  })
+
+  it('leaves the intro pending when audio playback does not start', async () => {
+    const window = new TestWindow()
+    const glow = new TestWindow()
+    mocks.createGlow.mockReturnValue(glow)
+    const claimIntro = vi.fn()
+
+    await revealOnboarding(window as unknown as BrowserWindow, false, claimIntro)
+
+    expect(claimIntro).not.toHaveBeenCalled()
+    expect(glow.destroy).toHaveBeenCalledOnce()
+  })
 })

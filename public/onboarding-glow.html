@@ -74,27 +74,46 @@
   <div class="splash">
     <img src="/brand/logo.png" width="1830" height="454" alt="QuickPlay">
   </div>
-  <audio src="/brand/audio/intro.mp3" preload="none" hidden></audio>
+  <audio hidden></audio>
   <script>
+    async function playIntro() {
+      const audio = document.querySelector('audio')
+      const controller = new AbortController()
+      let timer
+
+      async function startAudio() {
+        // A complete local download lets the media element play without range requests.
+        const response = await fetch('/brand/audio/intro.mp3', { signal: controller.signal })
+        if (!response.ok)
+          return 0
+        const data = await response.blob()
+        if (controller.signal.aborted)
+          return 0
+        const url = URL.createObjectURL(data)
+        audio.addEventListener('ended', () => URL.revokeObjectURL(url), { once: true })
+        audio.src = url
+        await audio.play()
+        return Number.isFinite(audio.duration) ? Math.max(0, (audio.duration - audio.currentTime) * 1000) : 0
+      }
+
+      const remaining = await Promise.race([
+        startAudio().catch(() => 0),
+        new Promise(resolve => { timer = setTimeout(() => resolve(0), 2000) }),
+      ])
+      clearTimeout(timer)
+      if (!remaining) {
+        controller.abort()
+        audio.pause()
+      }
+      return remaining
+    }
+
     async function startSplash(x, y, lead) {
       const root = document.documentElement
       root.style.setProperty('--splash-x', `${x * 100}%`)
       root.style.setProperty('--splash-y', `${y * 100}%`)
 
-      let remaining = 0
-      if (lead) {
-        const audio = document.querySelector('audio')
-        let timer
-        const started = await Promise.race([
-          audio.play().then(() => true, () => false),
-          new Promise(resolve => { timer = setTimeout(() => resolve(false), 650) }),
-        ])
-        clearTimeout(timer)
-        if (started && Number.isFinite(audio.duration))
-          remaining = Math.max(0, (audio.duration - audio.currentTime) * 1000)
-        else
-          audio.pause()
-      }
+      const remaining = lead ? await playIntro() : 0
 
       root.style.setProperty('--splash-lead', `${remaining ? lead : 0}ms`)
       root.setAttribute('data-playing', '')

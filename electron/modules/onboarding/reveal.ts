@@ -51,10 +51,12 @@ async function fadeInOnboarding(window: BrowserWindow): Promise<void> {
 export async function revealOnboarding(window: BrowserWindow, animated: boolean, onIntroPlayed?: () => void): Promise<void> {
   if (window.isDestroyed())
     return
-  if (!animated || (process.platform !== 'darwin' && process.platform !== 'win32')) {
+  const showGlow = animated && (process.platform === 'darwin' || process.platform === 'win32')
+  if (!showGlow) {
     window.setOpacity(1)
     showOnboarding(window)
-    return
+    if (!onIntroPlayed)
+      return
   }
 
   const display = screen.getDisplayMatching(window.getBounds())
@@ -70,7 +72,11 @@ export async function revealOnboarding(window: BrowserWindow, animated: boolean,
     resizable: false,
     hasShadow: false,
     skipTaskbar: true,
-    webPreferences: { sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
+    webPreferences: {
+      sandbox: true,
+      autoplayPolicy: 'no-user-gesture-required',
+      backgroundThrottling: false,
+    },
   })
   const destroyGlow = () => {
     if (!glow.isDestroyed())
@@ -85,24 +91,34 @@ export async function revealOnboarding(window: BrowserWindow, animated: boolean,
     ])
 
     if (!loaded || glow.isDestroyed()) {
-      await fadeInOnboarding(window)
+      if (showGlow)
+        await fadeInOnboarding(window)
       return
     }
     if (window.isDestroyed())
       return
 
-    glow.showInactive()
-    const content = glow.getContentBounds()
-    const x = (bounds.x + bounds.width / 2 - content.x) / content.width
-    const y = (bounds.y + bounds.height / 2 - content.y) / content.height
+    let x = 0.5
+    let y = 0.5
+    if (showGlow) {
+      glow.showInactive()
+      const content = glow.getContentBounds()
+      x = (bounds.x + bounds.width / 2 - content.x) / content.width
+      y = (bounds.y + bounds.height / 2 - content.y) / content.height
+    }
     const audioMs: number = await glow.webContents.executeJavaScript(
-      `startSplash(${x}, ${y}, ${onIntroPlayed ? INTRO_LEAD : 0})`,
+      showGlow ? `startSplash(${x}, ${y}, ${onIntroPlayed ? INTRO_LEAD : 0})` : 'playIntro()',
     )
-    const fadeOutAt = performance.now() + Math.max(SPLASH_MIN, audioMs - GLOW_OUT)
     if (audioMs > 0)
       onIntroPlayed?.()
 
-    await delay(Math.max(0, fadeOutAt - performance.now()))
+    if (!showGlow) {
+      if (audioMs > 0)
+        await delay(audioMs)
+      return
+    }
+
+    await delay(Math.max(SPLASH_MIN, audioMs - GLOW_OUT))
     if (window.isDestroyed())
       return
 
