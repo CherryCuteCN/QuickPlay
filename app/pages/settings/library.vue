@@ -8,9 +8,9 @@
  * native value: it reads it, writes it, and follows broadcasts so a change made
  * from the panel's own handle shows up here too.
  *
- * The choice takes effect on the panel's next open. Moving a sheet out from under
- * the listener's pointer the instant they press a button would read as a
- * mis-click, so the page says so rather than pretending the panel jumped.
+ * The choice takes effect immediately: an open panel is carried across to the new
+ * edge, so the radio answers with the product itself rather than with a note
+ * saying the change will apply later.
  */
 
 import { librarySides, type LibrarySettings } from '#shared/library'

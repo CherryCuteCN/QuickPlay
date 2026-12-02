@@ -8,9 +8,9 @@
  * keys.
  *
  * The side handle is the one thing worth explaining: the panel's edge is a saved
- * setting, so the button writes it through the host and the window moves on its
- * next open. Moving the sheet under the pointer at the moment of the click would
- * hide the control that was just pressed, which reads as a mis-click.
+ * setting owned by the host, so the button only records the new edge and lets the
+ * window carry itself across. The page never tries to animate the move itself — a
+ * transform here would be clipped by the window the moment it slid.
  */
 
 import type { LibrarySection, LibrarySettings, LibrarySong } from '#shared/library'
@@ -81,13 +81,22 @@ function openPlayer(song: LibrarySong): void {
   })
 }
 
-/** Moves the sheet to the other edge. Takes effect on the next open, by design. */
+/** Moves the sheet to the other edge. The host slides the window over; the page follows. */
 async function flipSide(): Promise<void> {
   const api = window.quickplay?.library
   if (!api)
     return
-  side.value = side.value === 'left' ? 'right' : 'left'
-  await api.setSide(side.value)
+  const next = side.value === 'left' ? 'right' : 'left'
+  // Optimistic, so the glyph and the label flip with the press instead of after
+  // the round trip; the host's reply stays the authority.
+  side.value = next
+  try {
+    const saved = await api.setSide(next)
+    side.value = saved.side
+  }
+  catch {
+    side.value = side.value === 'left' ? 'right' : 'left'
+  }
 }
 
 /** The shelf's own title, so the header names where the listener is. */

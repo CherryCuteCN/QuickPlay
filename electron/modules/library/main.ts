@@ -5,10 +5,10 @@
  * shape everything below:
  *
  * - **The edge is a setting, not a property of this window.** The listener picks
- *   left or right in settings, so the window reads the saved side every time it
- *   is placed rather than remembering one. Changing the side therefore takes
- *   effect the next time the panel opens and never leaves it half-slid from the
- *   old edge.
+ *   left or right, so the window reads the saved side every time it is placed
+ *   rather than remembering one. A change while the panel is up carries the
+ *   window across in one eased pass, so the control does something the listener
+ *   can see instead of silently describing a future state.
  * - **The window is exactly the panel.** Nothing transparent surrounds it, so a
  *   click aimed at the app behind is not swallowed, and the slide is a window
  *   move rather than a transform the host would clip.
@@ -28,6 +28,7 @@ import {
   LIBRARY_PROVIDER_PATTERN,
   LIBRARY_ID_PATTERN,
   type LibraryPageRequest,
+  type LibrarySide,
 } from '../../../shared/library.js'
 import { loadRenderer } from '../host/load.js'
 import {
@@ -50,10 +51,21 @@ import { attachLibrary, heldWindow, webPreferences } from '../windows/registry.j
 const PANEL_WIDTH = 420
 /** Breathing room between the sheet and the screen edges. */
 const EDGE_MARGIN = 12
-/** How far the sheet starts outside the screen, so the slide reads as entering. */
-const SLIDE_DISTANCE = 48
-/** Must match the exit tween in `app/pages/library.vue`. */
-const EXIT_MS = 180
+/**
+ * The entrance travels the panel's whole width, from fully outside the screen.
+ *
+ * A short nudge is not enough: the sheet then simply appears where it belongs,
+ * which reads as a pop rather than as a panel entering from the edge it lives on.
+ * Starting clear of the screen makes the direction unmistakable whatever the
+ * display size.
+ */
+const ENTRANCE_MS = 260
+/** The exit is the entrance backwards, and quicker: it is a dismissal, not an arrival. */
+const EXIT_MS = 200
+/** A side switch crosses most of the display, so it gets its own, calmer timing. */
+const FLIP_MS = 320
+/** One animation step. 60Hz — anything coarser reads as a stutter on a full-width slide. */
+const FRAME_MS = 16
 /**
  * The tallest the sheet may be, as a fraction of the work area.
  *
@@ -73,6 +85,14 @@ let pageReady = false
 /** Set while the sheet is animating out, so a second press can reverse it. */
 let hiding = false
 let hideTimer: NodeJS.Timeout | undefined
+/**
+ * Which window tween owns the current frame loop.
+ *
+ * Only one may drive at a time: an entrance interrupted by a side switch, or a
+ * switch interrupted by a conceal, must not leave two loops fighting over the
+ * same rectangle.
+ */
+let tweenToken = 0
 let quitting = false
 
 export function installLibrary(): void {
@@ -112,6 +132,12 @@ export function installLibrary(): void {
     // Every surface that paints the setting hears about it, so a settings page
     // and the panel's own handle never disagree.
     broadcastState()
+    // A panel that is up moves now. Leaving it on the old edge would make the
+    // control look inert and force the listener to reopen the sheet to see what
+    // it did.
+    const win = heldWindow('library')
+    if (win && !win.isDestroyed() && win.isVisible() && !hiding)
+      slideSide(win)
     return settings
   })
 
@@ -162,21 +188,36 @@ export function toggleLibraryWindow(): void {
   request(ensureLibraryWindow(), !visible || reversed)
 }
 
-/** Fades the sheet out, then hides the window. */
+/**
+ * Slides the sheet back out to its edge, then hides the window.
+ *
+ * The exit is the entrance played backwards: the panel leaves the way it came,
+ * so a dismissal reads as the same object going away rather than as a cut. A
+ * hidden renderer stops painting, so the hide waits for the slide.
+ */
 export function concealLibraryWindow(): void {
   const win = heldWindow('library')
   pendingPresent = false
   if (!win || !win.isVisible() || hiding)
     return
   hiding = true
+  // An entrance or a side switch in flight is finished by the exit, not raced by it.
+  tweenToken += 1
   if (!win.webContents.isDestroyed())
     win.webContents.send(LIBRARY_HIDDEN)
-  hideTimer = setTimeout(() => finishHide(win), EXIT_MS)
+  const reduced = isMotionReduced()
+  if (!reduced) {
+    const current = win.getContentBounds()
+    tween(win, current, offscreen(current, readLibrarySettings().side), EXIT_MS)
+  }
+  hideTimer = setTimeout(() => finishHide(win), reduced ? 0 : EXIT_MS)
 }
 
 function finishHide(win: BrowserWindow): void {
   hideTimer = undefined
   hiding = false
+  // Any slide still running belongs to the window that is going away.
+  tweenToken += 1
   if (win.isDestroyed() || !win.isVisible())
     return
   win.hide()
@@ -277,16 +318,22 @@ function present(win: BrowserWindow, animate = true): void {
     return
   const target = targetBounds(win)
   const side = readLibrarySettings().side
-  // Start off-screen on the panel's own edge and slide in: the entrance is the
-  // window moving, because the window *is* the sheet.
-  const from = { ...target, x: target.x + (side === 'left' ? -SLIDE_DISTANCE : SLIDE_DISTANCE) }
-  win.setContentBounds(animate && !isMotionReduced() ? from : target, false)
+  const enter = animate && !isMotionReduced()
+  // A fresh entrance starts clear of the screen, so the sheet travels in from the
+  // edge it lives on. A sheet that is already up — a reversed exit, a reload while
+  // visible — keeps travelling from where it is; sending it outside again would
+  // make it blink away and come back.
+  const fresh = !win.isVisible()
+  const from = fresh
+    ? (enter ? offscreen(target, side) : target)
+    : win.getContentBounds()
   win.setAlwaysOnTop(true, 'floating')
-  if (!win.isVisible())
+  win.setContentBounds(from, false)
+  if (fresh)
     win.showInactive()
   win.moveTop()
-  if (animate && !isMotionReduced())
-    slideTo(win, target)
+  if (enter)
+    tween(win, from, target, ENTRANCE_MS)
   else
     win.setContentBounds(target, false)
   if (!win.webContents.isDestroyed())
@@ -294,35 +341,59 @@ function present(win: BrowserWindow, animate = true): void {
 }
 
 /**
- * Animates the window to `target`.
+ * Carries a visible sheet to its other edge.
  *
- * A main-process tween rather than GSAP in the page: the sheet is the window, so
- * a page transform would be clipped by the window the moment it moved. Small and
- * eased because it is a 48px nudge, not a full slide.
- *
- * The loop stops on its own when the panel is concealed mid-entry — a press that
- * toggles the sheet back off during the entrance must not leave a timer pushing
- * the window around after it is hidden.
+ * The whole point of the handle: a control that only records a preference for
+ * the next open reads as broken while the panel is up. The window crosses in one
+ * eased pass so the answer to "where did it go?" is on screen, not in a setting.
  */
-function slideTo(win: BrowserWindow, target: Electron.Rectangle): void {
+function slideSide(win: BrowserWindow): void {
+  const target = targetBounds(win)
+  const current = win.getContentBounds()
+  if (current.x === target.x || isMotionReduced()) {
+    win.setContentBounds(target, false)
+    return
+  }
+  tween(win, current, target, FLIP_MS)
+}
+
+/** Fully outside the display, on the edge the sheet is about to arrive from. */
+function offscreen(target: Electron.Rectangle, side: LibrarySide): Electron.Rectangle {
+  const x = side === 'left'
+    ? target.x - target.width - EDGE_MARGIN
+    : target.x + target.width + EDGE_MARGIN
+  return { ...target, x: Math.round(x) }
+}
+
+/**
+ * Eases a window from one rectangle to another.
+ *
+ * A main-process tween rather than GSAP in the page: the sheet *is* the window, so
+ * a page transform would be clipped by the window the moment it moved.
+ *
+ * `from` is applied again as the first frame: ordering a window in can nudge its
+ * frame, and starting from wherever the platform actually put it would swallow
+ * the whole entrance. A newer call, or a conceal, takes the token and the old
+ * loop stops on its next tick — nothing gets pushed around after its move ended.
+ */
+function tween(win: BrowserWindow, from: Electron.Rectangle, to: Electron.Rectangle, duration: number): void {
+  const token = ++tweenToken
   const started = Date.now()
-  const start = win.getContentBounds()
+  win.setContentBounds(from, false)
   const step = (): void => {
-    // `hiding` is set the moment a conceal begins, so the entrance gives up
-    // immediately rather than fighting the exit's own hide.
-    if (win.isDestroyed() || !win.isVisible() || hiding)
+    if (token !== tweenToken || win.isDestroyed() || !win.isVisible())
       return
-    const progress = Math.min(1, (Date.now() - started) / 220)
-    // Ease-out so the sheet decelerates into place instead of stopping dead.
+    const progress = Math.min(1, (Date.now() - started) / duration)
+    // Ease-out: the sheet decelerates into place instead of stopping dead.
     const eased = 1 - (1 - progress) ** 3
     win.setContentBounds({
-      x: Math.round(start.x + (target.x - start.x) * eased),
-      y: target.y,
-      width: target.width,
-      height: target.height,
+      x: Math.round(from.x + (to.x - from.x) * eased),
+      y: Math.round(from.y + (to.y - from.y) * eased),
+      width: to.width,
+      height: to.height,
     }, false)
     if (progress < 1)
-      setTimeout(step, 16)
+      setTimeout(step, FRAME_MS)
   }
   step()
 }
@@ -336,7 +407,10 @@ function slideTo(win: BrowserWindow, target: Electron.Rectangle): void {
  */
 function targetBounds(win: BrowserWindow): Electron.Rectangle {
   const cursor = screen.getCursorScreenPoint()
-  const area = win.isVisible()
+  // A sheet that is up stays on the display it is parked on. One that is hidden,
+  // or already sliding away, has no trustworthy rectangle left to match — half of
+  // it is off the screen — so the pointer picks the display instead.
+  const area = win.isVisible() && !hiding
     ? screen.getDisplayMatching(win.getContentBounds()).workArea
     : screen.getDisplayNearestPoint(cursor).workArea
   const width = Math.min(PANEL_WIDTH, Math.max(320, area.width - EDGE_MARGIN * 2))
