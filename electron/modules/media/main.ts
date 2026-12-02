@@ -1,5 +1,5 @@
 import { ipcMain, type WebContents } from 'electron'
-import { MEDIA_COMMAND, MEDIA_SYNC, isMediaRepeat, isMediaStatus } from './contract.js'
+import { MEDIA_COMMAND, MEDIA_SYNC, isMediaMode, isMediaRepeat, isMediaStatus } from './contract.js'
 import type { MediaCommandEvent, MediaState, MediaTrackState } from './contract.js'
 import { destroyMpris, installMpris, listenMpris, syncMpris } from './mpris.js'
 import { EMPTY_TRANSPORT, sameTransport, transportFrom, type MediaTransport } from './transport.js'
@@ -58,13 +58,14 @@ function parseState(raw: unknown): MediaState | null {
   if (!raw || typeof raw !== 'object')
     return null
   const record = raw as Record<string, unknown>
-  if (!isMediaStatus(record.status) || !isMediaRepeat(record.repeat))
+  if (!isMediaStatus(record.status) || !isMediaRepeat(record.repeat) || !isMediaMode(record.mode))
     return null
   return {
     status: record.status,
     positionMs: Math.max(0, Math.round(finite(record.positionMs))),
     volume: Math.min(Math.max(finite(record.volume), 0), 1),
     muted: record.muted === true,
+    mode: record.mode,
     shuffle: record.shuffle === true,
     repeat: record.repeat,
     canNext: record.canNext === true,

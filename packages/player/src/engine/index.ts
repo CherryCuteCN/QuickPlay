@@ -6,7 +6,7 @@
 export { createPlayer } from './player'
 export type { Player, PlayerOptions, ResolvedStream, StreamResolver } from './player'
 export { createQueue } from './queue'
-export type { PlayerQueue, QueueOptions, RepeatMode } from './queue'
+export type { PlayerQueue, PlayMode, QueueOptions } from './queue'
 export { createPrefetcher } from './prefetch'
 export type { Prefetcher, PrefetchOptions } from './prefetch'
 export { normalizeMediaUrl, openStream } from './stream'

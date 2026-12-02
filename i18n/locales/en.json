@@ -136,7 +136,8 @@
         "openSearch": "Open Search",
         "openPlayer": "Open Player",
         "openLyrics": "Open Lyrics",
-        "openLibrary": "Open library"
+        "openLibrary": "Open library",
+        "cycleMode": "Switch play mode"
       },
       "conflict": "{keys} is already used by {name}",
       "reasons": {
@@ -286,11 +287,13 @@
     "empty": "Nothing playing",
     "hint": "Pick a song in search",
     "unknownArtist": "Unknown artist",
-    "repeat": {
+    "mode": {
+      "title": "Play mode",
       "modes": {
-        "off": "Play in order, then stop",
+        "order": "Play in order, then stop",
         "all": "Loop the queue",
-        "one": "Loop this song"
+        "one": "Loop this song",
+        "shuffle": "Shuffle"
       }
     },
     "quality": {

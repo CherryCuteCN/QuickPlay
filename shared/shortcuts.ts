@@ -17,6 +17,11 @@ export const SHORTCUT_CATALOG = [
   // already the player's fallback, so this one steps past it rather than
   // colliding with a binding that ships today.
   { id: 'openLibrary', accelerator: 'CommandOrControl+Alt+B', fallback: 'CommandOrControl+Alt+I' },
+  // R for repeat / "循环". T for "toggle" is the same shape if R is taken. This
+  // one reaches playback instead of a window, so it is the only transport
+  // action with a global key: a listener loops a song without summoning the
+  // capsule over whatever they are working in.
+  { id: 'cycleMode', accelerator: 'CommandOrControl+Alt+R', fallback: 'CommandOrControl+Alt+T' },
 ] as const satisfies readonly { id: string, accelerator: string, fallback: string }[]
 
 export type ShortcutId = (typeof SHORTCUT_CATALOG)[number]['id']

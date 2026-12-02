@@ -7,7 +7,7 @@
  */
 
 import type { QualityOutcome } from './quality'
-import type { RepeatMode } from './repeat'
+import type { PlayMode } from './mode'
 
 /** One playable item. UI maps provider catalog models onto this shape. */
 export interface PlayerTrack {
@@ -87,7 +87,7 @@ export interface PlayerSnapshot {
    * reading a second source: the control, the queue and the OS panel all have
    * to agree, and the snapshot is the one thing every subscriber already sees.
    */
-  repeat: RepeatMode
+  mode: PlayMode
 }
 
 export type PlayerListener = (snapshot: PlayerSnapshot) => void

@@ -17,10 +17,11 @@ export const playerIcons = [
   'i-lucide-volume-x',
   'i-lucide-volume-1',
   'i-lucide-volume-2',
-  // The repeat control: one glyph per mode, cycled by a single button.
+  // The play-mode control: one glyph per mode, cycled by a single button.
+  'i-lucide-list-ordered',
   'i-lucide-repeat',
   'i-lucide-repeat-1',
-  'i-lucide-repeat-off',
+  'i-lucide-shuffle',
 ] as const
 
 export function playerBundleIcons(): string[] {

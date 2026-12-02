@@ -2,6 +2,7 @@ import { Menu, app, nativeTheme } from 'electron'
 import type { ThemePreference } from '../chrome/contract.js'
 import { applyThemePreference } from '../chrome/main.js'
 import { mediaTransport, sendMediaCommand } from '../media/main.js'
+import type { MediaMode } from '../media/contract.js'
 import { runShortcut, shortcutHint } from '../shortcuts/main.js'
 import type { ShortcutId } from '../../../shared/shortcuts.js'
 
@@ -10,6 +11,16 @@ const TRANSPORT_NOW_ID = 'transport-now'
 const TRANSPORT_TOGGLE_ID = 'transport-toggle'
 const TRANSPORT_PREVIOUS_ID = 'transport-previous'
 const TRANSPORT_NEXT_ID = 'transport-next'
+const TRANSPORT_MODE_ID = 'transport-mode'
+
+/** The play-mode labels the tray paints. Kept here rather than in i18n: the
+ *  tray predates the renderer's locale and its copy is already Chinese-only. */
+const MODE_LABELS: Record<MediaMode, string> = {
+  order: '顺序播放',
+  all: '列表循环',
+  one: '单曲循环',
+  shuffle: '随机播放',
+}
 
 /** The longest title a menu row will paint before it has to be cut. */
 const NOW_PLAYING_LIMIT = 48
@@ -63,9 +74,9 @@ function shortcutItem(id: ShortcutId, label: string): Electron.MenuItemConstruct
  * The transport block at the top of the menu.
  *
  * A tray menu is the only place a listener can control playback without
- * summoning the capsule, so these three rows are the minimum: flip, back, next.
- * The flip row's label follows the real state, so it is also repainted in place
- * whenever playback changes — see {@link syncTrayTransport}.
+ * summoning the capsule, so these rows are the minimum: flip, back, next, and
+ * the play mode. The flip row's label follows the real state, so it is also
+ * repainted in place whenever playback changes — see {@link syncTrayTransport}.
  */
 function transportItems(): Electron.MenuItemConstructorOptions[] {
   const transport = mediaTransport()
@@ -103,6 +114,16 @@ function transportItems(): Electron.MenuItemConstructorOptions[] {
         sendMediaCommand({ command: 'next' })
       },
     },
+    {
+      // The label *is* the state, so this row is also the readout. Clicking
+      // walks the same four-step cycle the capsule's button does.
+      id: TRANSPORT_MODE_ID,
+      label: `播放模式：${MODE_LABELS[transport.mode]}`,
+      enabled: hasTrack,
+      click: () => {
+        sendMediaCommand({ command: 'cycleMode' })
+      },
+    },
     { type: 'separator' },
   ]
 }
@@ -123,6 +144,7 @@ export function syncTrayTransport(menu: Menu): void {
   const toggle = menu.getMenuItemById(TRANSPORT_TOGGLE_ID)
   const previous = menu.getMenuItemById(TRANSPORT_PREVIOUS_ID)
   const next = menu.getMenuItemById(TRANSPORT_NEXT_ID)
+  const mode = menu.getMenuItemById(TRANSPORT_MODE_ID)
   if (now)
     now.label = hasTrack ? nowPlayingLabel(transport.title) : '还没有歌曲'
   if (toggle) {
@@ -133,6 +155,10 @@ export function syncTrayTransport(menu: Menu): void {
     previous.enabled = hasTrack
   if (next)
     next.enabled = hasTrack
+  if (mode) {
+    mode.label = `播放模式：${MODE_LABELS[transport.mode]}`
+    mode.enabled = hasTrack
+  }
 }
 
 // Tray menus are static once built, so every field that can change is set here

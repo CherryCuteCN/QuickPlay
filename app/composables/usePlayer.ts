@@ -19,6 +19,7 @@ import {
   type Player,
   type PlayerSnapshot,
   type PlayerTrack,
+  type PlayMode,
   type ResolvedStream,
   type SystemMediaBridge,
   type VolumeState,
@@ -28,7 +29,7 @@ import {
 import type { AudioQuality, HighlightPoint, Membership, QualityOffer, QualityRequest, Song } from '@quickplay/providers'
 import type { PlayPayload } from '#shared/player'
 import { qualityPreference as sharedQualityPreference } from '~/utils/quality-preference'
-import { repeatPreference as sharedRepeatPreference } from '~/utils/repeat-preference'
+import { modePreference as sharedModePreference } from '~/utils/mode-preference'
 import { volumePreference as sharedVolumePreference } from '~/utils/volume-preference'
 
 export interface PlayRequest {
@@ -68,13 +69,13 @@ const qualityPreference = sharedQualityPreference()
 const volumePreference = sharedVolumePreference()
 
 /**
- * One repeat mode for the whole renderer.
+ * One play mode for the whole renderer.
  *
  * The engine fans this into the queue, so the capsule only ever moves the
  * preference — the mode that ends a track and the mode the button paints cannot
  * disagree.
  */
-const repeatPreferenceShared = sharedRepeatPreference()
+const modePreferenceShared = sharedModePreference()
 
 /**
  * The desktop bridge, present in Electron and absent in a plain browser tab.
@@ -145,7 +146,7 @@ export function engine(): Player {
     volume: volumePreference,
     resolve: resolveStream,
     quality: qualityPreference,
-    repeat: repeatPreferenceShared,
+    mode: modePreferenceShared,
     systemMedia: systemMediaBridge(),
   })
   return player
@@ -364,11 +365,10 @@ export function usePlayer() {
      * mode change, so the control and the `ended` handler always report the same
      * value.
      */
-    repeat: computed(() => state.value.repeat),
-    /** Steps order → all → one → order and returns where it landed. */
-    cycleRepeat: (step = 1) => instance.cycleRepeat(step),
-    setRepeat: (mode: 'off' | 'all' | 'one') => instance.setRepeat(mode),
-    setShuffle: (enabled: boolean) => instance.setShuffle(enabled),
+    mode: computed(() => state.value.mode),
+    /** Steps order → all → one → shuffle → order and returns where it landed. */
+    cycleMode: (step = 1) => instance.cycleMode(step),
+    setMode: (mode: PlayMode) => instance.setMode(mode),
     stop: () => instance.stop(),
   }
 }
@@ -396,7 +396,7 @@ function idleSnapshot(): PlayerSnapshot {
     quality: null,
     // Read from the shared preference so a prerendered pill already paints the
     // mode the session is in, instead of flashing "order" on hydration.
-    repeat: repeatPreferenceShared.get(),
+    mode: modePreferenceShared.get(),
   }
 }
 
@@ -426,10 +426,9 @@ function inertPlayer() {
     setMuted: () => {},
     toggleMuted: () => {},
     nudgeVolume: () => {},
-    repeat: computed(() => repeatPreferenceShared.get()),
-    cycleRepeat: () => repeatPreferenceShared.get(),
-    setRepeat: () => {},
-    setShuffle: () => {},
+    mode: computed(() => modePreferenceShared.get()),
+    cycleMode: () => modePreferenceShared.get(),
+    setMode: () => {},
     stop: () => {},
   }
 }

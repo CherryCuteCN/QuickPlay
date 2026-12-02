@@ -21,6 +21,7 @@ import { toggleLyricsWindow } from '../windows/lyrics.js'
 import { toggleLibraryWindow } from '../library/main.js'
 import { togglePlayerWindow } from '../windows/player.js'
 import { openSettingsWindow } from '../windows/settings.js'
+import { sendMediaCommand } from '../media/main.js'
 
 type PublishOpenSettings = (accelerator: string | null) => void
 
@@ -99,6 +100,10 @@ function dispatch(id: ShortcutId): void {
     toggleLyricsWindow()
   if (id === 'openLibrary')
     toggleLibraryWindow()
+  // The one transport action in this catalog: it is routed to whichever
+  // renderer owns the audio element, exactly as the tray's play/skip rows are.
+  if (id === 'cycleMode')
+    sendMediaCommand({ command: 'cycleMode' })
 }
 
 const hintListeners = new Set<() => void>()

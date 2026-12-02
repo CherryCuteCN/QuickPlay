@@ -1,12 +1,12 @@
 <script setup lang="ts">
 /**
- * The capsule's transport row: previous, play/pause, next, repeat, volume,
+ * The capsule's transport row: previous, play/pause, next, play mode, volume,
  * lyrics, close.
  *
- * Two buttons are conditional on there being a track — repeat and volume — and
- * that is a hydration constraint, not a layout choice: both glyphs come from the
- * saved preference, which the prerendered HTML cannot know, so painting them
- * before hydration would mismatch. An empty pill has nothing to repeat or trim
+ * Two buttons are conditional on there being a track — play mode and volume —
+ * and that is a hydration constraint, not a layout choice: both glyphs come from
+ * the saved preference, which the prerendered HTML cannot know, so painting them
+ * before hydration would mismatch. An empty pill has nothing to loop or trim
  * anyway.
  */
 
@@ -18,9 +18,9 @@ const props = defineProps<{
   failure: boolean
   /** Current level tier, already resolved to a glyph. */
   volumeTier: VolumeTier
-  repeatIcon: string
-  repeatLabel: string
-  repeatActive: boolean
+  modeIcon: string
+  modeLabel: string
+  modeActive: boolean
   volumeOpen: boolean
   lyricsOpen: boolean
   lyricsLocked: boolean
@@ -31,7 +31,7 @@ const emit = defineEmits<{
   previous: []
   togglePlayback: []
   next: []
-  cycleRepeat: []
+  cycleMode: []
   openVolume: []
   lyrics: []
   hide: []
@@ -97,20 +97,20 @@ const volumeIcon = computed(() => VOLUME_ICONS[props.volumeTier])
     >
       <UIcon name="i-lucide-skip-forward" class="qp-capsule-icon" />
     </button>
-    <!-- One button walks order → queue loop → single loop. The glyph is the state,
-         so there is no menu to open: the mode the listener ends up in is visible
-         at a glance beside the transport. -->
+    <!-- One button walks order → queue loop → single loop → shuffle. The glyph is
+         the state, so there is no menu to open: the mode the listener ends up in is
+         visible at a glance beside the transport. -->
     <button
       v-if="hasTrack"
       type="button"
-      class="qp-capsule-button is-repeat"
-      :class="repeatActive ? 'is-active' : ''"
-      :aria-label="repeatLabel"
-      :aria-pressed="repeatActive"
-      :title="repeatLabel"
-      @click="emit('cycleRepeat')"
+      class="qp-capsule-button is-mode"
+      :class="modeActive ? 'is-active' : ''"
+      :aria-label="modeLabel"
+      :aria-pressed="modeActive"
+      :title="modeLabel"
+      @click="emit('cycleMode')"
     >
-      <UIcon :name="repeatIcon" class="qp-capsule-icon" />
+      <UIcon :name="modeIcon" class="qp-capsule-icon" />
     </button>
     <button
       v-if="hasTrack"

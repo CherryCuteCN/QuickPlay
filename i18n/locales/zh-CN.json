@@ -136,7 +136,8 @@
         "openSearch": "打开搜索",
         "openPlayer": "打开播放器",
         "openLyrics": "打开歌词",
-        "openLibrary": "打开音乐库"
+        "openLibrary": "打开音乐库",
+        "cycleMode": "切换播放模式"
       },
       "conflict": "{keys} 与「{name}」冲突",
       "reasons": {
@@ -286,11 +287,13 @@
     "empty": "还没有歌曲",
     "hint": "在搜索里选一首歌",
     "unknownArtist": "未知歌手",
-    "repeat": {
+    "mode": {
+      "title": "播放模式",
       "modes": {
-        "off": "顺序播放，放完即停",
+        "order": "顺序播放，放完即停",
         "all": "列表循环",
-        "one": "单曲循环"
+        "one": "单曲循环",
+        "shuffle": "随机播放"
       }
     },
     "quality": {

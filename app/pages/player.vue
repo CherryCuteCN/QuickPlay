@@ -22,14 +22,16 @@ definePageMeta({ layout: 'player' })
 
 const { t } = useI18n()
 
-/** Glyph per repeat mode. The three modes are one cycle and the glyph is the whole
- *  state readout: a bare repeat arrow means "loop the queue", the same arrow with a
- *  `1` means "loop this song", and the struck-through arrow means "stop at the
- *  end". That cycle order is what makes it readable without a menu. */
-const REPEAT_ICONS = {
-  off: 'i-lucide-repeat-off',
+/** Glyph per play mode. The four modes are one cycle and the glyph is the whole
+ *  state readout: an arrow into a wall means "play in order, then stop", a bare
+ *  repeat arrow means "loop the queue", the same arrow with a `1` means "loop this
+ *  song", and the crossed arrows mean "shuffle". That cycle order is what makes it
+ *  readable without a menu. */
+const MODE_ICONS = {
+  order: 'i-lucide-list-ordered',
   all: 'i-lucide-repeat',
   one: 'i-lucide-repeat-1',
+  shuffle: 'i-lucide-shuffle',
 } as const
 
 const pill = ref<HTMLElement | null>(null)
@@ -68,8 +70,8 @@ const {
   setVolume,
   toggleMuted,
   nudgeVolume,
-  repeat,
-  cycleRepeat,
+  mode,
+  cycleMode,
   accountMembership,
   refreshTiers,
   payload,
@@ -141,11 +143,11 @@ const nearHook = computed(() => {
   return Math.abs(seek.previewRatio.value - hookRatio.value) <= 0.02
 })
 
-const repeatIcon = computed(() => REPEAT_ICONS[repeat.value])
+const modeIcon = computed(() => MODE_ICONS[mode.value])
 /** Spoken label, so the button announces the mode it is in. */
-const repeatLabel = computed(() => t(`player.repeat.modes.${repeat.value}`))
-/** Whether the control should sit forward: any looping mode is an active choice. */
-const repeatActive = computed(() => repeat.value !== 'off')
+const modeLabel = computed(() => t(`player.mode.modes.${mode.value}`))
+/** Whether the control should sit forward: any mode but plain order was chosen. */
+const modeActive = computed(() => mode.value !== 'order')
 
 /** Percentage for the slider and the level readout beside it. */
 const volumePercent = computed(() => Math.round(volume.value.volume * 100))
@@ -303,9 +305,9 @@ onScopeDispose(() => {
           :playing="playing"
           :failure="failure"
           :volume-tier="volumeTier"
-          :repeat-icon="repeatIcon"
-          :repeat-label="repeatLabel"
-          :repeat-active="repeatActive"
+          :mode-icon="modeIcon"
+          :mode-label="modeLabel"
+          :mode-active="modeActive"
           :volume-open="panel === 'volume'"
           :lyrics-open="lyricsOpen"
           :lyrics-locked="lyricsLocked"
@@ -313,7 +315,7 @@ onScopeDispose(() => {
           @previous="previous()"
           @toggle-playback="togglePlayback"
           @next="next()"
-          @cycle-repeat="cycleRepeat()"
+          @cycle-mode="cycleMode()"
           @open-volume="togglePanel('volume')"
           @lyrics="onLyrics"
           @hide="hide"

@@ -13,7 +13,7 @@
  * instead of a failed launch.
  */
 
-import type { MediaCommandEvent, MediaState, MediaTrackState } from './contract.js'
+import type { MediaCommandEvent, MediaMode, MediaState, MediaTrackState } from './contract.js'
 
 const SERVICE_NAME = 'quickplay'
 const IDENTITY = 'QuickPlay'
@@ -66,6 +66,38 @@ export function destroyMpris(): void {
   bridge = null
 }
 
+/**
+ * The mode a panel's loop pick means.
+ *
+ * MPRIS has no shuffle-aware loop value, so `Playlist` is read as queue looping
+ * rather than as shuffle: a panel that wants random sets its own `Shuffle`
+ * property, which is the one channel that unambiguously says so.
+ */
+function modeFromLoop(status: unknown): MediaMode {
+  if (status === 'Track')
+    return 'one'
+  if (status === 'Playlist')
+    return 'all'
+  return 'order'
+}
+
+/**
+ * The mode that results from a panel turning shuffle on or off.
+ *
+ * Turning it off must land on whatever loop the mode had, not on plain
+ * playback: a listener on single-loop who flips shuffle off asked for "not
+ * random", not "no loop". `current` is the mode this side last published —
+ * the library's own `loopStatus` getter only reflects what a client wrote, so
+ * it cannot be used as that record.
+ */
+function modeFromShuffle(enabled: boolean, current: MediaMode): MediaMode {
+  if (enabled)
+    return 'shuffle'
+  if (current === 'one')
+    return 'one'
+  return current === 'all' ? 'all' : 'order'
+}
+
 async function createBridge(): Promise<MprisBridge> {
   const { default: Player } = await import('@jellybrick/mpris-service')
   const player = new Player({
@@ -83,7 +115,21 @@ async function createBridge(): Promise<MprisBridge> {
   player.getPosition = () => Math.round(positionMs * 1000)
 
   let sink: ((event: MediaCommandEvent) => void) | null = null
+  /**
+   * Set while this side is writing its own properties.
+   *
+   * `player.shuffle = …` re-emits the same `'shuffle'` event a panel's write does,
+   * so without this every sync would bounce back as a `setMode` command. That is
+   * not merely redundant: shuffle is projected onto the loop status as `all`, so
+   * the echo would land as "loop the queue" and quietly drop the shuffle the
+   * listener chose.
+   */
+  let writing = false
+  /** The mode this side last published, so a panel's shuffle-off can restore it. */
+  let published: MediaMode = 'order'
   const forward = (event: MediaCommandEvent) => {
+    if (writing)
+      return
     sink?.(event)
   }
 
@@ -93,6 +139,17 @@ async function createBridge(): Promise<MprisBridge> {
   player.on('stop', () => forward({ command: 'stop' }))
   player.on('next', () => forward({ command: 'next' }))
   player.on('previous', () => forward({ command: 'previous' }))
+  // MPRIS exposes loop and shuffle as two writable properties, while the app
+  // holds one four-state mode. Both writes are mapped back onto that single
+  // value rather than kept as flags, so a panel can never put playback into a
+  // combination the capsule has no glyph for.
+  player.on('loopStatus', (status: unknown) => {
+    const next = modeFromLoop(status)
+    // Under shuffle the published loop status is `Playlist`, so a panel echoing
+    // that value back means "unchanged", not "switch to queue looping".
+    forward({ command: 'setMode', mode: published === 'shuffle' && next === 'all' ? 'shuffle' : next })
+  })
+  player.on('shuffle', (enabled: unknown) => forward({ command: 'setMode', mode: modeFromShuffle(enabled === true, published) }))
   // A panel's volume slider is the same gain the capsule shows. MPRIS expresses
   // mute as volume 0, but the app keeps them separate, so this only ever moves
   // the level: a listener who mutes in QuickPlay must not have that silently
@@ -146,6 +203,7 @@ async function createBridge(): Promise<MprisBridge> {
   return {
     sync(state) {
       positionMs = Math.max(0, state.positionMs)
+      published = state.mode
       applyTrack(state.track)
       player.playbackStatus = state.status === 'playing'
         ? Player.PLAYBACK_STATUS_PLAYING
@@ -154,13 +212,24 @@ async function createBridge(): Promise<MprisBridge> {
           : Player.PLAYBACK_STATUS_STOPPED
       player.canGoNext = state.canNext
       player.canGoPrevious = state.canPrevious
-      player.shuffle = state.shuffle
-      player.loopStatus = state.repeat === 'one'
-        ? Player.LOOP_STATUS_TRACK
-        : state.repeat === 'all'
-          ? Player.LOOP_STATUS_PLAYLIST
-          : Player.LOOP_STATUS_NONE
-      player.volume = state.muted ? 0 : state.volume
+      // Both properties are projections of the one mode, so a panel that only
+      // knows loop status still sees "shuffle keeps playing".
+      writing = true
+      try {
+        player.shuffle = state.shuffle
+        player.loopStatus = state.repeat === 'one'
+          ? Player.LOOP_STATUS_TRACK
+          : state.repeat === 'all'
+            ? Player.LOOP_STATUS_PLAYLIST
+            : Player.LOOP_STATUS_NONE
+        // MPRIS expresses mute as volume 0; the app keeps them separate, so
+        // only the level travels. The guard covers this too: a panel writing
+        // its slider is a command, our own write is not.
+        player.volume = state.muted ? 0 : state.volume
+      }
+      finally {
+        writing = false
+      }
       // Panels follow position through the `Seeked` signal instead of polling
       // the property, so emit one whenever the position really jumped. A
       // timeupdate four times a second must not flood the bus.

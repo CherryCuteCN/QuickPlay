@@ -12,8 +12,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { createPlayer } from '../../packages/player/src/engine/player'
 import type { AudioQuality, QualityRequest } from '../../packages/providers/src/music/quality'
 import type { PlayerTrack } from '../../packages/player/src/model/state'
-import { createRepeatPreference } from '../../packages/player/src/model/repeat'
-import type { RepeatPreference } from '../../packages/player/src/model/repeat'
+import { createModePreference } from '../../packages/player/src/model/mode'
+import type { ModePreference } from '../../packages/player/src/model/mode'
 import { createVolumePreference } from '../../packages/player/src/model/volume'
 import type { VolumePreference } from '../../packages/player/src/model/volume'
 import type { AudioElementLike } from '../../packages/player/src/platform/audio'
@@ -96,7 +96,7 @@ function setup(options: {
   audio?: FakeAudio
   volume?: number | { volume: number, muted?: boolean }
   volumePreference?: VolumePreference
-  repeat?: RepeatPreference
+  mode?: ModePreference
   /** Extra elements the engine asks for (the prefetcher); null disables it. */
   spawnAudio?: () => FakeAudio
   prefetch?: boolean
@@ -107,7 +107,7 @@ function setup(options: {
   const player = createPlayer({
     createAudio: options.spawnAudio ?? (() => audio),
     volume: options.volumePreference ?? options.volume,
-    repeat: options.repeat,
+    mode: options.mode,
     prefetch: options.prefetch,
     stallTimeoutMs: options.stallTimeoutMs,
     resolve: options.resolve
@@ -428,10 +428,10 @@ describe('createPlayer', () => {
     expect(player.getSnapshot().status).toBe('ended')
   })
 
-  it('repeats the same track under repeat one', async () => {
+  it('repeats the same track under single-loop', async () => {
     const { player, audio } = setup()
     player.queue.replace([track('a'), track('b')])
-    player.setRepeat('one')
+    player.setMode('one')
     await player.playIndex(0)
 
     audio.emit('ended')
@@ -440,10 +440,10 @@ describe('createPlayer', () => {
     expect(player.getSnapshot().activeId).toBe('a')
   })
 
-  it('still moves on when the listener presses next under repeat one', async () => {
+  it('still moves on when the listener presses next under single-loop', async () => {
     const { player } = setup()
     player.queue.replace([track('a'), track('b')])
-    player.setRepeat('one')
+    player.setMode('one')
     await player.playIndex(0)
 
     await player.next()
@@ -453,10 +453,10 @@ describe('createPlayer', () => {
     expect(player.getSnapshot().activeId).toBe('b')
   })
 
-  it('replays the current song when next is pressed at the tail of a repeat-one queue', async () => {
+  it('replays the current song when next is pressed at the tail of a single-loop queue', async () => {
     const { player, audio } = setup()
     player.queue.replace([track('a')])
-    player.setRepeat('one')
+    player.setMode('one')
     await player.playIndex(0)
     audio.currentTime = 90
 
@@ -467,38 +467,79 @@ describe('createPlayer', () => {
     expect(player.getSnapshot().status).toBe('playing')
   })
 
-  it('carries the repeat mode into the snapshot', async () => {
+  it('carries the play mode into the snapshot', async () => {
     const { player, audio } = setup()
     await player.play(track('a'))
 
     // The capsule paints this value, so it has to be in the snapshot the
     // engine already emits for every other control.
-    expect(player.getSnapshot().repeat).toBe('off')
-    player.setRepeat('all')
-    expect(player.getSnapshot().repeat).toBe('all')
+    expect(player.getSnapshot().mode).toBe('order')
+    player.setMode('all')
+    expect(player.getSnapshot().mode).toBe('all')
 
     audio.emit('ended')
     await Promise.resolve()
     expect(player.getSnapshot().activeId).toBe('a')
   })
 
-  it('cycles the repeat mode order → all → one → order', () => {
+  it('cycles the play mode order → all → one → shuffle → order', () => {
     const { player } = setup()
 
-    expect(player.cycleRepeat()).toBe('all')
-    expect(player.getSnapshot().repeat).toBe('all')
-    expect(player.cycleRepeat()).toBe('one')
-    expect(player.cycleRepeat()).toBe('off')
+    expect(player.cycleMode()).toBe('all')
+    expect(player.getSnapshot().mode).toBe('all')
+    expect(player.cycleMode()).toBe('one')
+    expect(player.cycleMode()).toBe('shuffle')
+    expect(player.getSnapshot().mode).toBe('shuffle')
+    expect(player.cycleMode()).toBe('order')
   })
 
-  it('follows a repeat preference shared with another surface', () => {
-    const preference = createRepeatPreference({ storage: null })
-    const { player } = setup({ repeat: preference })
+  it('follows a play mode shared with another surface', () => {
+    const preference = createModePreference({ storage: null })
+    const { player } = setup({ mode: preference })
 
     preference.next()
 
-    expect(player.getSnapshot().repeat).toBe('all')
-    expect(player.queue.repeat).toBe('all')
+    expect(player.getSnapshot().mode).toBe('all')
+    expect(player.queue.mode).toBe('all')
+  })
+
+  it('keeps playing past the end of the queue under shuffle', async () => {
+    const { player, audio } = setup()
+    player.queue.replace([track('a'), track('b')])
+    player.setMode('shuffle')
+    await player.playIndex(0)
+
+    // Shuffle is a looping mode: a queue that ran out is not the end of the
+    // session, it is the start of another lap.
+    audio.emit('ended')
+    await Promise.resolve()
+    expect(player.getSnapshot().activeId).toBe('b')
+
+    audio.emit('ended')
+    await Promise.resolve()
+    expect(player.getSnapshot().status).not.toBe('ended')
+  })
+
+  it('publishes shuffle and its loop status to the OS panel', async () => {
+    const states: { shuffle: boolean, repeat: string }[] = []
+    const audio = new FakeAudio()
+    const player = createPlayer({
+      createAudio: () => audio,
+      resolve: async () => ({ url: 'https://example.test/a.mp3' }),
+      systemMedia: {
+        sync: state => states.push({ shuffle: state.shuffle, repeat: state.repeat }),
+        onCommand: () => () => {},
+      },
+    })
+    await player.play(track('a'))
+
+    player.setMode('shuffle')
+
+    // A shuffled queue keeps going, so the panel must not show "no loop".
+    expect(states.at(-1)).toEqual({ shuffle: true, repeat: 'all' })
+
+    player.setMode('one')
+    expect(states.at(-1)).toEqual({ shuffle: false, repeat: 'one' })
   })
 
   it('clamps seek to the known duration', async () => {
@@ -828,7 +869,7 @@ describe('createPlayer', () => {
     it('warms the first track again under a looping queue', async () => {
       const { player, spares } = host(async id => ({ url: `https://example.test/${id}.mp3` }))
       player.queue.replace([track('a')])
-      player.setRepeat('all')
+      player.setMode('all')
 
       await player.playIndex(0)
       await new Promise(resolve => setTimeout(resolve, 0))

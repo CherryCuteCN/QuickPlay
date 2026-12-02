@@ -1,6 +1,6 @@
 import { ipcRenderer } from 'electron'
 import { MEDIA_COMMAND, MEDIA_SYNC } from './contract.js'
-import type { MediaCommandEvent, MediaState } from './contract.js'
+import type { MediaCommandEvent, MediaMode, MediaState } from './contract.js'
 
 /**
  * Playback bridge exposed to the renderer.
@@ -22,13 +22,14 @@ export function installMediaPreload(): {
       const wrapped = (_event: unknown, payload: unknown): void => {
         if (!payload || typeof payload !== 'object')
           return
-        const record = payload as { command?: unknown, positionMs?: unknown, volume?: unknown }
+        const record = payload as { command?: unknown, positionMs?: unknown, volume?: unknown, mode?: unknown }
         if (typeof record.command !== 'string')
           return
         listener({
           command: record.command as MediaCommandEvent['command'],
           ...(typeof record.positionMs === 'number' ? { positionMs: record.positionMs } : {}),
           ...(typeof record.volume === 'number' ? { volume: record.volume } : {}),
+          ...(typeof record.mode === 'string' ? { mode: record.mode as MediaMode } : {}),
         })
       }
       ipcRenderer.on(MEDIA_COMMAND, wrapped)

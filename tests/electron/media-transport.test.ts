@@ -27,6 +27,7 @@ function state(overrides: Partial<MediaState> = {}): MediaState {
     positionMs: 0,
     volume: 0.6,
     muted: false,
+    mode: 'order',
     shuffle: false,
     repeat: 'off',
     canNext: false,
@@ -37,8 +38,9 @@ function state(overrides: Partial<MediaState> = {}): MediaState {
 }
 
 describe('transport slice', () => {
-  it('carries the status and the title', () => {
-    expect(transportFrom(state({ status: 'paused' }))).toEqual({ status: 'paused', title: '晴天' })
+  it('carries the status, the title, and the play mode', () => {
+    expect(transportFrom(state({ status: 'paused' })))
+      .toEqual({ status: 'paused', title: '晴天', mode: 'order' })
   })
 
   it('reports no title before anything has played', () => {
@@ -64,5 +66,11 @@ describe('transport slice', () => {
 
   it('sees a track being cleared', () => {
     expect(sameTransport(transportFrom(state()), transportFrom(state({ track: null })))).toBe(false)
+  })
+
+  it('sees a play-mode change', () => {
+    // The mode row is both a readout and a button, so its label has to follow a
+    // change the listener just made from the capsule.
+    expect(sameTransport(transportFrom(state()), transportFrom(state({ mode: 'shuffle' })))).toBe(false)
   })
 })

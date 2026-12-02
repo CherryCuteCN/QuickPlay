@@ -46,8 +46,8 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
     setVolume,
     toggleMuted,
     nudgeVolume,
-    repeat,
-    cycleRepeat,
+    mode,
+    cycleMode,
   } = usePlayer()
 
   const payload = shallowRef<PlayPayload | null>(null)
@@ -397,9 +397,9 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
     setVolume,
     toggleMuted,
     nudgeVolume,
-    /* repeat */
-    repeat,
-    cycleRepeat,
+    /* play mode */
+    mode,
+    cycleMode,
   }
 }
 

@@ -17,6 +17,8 @@
  * narrower than the platform's anyway.
  */
 
+import type { PlayMode } from '../model/mode'
+
 export type MediaSessionCommand =
   | 'play'
   | 'pause'
@@ -28,11 +30,17 @@ export type MediaSessionCommand =
   | 'seek'
   /** `volume` carries the level the OS panel asked for, 0..1. */
   | 'volume'
+  /** Step the play mode around its cycle. */
+  | 'cycleMode'
+  /** `mode` carries the mode the OS panel picked outright. */
+  | 'setMode'
 
 export interface SystemMediaCommandEvent {
   command: MediaSessionCommand
   positionMs?: number
   volume?: number
+  /** Present for `setMode`. */
+  mode?: PlayMode
 }
 
 /** The shape of the preload bridge an Electron renderer passes in. */
@@ -63,6 +71,9 @@ export interface SystemMediaState {
   /** 0..1. */
   volume: number
   muted: boolean
+  /** The one play mode; `shuffle` and `repeat` below are its projections. */
+  mode: PlayMode
+  /** Whether the queue is walking a shuffled order. */
   shuffle: boolean
   repeat: 'off' | 'all' | 'one'
   canNext: boolean
@@ -79,6 +90,10 @@ export interface MediaSessionHandlers {
   stop(): void
   /** The OS panel moved its volume slider. */
   volume?(level: number): void
+  /** The OS panel asked for the next play mode in the cycle. */
+  cycleMode?(): void
+  /** The OS panel picked a play mode outright. */
+  setMode?(mode: PlayMode): void
 }
 
 export interface MediaSessionOptions {
@@ -221,6 +236,13 @@ export function createMediaSession(options: MediaSessionOptions): MediaSession {
         case 'volume':
           if (typeof event.volume === 'number')
             handlers.volume?.(event.volume)
+          break
+        case 'cycleMode':
+          handlers.cycleMode?.()
+          break
+        case 'setMode':
+          if (event.mode)
+            handlers.setMode?.(event.mode)
           break
         case 'stop':
           handlers.stop()

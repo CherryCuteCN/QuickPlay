@@ -29,19 +29,23 @@ export type {
 export { artworkUrl, toTrack } from './track'
 export type { TrackSource } from './track'
 export {
-  createRepeatPreference,
-  isRepeatMode,
-  nextRepeatMode,
-  readSavedRepeat,
-  REPEAT_CYCLE,
-  REPEAT_STORAGE_KEY,
-} from './repeat'
+  createModePreference,
+  isPlayMode,
+  LEGACY_REPEAT_STORAGE_KEY,
+  loopStatusOf,
+  loops,
+  MODE_STORAGE_KEY,
+  nextPlayMode,
+  PLAY_MODE_CYCLE,
+  readSavedMode,
+  shuffles,
+} from './mode'
 export type {
-  RepeatMode,
-  RepeatPreference,
-  RepeatPreferenceOptions,
-  RepeatStorage,
-} from './repeat'
+  ModePreference,
+  ModePreferenceOptions,
+  ModeStorage,
+  PlayMode,
+} from './mode'
 export {
   clampVolume,
   createVolumePreference,

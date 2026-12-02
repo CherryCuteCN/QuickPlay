@@ -35,7 +35,7 @@ import { attachCapsule, heldWindow, webPreferences } from './registry.js'
  *  px of slack. The paddings are in `app/assets/css/player.css`.
  *
  *  Width is set by the copy column, not the artwork: the transport cluster is a
- *  fixed ~220px (previous, play, next, repeat, volume, lyrics, and the hide
+ *  fixed ~220px (previous, play, next, play mode, volume, lyrics, and the hide
  *  button), and the source and level tags share the title line. A 420px pill
  *  left the artist line barely the clock, and the volume button took another
  *  30px off the copy column, so 632px keeps that line a readable run while
