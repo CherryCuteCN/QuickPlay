@@ -256,6 +256,24 @@ const DEFAULT_STALL_TIMEOUT_MS = 15_000
  * data and is only re-decoding.
  */
 const MIN_STALL_RUNWAY_SECONDS = 1
+/**
+ * How many unplayable entries an advance may step over.
+ *
+ * A queue is a whole shelf or a page of results, and entries in it can be
+ * VIP-only, withdrawn, or signed at a tier with no file behind it. Skipping one
+ * is the whole point of an advance; skipping forever would turn a dead list into
+ * a busy loop against the provider, so the walk is bounded like the descent.
+ */
+const MAX_ADVANCE_SKIPS = 6
+
+/**
+ * What {@link startTrack} managed to do, as far as the queue is concerned.
+ *
+ * `superseded` is not a failure: a newer pick, a quality change, or a skip took
+ * the element while this start was resolving, and the advance that asked for it
+ * must stop rather than fight for the playhead.
+ */
+type StartOutcome = 'played' | 'failed' | 'superseded'
 
 export function createPlayer(options: PlayerOptions = {}): Player {
   const audio = options.createAudio
@@ -656,7 +674,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     askTarget = null
   }
 
-  async function start(next: PlayerTrack) {
+  async function start(next: PlayerTrack): Promise<StartOutcome> {
     generation += 1
     const current = generation
     error = null
@@ -688,25 +706,80 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       ? await resolveTrack(next, requestFor(trackQualityOverride))
       : { url: next.url }
     if (current !== generation)
-      return
+      return 'superseded'
     if (!resolved?.url) {
       fail('stream url unavailable')
-      return
+      return 'failed'
     }
     try {
       await swapSource(resolved.url, current, 0)
       if (status === 'loading') setStatus('playing')
       scheduleRefill()
       warmNext()
+      return 'played'
     }
     catch (reason) {
+      if (current !== generation)
+        return 'superseded'
       // A rejected play is usually an expired signature rather than a broken
       // element, so give the host one chance to resolve a fresh url.
-      if (options.resolve)
-        await recover()
-      else
+      if (!options.resolve) {
         fail(reason)
+        return 'failed'
+      }
+      return await recover() ? 'played' : 'failed'
     }
+  }
+
+  /**
+   * Ends the playthrough on the last entry.
+   *
+   * Only reached when the queue has nothing left to give — under a looping mode
+   * the queue answers with another lap instead, so this is the honest "order"
+   * ending every other mode deliberately does not have.
+   *
+   * `notify` is what separates a song that ran out from a skip past the tail: the
+   * `onEnded` hook is a statement that a track finished, and a listener pressing
+   * next on the last row has not earned it.
+   */
+  function finishQueue(notify: boolean): void {
+    position = duration
+    setStatus('ended')
+    if (notify && track) options.onEnded?.(track)
+  }
+
+  /**
+   * Walks the queue forward, stepping over entries that cannot play.
+   *
+   * A queue is a whole shelf or a page of results now, and one VIP-only or
+   * withdrawn entry in it must not end the listening session: the walk keeps
+   * moving until something plays, and only reports failure once it has given up.
+   * `auto` marks a finished song, which single-loop repeats instead of leaving.
+   */
+  async function advance(auto: boolean): Promise<void> {
+    for (let step = 0; step < MAX_ADVANCE_SKIPS; step += 1) {
+      const upcoming = auto ? queue.next() : queue.skip()
+      if (!upcoming) {
+        // A queue that ran out with nothing skipped is a normal end. One that ran
+        // out *because* every remaining entry was unplayable is not: reporting a
+        // clean "ended" there would hide several songs failing silently.
+        if (step > 0)
+          fail('stream failed')
+        else if (!auto && queue.mode === 'one' && track)
+          restartCurrent()
+        else
+          finishQueue(auto)
+        return
+      }
+      const outcome = await start(upcoming)
+      // Another operation (a pick, a quality change) took the element while this
+      // advance was resolving; continuing would fight it for the playhead.
+      if (outcome === 'superseded' || destroyed)
+        return
+      if (outcome === 'played')
+        return
+    }
+    fail('stream failed')
   }
 
   /**
@@ -921,10 +994,13 @@ export function createPlayer(options: PlayerOptions = {}): Player {
    *
    * That walk is what keeps a super-member request from dying at Hi-Res: the
    * listener asked for the best, this track tops out lower, so it plays lower.
+   *
+   * Returns whether the track ended up playing, so an auto-advance can tell a
+   * recovered stream from a song this account simply cannot have.
    */
-  async function recover(): Promise<void> {
+  async function recover(): Promise<boolean> {
     if (destroyed || !track || !options.resolve || recovering)
-      return
+      return false
     recovering = true
     const resumeAt = position
     const subject = track
@@ -934,7 +1010,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       if (retries < MAX_RETRIES) {
         retries += 1
         if (await retryStream(null, resumeAt))
-          return
+          return true
       }
       // A rung is only skipped when the host said this account can play it and
       // the element disagreed. Each gets one signature try of its own, so the
@@ -942,7 +1018,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       let from = descent ?? outcome?.delivered ?? null
       for (let step = 0; step < MAX_DESCENTS; step += 1) {
         if (destroyed || track !== subject)
-          return
+          return false
         const next = descentCandidates(from)[0]
         if (!next)
           break
@@ -950,11 +1026,12 @@ export function createPlayer(options: PlayerOptions = {}): Player {
         from = next
         retries = 0
         if (await retryStream(next, resumeAt))
-          return
+          return true
       }
       if (destroyed || track !== subject)
-        return
+        return false
       fail('stream failed')
+      return false
     }
     finally {
       recovering = false
@@ -1079,10 +1156,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   async function nextTrack() {
     // A skip, not an auto-advance: pressing "next" under single-loop must move
     // on rather than dead-end on the song that is already playing.
-    const upcoming = queue.skip()
-    if (upcoming) await start(upcoming)
-    else if (queue.mode === 'one' && track) restartCurrent()
-    else setStatus('ended')
+    await advance(false)
   }
 
   /** Replays the current song from its start without re-resolving the stream. */
@@ -1093,9 +1167,22 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   }
 
   async function previousTrack() {
-    const upcoming = queue.previous()
-    if (upcoming) await start(upcoming)
-    else audio.currentTime = 0
+    // Same reasoning as the forward walk: going back must not dead-end on an
+    // entry the account cannot stream. At the head of the queue the rule is the
+    // original one — a looping queue wraps, an ordered one just rewinds.
+    for (let step = 0; step < MAX_ADVANCE_SKIPS; step += 1) {
+      const upcoming = queue.previous()
+      if (!upcoming) {
+        audio.currentTime = 0
+        return
+      }
+      const outcome = await start(upcoming)
+      if (outcome === 'superseded' || destroyed)
+        return
+      if (outcome === 'played')
+        return
+    }
+    fail('stream failed')
   }
 
   function seek(target: number) {
@@ -1194,18 +1281,16 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   const onEnded = () => {
     if (destroyed) return
     if (queue.mode === 'one') {
+      // Single-loop repeats *this file*, so the stream stays attached: a fresh
+      // resolve would spend a round trip to arrive at the same bytes.
       audio.currentTime = 0
       void audio.play().catch(fail)
       return
     }
-    const upcoming = queue.next()
-    if (upcoming) {
-      void start(upcoming)
-      return
-    }
-    position = duration
-    setStatus('ended')
-    if (track) options.onEnded?.(track)
+    // Everything else walks the queue. The walk is what makes the modes real:
+    // the queue owns which song comes next, and `advance` is the only path that
+    // asks it.
+    void advance(true)
   }
 
   const onError = () => {

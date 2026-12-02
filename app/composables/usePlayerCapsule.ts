@@ -55,13 +55,22 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
   const busy = ref(false)
   const coverFailed = ref(false)
 
+  /**
+   * The track the engine is actually on.
+   *
+   * Read from the snapshot rather than from the payload that opened the pill:
+   * the queue advances on its own when a song ends, and a payload captured at
+   * hand-off would keep painting the first song's title over the second one.
+   */
+  const currentTrack = computed(() => state.value.track)
+
   /** The current track's hook point, null while unknown or when there is none. */
   const highlight = shallowRef<HighlightPoint | null>(null)
   /** Guards against a slow answer for the previous song landing on the new one. */
   let highlightTicket = 0
 
   /**
-   * Asks the provider where this track's chorus starts.
+   * Asks the provider where a track's chorus starts.
    *
    * Deliberately fire-and-forget relative to playback: the hook is a nicety on the
    * seek bar, and a track must start even if this never answers. A failed lookup
@@ -69,26 +78,32 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
    * longer playing is dropped — the bar has a single marker and it must belong to
    * the track under it.
    */
-  async function refreshHighlight(next: PlayPayload): Promise<void> {
+  async function refreshHighlight(providerId: string, songId: string): Promise<void> {
     const ticket = ++highlightTicket
-    const found = await loadHighlight(next.provider, next.id).catch(() => null)
-    if (ticket !== highlightTicket || payload.value?.id !== next.id)
+    const found = await loadHighlight(providerId, songId).catch(() => null)
+    if (ticket !== highlightTicket)
+      return
+    // Asked before playback starts, so the engine may still name the previous
+    // song; the payload is what the pill is about to paint. The marker is only
+    // dropped when neither of them is the song it was fetched for.
+    const showing = currentTrack.value?.id ?? payload.value?.id ?? null
+    if (showing !== songId)
       return
     highlight.value = found
   }
 
   /* ---- what the pill paints --------------------------------------------- */
 
-  const hasTrack = computed(() => payload.value !== null)
-  const title = computed(() => payload.value?.name || t('player.empty'))
-  const artist = computed(() => payload.value?.artist ?? '')
-  const provider = computed(() => payload.value?.provider ?? 'qqmusic')
+  const hasTrack = computed(() => currentTrack.value !== null || payload.value !== null)
+  const title = computed(() => currentTrack.value?.name ?? payload.value?.name ?? t('player.empty'))
+  const artist = computed(() => currentTrack.value?.artist ?? payload.value?.artist ?? '')
+  const provider = computed(() => currentTrack.value?.provider ?? payload.value?.provider ?? 'qqmusic')
 
   const duration = computed(() => {
-    const live = state.value.duration
-    if (live > 0)
-      return live
-    return payload.value?.duration ?? 0
+    const liveSeconds = state.value.duration
+    if (liveSeconds > 0)
+      return liveSeconds
+    return currentTrack.value?.duration ?? payload.value?.duration ?? 0
   })
 
   const position = computed(() => Math.min(state.value.position, duration.value || state.value.position))
@@ -120,14 +135,14 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
    * would teach the listener to ignore the one warning they can act on.
    */
   const qualityBadge = computed(() => {
-    const live = outcome.value
-    if (!live)
+    const stream = outcome.value
+    if (!stream)
       return null
     return {
-      label: t(`player.quality.levels.${live.delivered}`),
+      label: t(`player.quality.levels.${stream.delivered}`),
       // Only a plan shortfall is worth a warning; the tier sheet states the other
       // two plainly, because the catalogue decided them, not the listener.
-      degraded: isActionableShortfall(live.shortfall),
+      degraded: isActionableShortfall(stream.shortfall),
     }
   })
 
@@ -150,7 +165,7 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
   const cover = computed(() => {
     if (coverFailed.value)
       return undefined
-    return payload.value?.artwork ?? undefined
+    return currentTrack.value?.artwork ?? payload.value?.artwork ?? undefined
   })
 
   /** Source label for the provider the song came from; empty when there is none. */
@@ -197,7 +212,7 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
   function publishClock(): void {
     if (!import.meta.client)
       return
-    const track = payload.value
+    const track = currentTrack.value ?? payload.value
     if (!track)
       return
     window.quickplay?.lyrics.clock({
@@ -212,7 +227,7 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
   }
 
   watch(
-    () => [payload.value?.id, payload.value?.name, state.value.status, state.value.position, state.value.duration] as const,
+    () => [state.value.activeId, state.value.status, state.value.position, state.value.duration] as const,
     () => publishClock(),
   )
 
@@ -251,9 +266,11 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
   /* ---- loading a track -------------------------------------------------- */
 
   async function load(next: PlayPayload): Promise<void> {
-    const same = payload.value !== null
+    const current = currentTrack.value
+    const same = (payload.value !== null
       && payload.value.id === next.id
-      && payload.value.provider === next.provider
+      && payload.value.provider === next.provider)
+      || (current !== null && current.id === next.id && current.provider === next.provider)
 
     // `PLAYER_TRACK` also arrives after a page reload, so an already-live song
     // must not restart from the top of its stream. Picking it again in search is
@@ -261,7 +278,7 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
     // hook point still has to be fetched: a reloaded page has no marker yet.
     if (same && (state.value.status === 'playing' || state.value.status === 'loading')) {
       if (!highlight.value)
-        void refreshHighlight(next)
+        void refreshHighlight(next.provider, next.id)
       return
     }
     if (same && state.value.status === 'paused') {
@@ -286,7 +303,7 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
       if (ok) {
         await Promise.all([
           refreshTiers(next.id),
-          refreshHighlight(next),
+          refreshHighlight(next.provider, next.id),
         ])
       }
     }
@@ -297,6 +314,47 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
       busy.value = false
     }
   }
+
+  /**
+   * Follows the queue when it moves on its own.
+   *
+   * Auto-advance happens inside the engine, so nothing here runs at the moment a
+   * song ends. The snapshot names the track now playing, which is the trigger:
+   * everything the pill paints per song — the hook, the tier menu, the payload a
+   * reload is answered from — has to move to it, or the second song would be
+   * drawn with the first one's title and chorus mark.
+   */
+  watch(() => state.value.activeId, (id) => {
+    const track = currentTrack.value
+    if (!track || id === null)
+      return
+    if (payload.value !== null && payload.value.id === track.id && payload.value.provider === track.provider)
+      return
+    // The list the session started with is kept: it is what the play mode walks,
+    // so a reload answered from this payload must not shrink the queue back to
+    // the one song that happens to be playing.
+    const queue = payload.value?.queue
+    const position = queue?.findIndex(row => row.id === track.id && row.provider === track.provider) ?? -1
+    payload.value = {
+      provider: track.provider,
+      id: track.id,
+      name: track.name,
+      artist: track.artist,
+      album: track.album,
+      duration: track.duration,
+      artwork: track.artwork,
+      ...(queue && position >= 0 ? { queue, index: position } : {}),
+    }
+    coverFailed.value = false
+    failure.value = false
+    highlight.value = null
+    void refreshHighlight(track.provider, track.id)
+    void refreshTiers(track.id)
+    // The host replays `PLAYER_TRACK` on a reload or a re-show; without this it
+    // would still answer with the song that was picked, and the capsule would
+    // restart from the top of the queue.
+    bridge?.follow(payload.value)
+  })
 
   /* ---- bridge ----------------------------------------------------------- */
 

@@ -14,6 +14,15 @@ export const PLAYER_HIDE = 'quickplay:player:hide'
 export const PLAYER_READY = 'quickplay:player:ready'
 /** Main → renderer: the song the capsule should load. */
 export const PLAYER_TRACK = 'quickplay:player:track'
+/**
+ * Renderer → main: the capsule moved on to another entry of its queue.
+ *
+ * Auto-advance happens inside the capsule's engine, so the host's idea of "the
+ * song playing" would otherwise still be the one that was picked. Without this a
+ * capsule reload replays that first pick and restarts a session that had already
+ * moved down the queue. Only playback state travels — nothing here is journaled.
+ */
+export const PLAYER_FOLLOW = 'quickplay:player:follow'
 /** Main → renderer: the pill is on screen; play the entrance. */
 export const PLAYER_SHOWN = 'quickplay:player:shown'
 /** Main → renderer: the pill is going away; play the exit. */

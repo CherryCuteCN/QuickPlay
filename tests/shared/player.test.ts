@@ -70,4 +70,50 @@ describe('isPlayPayload', () => {
     const payload = value as PlayPayload
     expect(payload.name).toBe('晴天')
   })
+
+  /**
+   * A pick that carries the list it came from is what makes the play modes work.
+   * The list crosses IPC, so it is part of the trust boundary: a malformed row
+   * must fail the payload rather than silently shrink the queue.
+   */
+  describe('a pick with its list', () => {
+    function listed(overrides: Partial<Record<string, unknown>> = {}): Record<string, unknown> {
+      return {
+        ...song(),
+        queue: [song(), song({ id: 'b', name: '稻香' })],
+        index: 0,
+        ...overrides,
+      }
+    }
+
+    it('accepts a list and the pick\'s place in it', () => {
+      expect(isPlayPayload(listed())).toBe(true)
+      expect(isPlayPayload(listed({ index: 1 }))).toBe(true)
+      expect(isPlayPayload(listed({ queue: [song()], index: 0 }))).toBe(true)
+    })
+
+    it('rejects a place outside the list', () => {
+      expect(isPlayPayload(listed({ index: 2 }))).toBe(false)
+      expect(isPlayPayload(listed({ index: -1 }))).toBe(false)
+      expect(isPlayPayload(listed({ index: 0.5 }))).toBe(false)
+      expect(isPlayPayload(listed({ index: '0' }))).toBe(false)
+    })
+
+    it('rejects a list whose rows are not songs', () => {
+      expect(isPlayPayload(listed({ queue: [song(), { id: 'b' }] }))).toBe(false)
+      expect(isPlayPayload(listed({ queue: [song(), song({ id: '' })] }))).toBe(false)
+    })
+
+    it('rejects an empty list and an unbounded one', () => {
+      expect(isPlayPayload(listed({ queue: [], index: 0 }))).toBe(false)
+      expect(isPlayPayload(listed({ queue: 'a,b' }))).toBe(false)
+      const huge = Array.from({ length: 501 }, (_, id) => song({ id: `s${id}` }))
+      expect(isPlayPayload(listed({ queue: huge }))).toBe(false)
+    })
+
+    it('rejects a place without a list', () => {
+      const { queue: _queue, ...bare } = listed()
+      expect(isPlayPayload({ ...bare, index: 0 })).toBe(false)
+    })
+  })
 })

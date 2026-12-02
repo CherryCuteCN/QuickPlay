@@ -116,9 +116,11 @@ function dropControlFocus(event: FocusEvent): void {
  * Hands the pick to the capsule.
  *
  * A row is already the flat shape the capsule wants, so nothing is reshaped
- * here — the panel's job ends at naming the song.
+ * here — the panel's job ends at naming the song. The shelf it came from
+ * travels with it: the play mode decides what plays *after* a song, so a pick
+ * without its list would leave the four modes walking a one-track queue.
  */
-function openPlayer(song: LibrarySong): void {
+function openPlayer(song: LibrarySong, queue: readonly LibrarySong[], index: number): void {
   const player = window.quickplay?.player
   if (!player)
     return
@@ -131,6 +133,17 @@ function openPlayer(song: LibrarySong): void {
     duration: song.duration,
     artwork: song.artwork,
     membership: song.membership,
+    queue: queue.map(row => ({
+      provider: row.provider,
+      id: row.id,
+      name: row.name,
+      artist: row.artist,
+      album: row.album,
+      duration: row.duration,
+      artwork: row.artwork,
+      membership: row.membership,
+    })),
+    index,
   })
 }
 

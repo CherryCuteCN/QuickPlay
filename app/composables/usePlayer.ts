@@ -38,6 +38,16 @@ export interface PlayRequest {
   artwork?: string | null
   /** Overrides the saved level for this one request. */
   quality?: AudioQuality
+  /**
+   * The list the song was picked from, in display order.
+   *
+   * Playback modes describe what happens *after* a song, so a pick that carries
+   * only itself makes all four of them behave like "repeat one". Passing the
+   * list is what gives the queue something to walk.
+   */
+  queue?: readonly Song[]
+  /** Where `song` sits in `queue`. */
+  index?: number
 }
 
 /**
@@ -175,8 +185,38 @@ export async function playSong(request: PlayRequest): Promise<boolean> {
     { ...request.song, artwork: request.artwork ?? playback.artwork },
     playback.url,
   )
+  // The pick is the queue when the caller named one: every row becomes an
+  // engine track, and the cursor is put on the one whose stream is ready. The
+  // other rows carry no url yet — the engine resolves each as it reaches it.
+  const list = listFor(request, track)
+  if (list.length > 1 && request.index !== undefined && request.index >= 0) {
+    instance.queue.replace(list, request.index)
+    await instance.playIndex()
+    return true
+  }
   await instance.play(track)
   return true
+}
+
+/**
+ * The queue a pick implies, with the playing track in its place.
+ *
+ * Falls back to just the picked track whenever the caller named no list, or the
+ * list does not contain the pick — a queue that does not hold the song playing
+ * would advance away from it on the very first skip.
+ */
+function listFor(request: PlayRequest, track: PlayerTrack): PlayerTrack[] {
+  const queue = request.queue
+  const index = request.index
+  if (!queue || queue.length === 0 || index === undefined || index < 0 || index >= queue.length)
+    return [track]
+  if (queue[index]!.id !== request.song.id)
+    return [track]
+  // Catalog rows carry no stream url; the engine resolves each on arrival, so an
+  // empty url here means "sign this when you get there", not "play nothing".
+  return queue.map((song, position) => (position === index
+    ? track
+    : toTrack({ ...song, artwork: song.artwork ?? null }, '')))
 }
 
 /**
@@ -205,9 +245,38 @@ export async function playTrackPayload(request: PlayPayload): Promise<boolean> {
     url: playback.url,
     artwork: artworkUrl(request.artwork ?? playback.artwork),
   }
-  await engine().play(track)
+  const instance = engine()
+  // A pick that named the list it came from becomes the queue, so "loop the
+  // queue" and "shuffle" have something to walk. Rows other than this one carry
+  // no url: the engine signs each as it reaches it.
+  const queue = request.queue
+  const index = request.index
+  if (queue && queue.length > 1 && index !== undefined && index >= 0 && index < queue.length && queue[index]!.id === request.id) {
+    const list = queue.map((row, position) => (position === index
+      ? track
+      : payloadTrack(row)))
+    instance.queue.replace(list, index)
+    await instance.playIndex()
+    return true
+  }
+  await instance.play(track)
   return true
 }
+
+/** A not-yet-resolved queue row, in the engine's track shape. */
+function payloadTrack(row: PlayPayload): PlayerTrack {
+  return {
+    id: row.id,
+    provider: row.provider,
+    name: row.name,
+    artist: row.artist,
+    album: row.album,
+    duration: row.duration,
+    url: '',
+    artwork: artworkUrl(row.artwork),
+  }
+}
+
 
 /**
  * The platform's tier menu for one song, before playback starts.

@@ -1,6 +1,7 @@
 import { ipcRenderer } from 'electron'
 import type { PlayPayload } from '../../../shared/player.js'
 import {
+  PLAYER_FOLLOW,
   PLAYER_HIDE,
   PLAYER_HIDDEN,
   PLAYER_PLAY,
@@ -35,6 +36,7 @@ export function installPlayerPreload(): {
   hide: () => void
   ready: () => void
   resize: (height: number) => void
+  follow: (payload: PlayPayload) => void
   onTrack: (listener: (payload: PlayPayload) => void) => () => void
   onShown: (listener: () => void) => () => void
   onHidden: (listener: () => void) => () => void
@@ -51,6 +53,9 @@ export function installPlayerPreload(): {
     },
     resize(height: number): void {
       ipcRenderer.send(PLAYER_RESIZE, height)
+    },
+    follow(payload: PlayPayload): void {
+      ipcRenderer.send(PLAYER_FOLLOW, payload)
     },
     onTrack(listener: (payload: PlayPayload) => void): () => void {
       const wrapped = (_event: unknown, payload: unknown): void => {

@@ -542,6 +542,96 @@ describe('createPlayer', () => {
     expect(states.at(-1)).toEqual({ shuffle: false, repeat: 'one' })
   })
 
+  /**
+   * The modes only mean anything when the queue holds more than the picked
+   * song, so the walk itself is pinned here: a pick that carries its list must
+   * advance through it, keep going at the end under a looping mode, and stop
+   * under `order`.
+   */
+  describe('walking a queue', () => {
+    function resolvedAll() {
+      return setup({
+        resolve: async id => ({ url: `https://example.test/${id}.mp3` }),
+      })
+    }
+
+    /** Lets the advance's resolve → attach → play chain finish before asserting. */
+    async function settle(): Promise<void> {
+      // A macrotask rather than a counted run of microtasks: one advance can
+      // resolve several entries (a gated one is skipped), and the number of
+      // awaits in that chain is an implementation detail.
+      await new Promise(resolve => setTimeout(resolve, 0))
+    }
+
+    it('advances through the whole queue under order and then stops', async () => {
+      const { player, audio } = resolvedAll()
+      player.queue.replace([track('a'), track('b'), track('c')])
+      await player.playIndex(0)
+
+      for (const expected of ['b', 'c']) {
+        audio.emit('ended')
+        await settle()
+        expect(player.getSnapshot().activeId).toBe(expected)
+      }
+
+      audio.emit('ended')
+      await settle()
+      expect(player.getSnapshot().status).toBe('ended')
+    })
+
+    it('wraps to the head of the queue under list loop', async () => {
+      const { player, audio } = resolvedAll()
+      player.queue.replace([track('a'), track('b')])
+      player.setMode('all')
+      await player.playIndex(1)
+
+      audio.emit('ended')
+      await settle()
+
+      expect(player.getSnapshot().activeId).toBe('a')
+      expect(player.getSnapshot().status).not.toBe('ended')
+    })
+
+    it('steps over an entry that cannot be streamed', async () => {
+      const { player, audio } = setup({
+        resolve: async (id) => {
+          if (id === 'b')
+            throw new Error('VIP only')
+          return { url: `https://example.test/${id}.mp3` }
+        },
+      })
+      player.queue.replace([track('a'), track('b'), track('c')])
+      await player.playIndex(0)
+
+      audio.emit('ended')
+      await settle()
+
+      // One failure is a skip, not the end of the session: a single gated row in
+      // a shelf must not stop playback for the rest of the list.
+      expect(player.getSnapshot().activeId).toBe('c')
+      expect(player.getSnapshot().status).toBe('playing')
+    })
+
+    it('reports an error when every remaining entry fails', async () => {
+      const { player, audio } = setup({
+        resolve: async (id) => {
+          if (id === 'a')
+            return { url: 'https://example.test/a.mp3' }
+          throw new Error('VIP only')
+        },
+      })
+      player.queue.replace([track('a'), track('b'), track('c')])
+      await player.playIndex(0)
+
+      audio.emit('ended')
+      await settle()
+
+      // Ending cleanly here would say the album finished, when what actually
+      // happened is that the rest of it could not be played.
+      expect(player.getSnapshot().status).toBe('error')
+    })
+  })
+
   it('clamps seek to the known duration', async () => {
     const { player, audio } = setup()
     await player.play(track('a'))

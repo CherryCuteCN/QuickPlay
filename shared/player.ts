@@ -30,18 +30,40 @@ export interface PlayPayload {
   artwork: string | null
   /** Plan required to play, when the caller knows it. */
   membership?: Membership
+  /**
+   * The rows the pick was made from, in display order, including this one.
+   *
+   * A mode ("loop the queue", "shuffle") describes what happens *after* a song,
+   * so it only means anything when the song arrived as part of a list. Every
+   * play surface has such a list — the search results, the shelf, a playlist —
+   * and dropping it here is what used to collapse the queue to a single track
+   * and make all four modes behave like "repeat one".
+   *
+   * Absent when the caller genuinely has no context (a bare hand-off), which
+   * leaves the queue at one entry.
+   */
+  queue?: PlayPayload[]
+  /** Where this track sits in `queue`. Required when `queue` is present. */
+  index?: number
 }
 
 const ID_PATTERN = /^[0-9A-Za-z]+$/
 const TEXT_LIMIT = 256
 const PROVIDER_LIMIT = 32
+/**
+ * Longest list a pick may carry.
+ *
+ * The catalog pages 50 rows at a time and a listener can page in a few hundred,
+ * so this is a bound against a hostile payload rather than a product limit.
+ */
+const QUEUE_LIMIT = 500
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value.slice(0, TEXT_LIMIT) : ''
 }
 
-/** Structural check for a payload arriving over IPC from another renderer. */
-export function isPlayPayload(value: unknown): value is PlayPayload {
+/** The fields one song row has to carry, shared by a pick and its list. */
+function isSongRow(value: unknown): boolean {
   if (!value || typeof value !== 'object')
     return false
   const body = value as Record<string, unknown>
@@ -60,4 +82,26 @@ export function isPlayPayload(value: unknown): value is PlayPayload {
   if (body.membership !== undefined && body.membership !== 'free' && body.membership !== 'vip' && body.membership !== 'svip')
     return false
   return true
+}
+
+/**
+ * Structural check for a payload arriving over IPC from another renderer.
+ *
+ * A list-carrying pick is checked one row at a time: the list is what decides
+ * whether the play mode can act at all, so a single malformed row has to fail
+ * the whole payload instead of quietly shrinking the queue.
+ */
+export function isPlayPayload(value: unknown): value is PlayPayload {
+  if (!isSongRow(value))
+    return false
+  const body = value as Record<string, unknown>
+  if (body.queue === undefined)
+    return body.index === undefined
+  if (!Array.isArray(body.queue) || body.queue.length === 0 || body.queue.length > QUEUE_LIMIT)
+    return false
+  if (typeof body.index !== 'number' || !Number.isInteger(body.index))
+    return false
+  if (body.index < 0 || body.index >= body.queue.length)
+    return false
+  return body.queue.every(row => isSongRow(row))
 }

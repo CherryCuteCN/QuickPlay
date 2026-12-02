@@ -31,6 +31,10 @@ async function applyLocale(): Promise<void> {
  * hit shape. The plan badge rides along so the host's play journal can keep it,
  * which is what lets a "recently played" row still say why a track needs VIP.
  *
+ * The visible song rows travel too, and the pick's position among them: the play
+ * mode decides what plays after a song, so the queue is the result page the
+ * listener picked from, not a one-track hand-off.
+ *
  * Starting a song deliberately does not surface the pill: the capsule is a manual
  * surface, brought up by its shortcut or the tray, so picking a track here must not
  * drop a panel over whatever the listener is doing.
@@ -39,17 +43,41 @@ function openPlayer(hit: SearchHit): void {
   const player = window.quickplay?.player
   if (!player)
     return
-  const [artists, ...album] = (hit.subtitle ?? '').split(' · ')
+  const songs = hits.value.filter(row => row.kind === 'song')
+  const index = songs.findIndex(row => row.id === hit.id && row.provider === hit.provider)
   player.play({
     provider: hit.provider,
     id: hit.id,
     name: hit.title,
-    artist: artists ?? '',
-    album: album.join(' · '),
+    artist: hitArtist(hit),
+    album: hitAlbum(hit),
     duration: hit.duration,
     artwork: hit.cover,
     membership: hit.membership ?? 'free',
+    queue: songs.map(row => ({
+      provider: row.provider,
+      id: row.id,
+      name: row.title,
+      artist: hitArtist(row),
+      album: hitAlbum(row),
+      duration: row.duration,
+      artwork: row.cover,
+      membership: row.membership ?? 'free',
+    })),
+    index: index === -1 ? 0 : index,
   })
+}
+
+/** The catalog's "artists · album" subtitle, split into the two halves it joins. */
+function hitArtist(hit: SearchHit): string {
+  const [artists] = (hit.subtitle ?? '').split(' · ')
+  return artists ?? ''
+}
+
+/** The album half of the subtitle; empty when the catalog reported only artists. */
+function hitAlbum(hit: SearchHit): string {
+  const [, ...album] = (hit.subtitle ?? '').split(' · ')
+  return album.join(' · ')
 }
 
 const {

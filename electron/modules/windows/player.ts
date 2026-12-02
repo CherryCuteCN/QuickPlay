@@ -19,6 +19,7 @@ import { isPlayPayload, type PlayPayload } from '../../../shared/player.js'
 import { loadRenderer } from '../host/load.js'
 import { recordPlay } from '../library/journal.js'
 import {
+  PLAYER_FOLLOW,
   PLAYER_HIDDEN,
   PLAYER_HIDE,
   PLAYER_PLAY,
@@ -134,6 +135,20 @@ export function installPlayer(): void {
     if (!isPlayerContents(event.sender))
       return
     concealPlayerWindow()
+  })
+
+  /**
+   * The capsule moved on to another song by itself.
+   *
+   * Only the copy the host replays is replaced: `current` is what a reload or a
+   * re-show is answered with, so it has to name the track that is actually
+   * playing. The play journal is deliberately not touched — that records what the
+   * listener chose, and a song that merely came next is not a choice.
+   */
+  ipcMain.on(PLAYER_FOLLOW, (event, raw: unknown) => {
+    if (!isPlayerContents(event.sender) || !isPlayPayload(raw))
+      return
+    current = raw
   })
 
   ipcMain.on(PLAYER_RESIZE, (event, raw: unknown) => {

@@ -28,8 +28,14 @@ export type LibraryStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error'
 
 /** The capsule's payload shape, which a row already satisfies apart from the copy. */
 export interface LibraryPickOptions {
-  /** Hands a song to the capsule. */
-  play: (song: LibrarySong) => void
+  /**
+   * Hands a song to the capsule.
+   *
+   * The whole list travels with it, not just the row: a playback mode says what
+   * happens *after* a song, so a pick that arrives alone turns "loop the queue"
+   * and "shuffle" into "repeat one".
+   */
+  play: (song: LibrarySong, queue: readonly LibrarySong[], index: number) => void
   /** Hides the panel. */
   dismiss: () => void
   /**
@@ -409,12 +415,17 @@ export function useLibraryPanel(options: LibraryPickOptions) {
   /**
    * Plays one row.
    *
+   * The row's own list goes with it, because that list is what the play mode
+   * walks; passing the row alone is what made every mode act like "repeat one".
+   *
    * Recording is deliberately not done here: every playback in the app goes
    * through the capsule's `play` bridge, which is where the host's journal
    * writes. A second report from this surface would be the same play twice.
    */
   function play(song: LibrarySong): void {
-    options.play(song)
+    const list = rows.value
+    const index = list.findIndex(row => row.provider === song.provider && row.id === song.id)
+    options.play(song, list, index === -1 ? 0 : index)
   }
 
   /** Plays the row under the cursor. */
