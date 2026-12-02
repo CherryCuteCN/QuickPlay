@@ -6,6 +6,7 @@ import { preloadPath } from '../host/paths.js'
 import {
   LIBRARY_SHELL_ARGUMENT,
   LYRICS_SHELL_ARGUMENT,
+  ONBOARDING_SHELL_ARGUMENT,
   PLAYER_SHELL_ARGUMENT,
   SEARCH_SHELL_ARGUMENT,
   SETTINGS_SHELL_ARGUMENT,
@@ -18,11 +19,13 @@ let settingsWindow: BrowserWindow | null = null
 let searchWindow: BrowserWindow | null = null
 let playerWindow: BrowserWindow | null = null
 let lyricsWindow: BrowserWindow | null = null
+let onboardingWindow: BrowserWindow | null = null
 let libraryWindow: BrowserWindow | null = null
 
 export function installWindows(): void {
   installChrome(() => ({
     settings: heldWindow('settings'),
+    onboarding: heldWindow('onboarding'),
     search: heldWindow('search'),
     player: heldWindow('player'),
   }))
@@ -44,7 +47,9 @@ export function webPreferences(shell: DesktopShell): Electron.WebPreferences {
             ? [LYRICS_SHELL_ARGUMENT]
             : shell === 'library'
               ? [LIBRARY_SHELL_ARGUMENT]
-              : [],
+              : shell === 'onboarding'
+                ? [ONBOARDING_SHELL_ARGUMENT]
+                : [],
   }
 }
 
@@ -75,14 +80,16 @@ function syncDockPresence(): void {
 export function bindWindow(win: BrowserWindow, slot: DesktopShell): void {
   remember(win, slot)
 
-  win.once('ready-to-show', () => {
-    if (win.isDestroyed())
-      return
-    if (slot === 'settings')
-      syncSettingsMaterial(win)
-    showWindow(win)
-    syncDockPresence()
-  })
+  if (slot !== 'onboarding') {
+    win.once('ready-to-show', () => {
+      if (win.isDestroyed())
+        return
+      if (slot === 'settings')
+        syncSettingsMaterial(win)
+      showWindow(win)
+      syncDockPresence()
+    })
+  }
   win.on('closed', () => {
     forget(win, slot)
     syncDockPresence()
@@ -140,14 +147,18 @@ export function heldWindow(slot: DesktopShell): BrowserWindow | null {
           ? playerWindow
           : slot === 'lyrics'
             ? lyricsWindow
-            : libraryWindow
+            : slot === 'library'
+              ? libraryWindow
+              : onboardingWindow
   if (!win || win.isDestroyed())
     return null
   return win
 }
 
 function remember(win: BrowserWindow, slot: DesktopShell): void {
-  if (slot === 'main')
+  if (slot === 'onboarding')
+    onboardingWindow = win
+  else if (slot === 'main')
     mainWindow = win
   else if (slot === 'settings')
     settingsWindow = win
@@ -162,6 +173,8 @@ function remember(win: BrowserWindow, slot: DesktopShell): void {
 }
 
 function forget(win: BrowserWindow, slot: DesktopShell): void {
+  if (slot === 'onboarding' && onboardingWindow === win)
+    onboardingWindow = null
   if (slot === 'main' && mainWindow === win)
     mainWindow = null
   if (slot === 'settings' && settingsWindow === win)

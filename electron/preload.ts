@@ -1,4 +1,4 @@
-import { contextBridge } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
 import { installChromePreload } from './modules/chrome/preload.js'
 import { installMediaPreload } from './modules/media/preload.js'
 import { installLyricsPreload } from './modules/lyrics/preload.js'
@@ -9,13 +9,22 @@ import { installProvidersPreload, installLyricBridgePreload } from './modules/pr
 import { installShellPreload } from './modules/shell/preload.js'
 import { installSearchPreload } from './modules/search/preload.js'
 import { installShortcutsPreload } from './modules/shortcuts/preload.js'
+import { ONBOARDING_FINISH, ONBOARDING_READY, ONBOARDING_REVEAL } from './modules/onboarding/contract.js'
 import type { QuickPlayDesktop } from './renderer.js'
 
 // Sandboxed preload scripts run as CommonJS. esbuild compiles this file to preload.cjs.
 const chrome = installChromePreload()
 
+const shell = installShellPreload()
 const api = {
-  shell: installShellPreload(),
+  shell,
+  ...(shell === 'onboarding' ? {
+    onboarding: {
+      ready: () => ipcRenderer.invoke(ONBOARDING_READY),
+      reveal: (animated: boolean) => ipcRenderer.invoke(ONBOARDING_REVEAL, animated),
+      finish: () => ipcRenderer.invoke(ONBOARDING_FINISH),
+    },
+  } : {}),
   platform: process.platform,
   theme: chrome.theme,
   versions: {

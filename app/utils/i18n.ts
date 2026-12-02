@@ -35,7 +35,7 @@ function localeFromCookie(): LocaleCode | null {
 
 /** Locale chosen in settings. localStorage updates other windows; the cookie is the fallback. */
 export function readLocaleChoice(): LocaleCode | null {
-  if (!import.meta.client)
+  if (typeof window === 'undefined')
     return null
   const stored = localStorage.getItem(LOCALE_COOKIE_KEY)
   if (isSupportedLocale(stored))
@@ -44,7 +44,18 @@ export function readLocaleChoice(): LocaleCode | null {
 }
 
 export function rememberLocaleChoice(code: string): void {
-  if (!import.meta.client || !isSupportedLocale(code))
+  if (typeof window === 'undefined' || !isSupportedLocale(code))
     return
   localStorage.setItem(LOCALE_COOKIE_KEY, code)
+}
+
+export function systemDisplayLocale(languages: readonly string[]): LocaleCode {
+  for (const language of languages) {
+    const base = language.toLowerCase().split(/[-_]/)[0]
+    if (base === 'zh')
+      return 'zh-CN'
+    if (base === 'en')
+      return 'en'
+  }
+  return 'en'
 }

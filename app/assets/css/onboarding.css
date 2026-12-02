@@ -1,0 +1,226 @@
+.qp-onboard {
+  --qp-onboard-width: 520px;
+  display: grid;
+  grid-template-rows: 64px minmax(0, 1fr) auto;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.qp-onboard-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 76px;
+}
+
+.qp-onboard[data-platform='win'] .qp-onboard-topbar {
+  padding-inline: 148px;
+}
+
+.qp-onboard-stage {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: clip;
+}
+
+.qp-onboard-step {
+  display: flex;
+  grid-area: 1 / 1;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable both-edges;
+  padding: 20px var(--qp-gutter);
+}
+
+.qp-onboard-panel {
+  width: min(100%, var(--qp-onboard-width));
+  margin: auto;
+}
+
+.qp-onboard-panel > :is(h1, .qp-onboard-progress, .qp-onboard-hint) {
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .qp-onboard[data-revealed] :is(.qp-onboard-topbar > span, .qp-onboard-stage, .qp-onboard-actions) {
+    animation: qp-onboard-rise 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .qp-onboard[data-revealed] .qp-onboard-stage {
+    animation-delay: 35ms;
+  }
+
+  .qp-onboard[data-revealed] .qp-onboard-actions {
+    animation-delay: 70ms;
+  }
+
+  .qp-onboard-step-enter-active {
+    z-index: 1;
+    transition: opacity 210ms ease-out, transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .qp-onboard-step-leave-active {
+    transition: opacity 150ms ease-in, transform 190ms ease-out;
+  }
+
+  .qp-onboard-step-enter-from {
+    opacity: 0;
+    transform: translateY(var(--qp-step-offset));
+  }
+
+  .qp-onboard-step-leave-to {
+    opacity: 0;
+    transform: translateY(calc(var(--qp-step-offset) * -0.5));
+  }
+
+  .qp-onboard button {
+    transition: background-color 180ms ease, color 180ms ease, opacity 180ms ease;
+  }
+}
+
+@keyframes qp-onboard-rise {
+  from {
+    opacity: 0.25;
+    transform: translateY(7px);
+  }
+}
+
+.qp-onboard-step h1:focus {
+  outline: none;
+}
+
+.qp-onboard-progress,
+.qp-onboard-hint {
+  color: var(--ui-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.qp-onboard-progress {
+  margin-block-end: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.qp-onboard-hint {
+  margin: 12px 0 22px;
+  font-size: 14px;
+}
+
+.qp-onboard-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 20px;
+  color: var(--ui-text);
+  font-size: 15px;
+  text-align: start;
+}
+
+.qp-onboard-row + .qp-onboard-row {
+  border-block-start: 1px solid var(--ui-border);
+}
+
+.qp-onboard-row small {
+  color: var(--ui-text-muted);
+  font-size: 12px;
+}
+
+button.qp-onboard-row[aria-pressed='true'] {
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-highlighted);
+  font-weight: 600;
+}
+
+.qp-onboard-check,
+.qp-onboard-row :is(select, input) {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+
+.qp-onboard-row select {
+  max-width: 55%;
+  padding: 5px 8px;
+  border: 1px solid var(--ui-border);
+  border-radius: 8px;
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-highlighted);
+}
+
+.qp-onboard-row select option {
+  background: Canvas;
+  color: CanvasText;
+}
+
+.qp-onboard-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ui-primary);
+}
+
+.qp-onboard button {
+  cursor: pointer;
+}
+
+.qp-onboard button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.qp-onboard :is(button, input, select):focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: -2px;
+}
+
+button.qp-onboard-row:hover:enabled,
+.qp-onboard-actions button:not(.qp-onboard-primary):hover:enabled {
+  background: var(--ui-bg-elevated);
+}
+
+.qp-onboard-actions {
+  display: flex;
+  width: min(calc(100% - 2 * var(--qp-gutter)), var(--qp-onboard-width));
+  justify-self: center;
+  align-items: center;
+  gap: 8px;
+  padding-block: 14px 24px;
+}
+
+.qp-onboard-actions button {
+  min-height: 36px;
+  padding: 6px 13px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.qp-onboard-skip {
+  margin-inline-start: auto;
+  color: var(--ui-text-muted);
+}
+
+.qp-onboard-primary {
+  margin-inline-start: auto;
+  background: var(--ui-primary);
+  color: var(--ui-text-inverted);
+}
+
+.qp-onboard-primary:focus-visible {
+  outline-color: var(--ui-text-inverted);
+}
+
+.qp-onboard-primary:hover:enabled {
+  opacity: 0.88;
+}
+
+.qp-onboard-skip + .qp-onboard-primary {
+  margin-inline-start: 0;
+}
+
+.qp-onboard-error {
+  margin-top: 12px;
+  color: var(--ui-error);
+  font-size: 13px;
+}

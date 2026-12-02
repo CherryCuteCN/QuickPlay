@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuickPlay</title>
+<style>
+  html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: transparent;
+  }
+
+  .splash::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    background: radial-gradient(
+      ellipse 49% 48% at center,
+      rgb(255 244 224 / 76%) 0%,
+      rgb(255 223 181 / 48%) 28%,
+      rgb(199 216 255 / 28%) 55%,
+      rgb(168 195 255 / 8%) 80%,
+      transparent 100%
+    );
+  }
+
+  .splash {
+    position: absolute;
+    top: var(--splash-y, 50%);
+    left: var(--splash-x, 50%);
+    display: grid;
+    width: 100%;
+    height: 100%;
+    place-items: center;
+    translate: -50% -50%;
+  }
+
+  img {
+    position: relative;
+    display: block;
+    width: min(400px, 72vw);
+    height: auto;
+    opacity: 0;
+    filter: drop-shadow(0 0 24px rgb(94 56 32 / 24%));
+  }
+
+  html[data-playing] .splash::before { opacity: 0.84; }
+  html[data-playing] img { opacity: 1; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-playing] .splash::before {
+      animation: glow-bloom 900ms cubic-bezier(0.22, 1, 0.36, 1) var(--splash-lead) both;
+    }
+
+    html[data-playing] img {
+      animation: logo-arrive 640ms cubic-bezier(0.22, 1, 0.36, 1) var(--splash-lead) both;
+    }
+  }
+
+  @keyframes glow-bloom {
+    from { opacity: 0; transform: scale(0.85); }
+    to { opacity: 0.84; transform: scale(1); }
+  }
+
+  @keyframes logo-arrive {
+    from { opacity: 0; transform: translateY(5px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+</style>
+<body>
+  <div class="splash">
+    <img src="/brand/logo.png" width="1830" height="454" alt="QuickPlay">
+  </div>
+  <audio src="/brand/audio/intro.mp3" preload="none" hidden></audio>
+  <script>
+    async function startSplash(x, y, lead) {
+      const root = document.documentElement
+      root.style.setProperty('--splash-x', `${x * 100}%`)
+      root.style.setProperty('--splash-y', `${y * 100}%`)
+
+      let remaining = 0
+      if (lead) {
+        const audio = document.querySelector('audio')
+        let timer
+        const started = await Promise.race([
+          audio.play().then(() => true, () => false),
+          new Promise(resolve => { timer = setTimeout(() => resolve(false), 650) }),
+        ])
+        clearTimeout(timer)
+        if (started && Number.isFinite(audio.duration))
+          remaining = Math.max(0, (audio.duration - audio.currentTime) * 1000)
+        else
+          audio.pause()
+      }
+
+      root.style.setProperty('--splash-lead', `${remaining ? lead : 0}ms`)
+      root.setAttribute('data-playing', '')
+      return remaining
+    }
+  </script>
+</body>
+</html>

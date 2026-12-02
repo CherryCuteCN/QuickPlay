@@ -1,0 +1,245 @@
+<script setup lang="ts">
+import { audioQualities, type QualityRequest } from '@quickplay/providers'
+import { DEFAULT_NOTIFY_SETTINGS } from '../../shared/notify'
+import { isSupportedLocale, LANGUAGE_OPTIONS, LOCALE_COOKIE_KEY, rememberLocaleChoice, systemDisplayLocale, type LocaleCode } from '~/utils/i18n'
+import { motionReduced } from '~/utils/motion'
+import { qualityPreference } from '~/utils/quality-preference'
+import { DEFAULT_THEME_PREFERENCE, THEME_OPTIONS, type ThemePreference } from '~/utils/theme'
+
+definePageMeta({ layout: false })
+
+const { t, locale, setLocale } = useI18n()
+const colorMode = useColorMode()
+const stages = ['language', 'theme', 'providers', 'playback'] as const
+const qualities: QualityRequest[] = ['auto', ...[...audioQualities].reverse()]
+const platform = ref<'mac' | 'win' | 'other'>()
+const step = ref(0)
+const stage = computed(() => stages[step.value]!)
+const slide = ref(1)
+const revealed = ref(false)
+const ready = ref(false)
+const busy = ref(false)
+const failed = ref(false)
+const systemLocale = ref<LocaleCode>()
+const quality = ref<QualityRequest>('auto')
+const notify = ref(DEFAULT_NOTIFY_SETTINGS.enabled)
+const heading = ref<HTMLElement | null>(null)
+const theme = computed(() => ready.value ? colorMode.preference : DEFAULT_THEME_PREFERENCE)
+let mounted = false
+
+useHead({
+  title: () => t('onboarding.title'),
+  htmlAttrs: { class: 'qp-glass' },
+})
+
+function changeStep(direction: -1 | 1) {
+  const next = step.value + direction
+  if (busy.value || !stages[next])
+    return
+  if (stage.value === 'language')
+    rememberLocaleChoice(locale.value)
+  slide.value = direction
+  step.value = next
+  failed.value = false
+}
+
+function startStepTransition(element: Element) {
+  if (!(element instanceof HTMLElement))
+    return
+  element.style.setProperty('--qp-step-offset', `${slide.value * 14}px`)
+  element.inert = true
+}
+
+function finishStepTransition(element: Element) {
+  if (element instanceof HTMLElement)
+    element.inert = false
+  if (element.contains(heading.value))
+    heading.value?.focus({ preventScroll: true })
+}
+
+function enterWhenVisible() {
+  if (document.hidden || revealed.value)
+    return
+  revealed.value = true
+  heading.value?.focus({ preventScroll: true })
+  document.removeEventListener('visibilitychange', enterWhenVisible)
+}
+
+async function chooseLanguage(code: LocaleCode) {
+  if (busy.value)
+    return
+  busy.value = true
+  failed.value = false
+  try {
+    await setLocale(code)
+    rememberLocaleChoice(code)
+  }
+  catch {
+    failed.value = true
+  }
+  finally {
+    busy.value = false
+  }
+}
+
+function chooseTheme(value: ThemePreference) {
+  colorMode.preference = value
+  window.quickplay.setWindowChrome(value)
+}
+
+async function finish() {
+  if (busy.value)
+    return
+  busy.value = true
+  failed.value = false
+  try {
+    qualityPreference().set(quality.value)
+    await window.quickplay.notify.setEnabled(notify.value)
+    await window.quickplay.onboarding!.finish()
+  }
+  catch {
+    failed.value = true
+    busy.value = false
+  }
+}
+
+onMounted(async () => {
+  mounted = true
+  const desktop = window.quickplay
+  const bridge = desktop?.onboarding
+  if (!bridge)
+    return
+
+  const native = desktop.platform
+  platform.value = native === 'darwin' ? 'mac' : native === 'win32' ? 'win' : 'other'
+  quality.value = qualityPreference().get()
+  void desktop.notify.settings().then((settings) => {
+    notify.value = settings.enabled
+  }).catch(() => {})
+
+  try {
+    const session = await bridge.ready()
+    systemLocale.value = systemDisplayLocale(session.languages)
+    const stored = localStorage.getItem(LOCALE_COOKIE_KEY)
+    const choice = isSupportedLocale(stored) ? stored : systemLocale.value
+    if (locale.value !== choice)
+      await setLocale(choice)
+  }
+  catch {
+    // Keep the default language available if initialization fails.
+  }
+
+  if (!mounted)
+    return
+  ready.value = true
+  await nextTick()
+
+  if (!mounted)
+    return
+  document.addEventListener('visibilitychange', enterWhenVisible)
+  enterWhenVisible()
+  await bridge.reveal(!motionReduced())
+})
+
+onBeforeUnmount(() => {
+  mounted = false
+  document.removeEventListener('visibilitychange', enterWhenVisible)
+})
+</script>
+
+<template>
+  <main class="qp-shell qp-onboard text-default antialiased" :data-platform="platform" :data-revealed="revealed || undefined">
+    <header class="qp-drag qp-topbar qp-onboard-topbar">
+      <span class="text-[15px] font-semibold text-highlighted">{{ t('onboarding.title') }}</span>
+    </header>
+
+    <div class="qp-onboard-stage">
+      <Transition
+        name="qp-onboard-step"
+        @before-enter="startStepTransition"
+        @before-leave="startStepTransition"
+        @after-enter="finishStepTransition"
+      >
+        <div :key="stage" class="qp-onboard-step qp-scroll">
+          <div class="qp-onboard-panel">
+            <p class="qp-onboard-progress">{{ t('onboarding.progress', { current: step + 1, total: stages.length }) }}</p>
+            <h1 ref="heading" tabindex="-1" class="text-3xl leading-none font-bold text-highlighted">
+              {{ t(`onboarding.steps.${stage}.title`) }}
+            </h1>
+            <p class="qp-onboard-hint">{{ t(`onboarding.steps.${stage}.hint`) }}</p>
+
+            <SettingsSection v-if="stage === 'language'" role="group" :aria-label="t('settings.language.title')">
+              <button
+                v-for="option in LANGUAGE_OPTIONS"
+                :key="option.code"
+                type="button"
+                class="qp-onboard-row"
+                :aria-pressed="locale === option.code"
+                :disabled="busy"
+                @click="chooseLanguage(option.code)"
+              >
+                <span>{{ option.name }}</span>
+                <small v-if="systemLocale === option.code">{{ t('onboarding.systemLanguage') }}</small>
+                <UIcon v-if="locale === option.code" name="i-lucide-check" class="qp-onboard-check size-4" aria-hidden="true" />
+              </button>
+            </SettingsSection>
+
+            <SettingsSection v-else-if="stage === 'theme'" role="group" :aria-label="t('settings.appearance.colorGroup')">
+              <button
+                v-for="option in THEME_OPTIONS"
+                :key="option.value"
+                type="button"
+                class="qp-onboard-row"
+                :aria-pressed="theme === option.value"
+                @click="chooseTheme(option.value)"
+              >
+                <UIcon :name="option.icon" class="size-4 shrink-0 text-muted" aria-hidden="true" />
+                <span>{{ t(option.labelKey) }}</span>
+                <UIcon v-if="theme === option.value" name="i-lucide-check" class="qp-onboard-check size-4" aria-hidden="true" />
+              </button>
+            </SettingsSection>
+
+            <div v-else-if="stage === 'providers'">
+              <ProviderAccounts inline />
+            </div>
+
+            <SettingsSection v-else>
+              <label class="qp-onboard-row">
+                <span>{{ t('settings.quality.title') }}</span>
+                <select v-model="quality" :disabled="busy">
+                  <option v-for="item in qualities" :key="item" :value="item">
+                    {{ t(`settings.quality.levels.${item}`) }}
+                  </option>
+                </select>
+              </label>
+              <label class="qp-onboard-row">
+                <span>{{ t('settings.notify.enabled') }}</span>
+                <input v-model="notify" type="checkbox" :disabled="busy">
+              </label>
+            </SettingsSection>
+            <p v-if="failed" class="qp-onboard-error" role="alert">{{ t('onboarding.error') }}</p>
+          </div>
+        </div>
+      </Transition>
+    </div>
+
+    <footer class="qp-onboard-actions">
+      <button v-if="step > 0" type="button" :disabled="busy" @click="changeStep(-1)">{{ t('onboarding.back') }}</button>
+      <button
+        v-if="stage === 'providers'"
+        type="button"
+        class="qp-onboard-skip"
+        @click="changeStep(1)"
+      >{{ t('onboarding.skipProvider') }}</button>
+      <button
+        type="button"
+        class="qp-onboard-primary"
+        :disabled="busy"
+        @click="stage === 'playback' ? finish() : changeStep(1)"
+      >{{ t(stage === 'playback' ? 'onboarding.finish' : 'onboarding.continue') }}</button>
+    </footer>
+  </main>
+</template>
+
+<style src="~/assets/css/settings/shell.css"></style>
+<style scoped src="~/assets/css/onboarding.css"></style>

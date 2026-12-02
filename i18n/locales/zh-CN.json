@@ -1,4 +1,32 @@
 {
+  "onboarding": {
+    "title": "QuickPlay 首次设置",
+    "progress": "第 {current} 步，共 {total} 步",
+    "systemLanguage": "系统默认",
+    "back": "上一步",
+    "skipProvider": "暂时跳过",
+    "finish": "开始使用 QuickPlay",
+    "continue": "继续",
+    "error": "设置保存失败，请重试。",
+    "steps": {
+      "language": {
+        "title": "选择显示语言",
+        "hint": "QuickPlay 会从你的系统语言偏好中选择最接近的受支持语言。"
+      },
+      "theme": {
+        "title": "选一个喜欢的外观",
+        "hint": "选择 QuickPlay 的主题，也可以让它随系统切换。"
+      },
+      "providers": {
+        "title": "连接音乐提供商",
+        "hint": "登录 QQ 音乐即可访问你的曲库和会员权益。你也可以稍后在设置中登录。"
+      },
+      "playback": {
+        "title": "设置播放偏好",
+        "hint": "选择播放音质，并决定切歌时是否显示系统通知。"
+      }
+    }
+  },
   "settings": {
     "shell": {
       "title": "QuickPlay设置",

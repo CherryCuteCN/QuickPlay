@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs'
+import { isAbsolute } from 'node:path'
 import { app } from 'electron'
 import { restoreChrome } from './modules/chrome/main.js'
 import { installCrashHandlers, reportStartupFailure } from './modules/crash/index.js'
@@ -6,6 +8,7 @@ import { runCrashVerification, VERIFY_CRASH_ARGUMENT } from './diag/verify-crash
 import { installHost, registerPrivilegedScheme } from './modules/host/index.js'
 import { captureConsole, installLogFile, logger } from './modules/log/index.js'
 import { installMedia } from './modules/media/index.js'
+import { installOnboarding } from './modules/onboarding/main.js'
 import { installNotifyModule } from './modules/notify/index.js'
 import { installLyrics } from './modules/windows/lyrics.js'
 import { installLibraryModule } from './modules/library/index.js'
@@ -63,14 +66,14 @@ function boot(): void {
     return
   }
 
+  let openOnboarding = () => false
   app.on('second-instance', (_event, commandLine) => {
-    // No home page exists yet, so a plain second launch opens nothing; only
-    // the explicit settings request shows a window.
-    if (wantsSettings(commandLine))
+    if (!openOnboarding() && wantsSettings(commandLine))
       openSettingsWindow()
   })
 
   app.whenReady().then(() => {
+    openOnboarding = installOnboarding()
     // Attach the file sink now that the user-data path exists. Before this the
     // ring in memory is the only record, which is enough to report a failure
     // during ready itself.
@@ -102,13 +105,11 @@ function boot(): void {
     // that throws reaches the same native error box as a main-process failure.
     // The hook lives in `registry.ts`, where every window is bound.
 
-    // No home page yet — launch stays windowless unless settings are asked for.
-    if (wantsSettings(process.argv))
+    if (!openOnboarding() && wantsSettings(process.argv))
       openSettingsWindow()
 
     app.on('activate', () => {
-      // Dock re-activation has nothing meaningful to show while the home page
-      // is absent; keep the app alive without summoning a blank window.
+      openOnboarding()
     })
   }).catch((error: unknown) => {
     // A failed boot has no window to fall back into, so the native error box is
@@ -135,6 +136,16 @@ function isAccountDiagnostic(): boolean {
 /** True when this launch is a development diagnostic, which skips the lock. */
 function isDiagnosticLaunch(): boolean {
   return isAccountDiagnostic() || process.argv.includes(VERIFY_CRASH_ARGUMENT)
+}
+
+const testProfileArgument = '--test-profile='
+const testProfile = process.argv.find(argument => argument.startsWith(testProfileArgument))?.slice(testProfileArgument.length)
+if (testProfile !== undefined) {
+  if (!isAbsolute(testProfile))
+    throw new Error('--test-profile requires an absolute directory path')
+  mkdirSync(testProfile, { recursive: true })
+  app.setPath('userData', testProfile)
+  app.setPath('sessionData', testProfile)
 }
 
 if (!isDiagnosticLaunch() && !app.requestSingleInstanceLock())

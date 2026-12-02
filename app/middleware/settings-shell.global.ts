@@ -5,6 +5,14 @@ export default defineNuxtRouteMiddleware((to) => {
     return
 
   const shell = window.quickplay?.shell
+  if (shell === 'onboarding') {
+    if (to.path !== '/onboarding')
+      return navigateTo('/onboarding', { replace: true })
+    return
+  }
+  if (to.path === '/onboarding')
+    return navigateTo('/', { replace: true })
+
   const settingsRoute = to.path === '/settings' || to.path.startsWith('/settings/')
   const searchRoute = to.path === '/search'
   const playerRoute = to.path === '/player'

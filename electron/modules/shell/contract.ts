@@ -6,4 +6,6 @@ export const PLAYER_SHELL_ARGUMENT = '--quickplay-shell=player'
 export const LYRICS_SHELL_ARGUMENT = '--quickplay-shell=lyrics'
 export const LIBRARY_SHELL_ARGUMENT = '--quickplay-shell=library'
 
-export type DesktopShell = 'main' | 'settings' | 'search' | 'player' | 'lyrics' | 'library'
+export const ONBOARDING_SHELL_ARGUMENT = '--quickplay-shell=onboarding'
+
+export type DesktopShell = 'main' | 'settings' | 'search' | 'player' | 'lyrics' | 'library' | 'onboarding'

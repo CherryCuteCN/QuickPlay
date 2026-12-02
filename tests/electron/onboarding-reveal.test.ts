@@ -1,0 +1,147 @@
+import { EventEmitter } from 'node:events'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { BrowserWindow } from 'electron'
+import { revealOnboarding } from '../../electron/modules/onboarding/reveal'
+
+const mocks = vi.hoisted(() => ({
+  createGlow: vi.fn(),
+  showWindow: vi.fn(),
+}))
+
+vi.mock('electron', () => ({
+  BrowserWindow: class {
+    constructor(options: Electron.BrowserWindowConstructorOptions) {
+      return mocks.createGlow(options)
+    }
+  },
+  screen: {
+    getDisplayMatching: () => ({
+      bounds: { x: -1600, y: 125, width: 1600, height: 1000 },
+      workArea: { x: -1496, y: 149, width: 1496, height: 904 },
+    }),
+  },
+}))
+vi.mock('node:timers/promises', () => ({
+  setTimeout: (ms: number, value?: unknown) => new Promise(resolve => setTimeout(resolve, ms, value)),
+}))
+vi.mock('../../electron/modules/chrome/main.js', () => ({ syncSettingsMaterial: vi.fn() }))
+vi.mock('../../electron/modules/host/url.js', () => ({ rendererUrl: (path: string) => path }))
+vi.mock('../../electron/modules/windows/activation.js', () => ({ setRegularWindowOpen: vi.fn() }))
+vi.mock('../../electron/modules/windows/registry.js', () => ({ showWindow: mocks.showWindow }))
+
+class TestWindow extends EventEmitter {
+  isDestroyed = vi.fn(() => false)
+  getBounds = vi.fn(() => ({ x: -1300, y: 250, width: 1080, height: 760 }))
+  getContentBounds = vi.fn(() => ({ x: -1322, y: 304, width: 1392, height: 856 }))
+  setOpacity = vi.fn()
+  setIgnoreMouseEvents = vi.fn()
+  loadURL = vi.fn(async (_url: string) => {})
+  showInactive = vi.fn()
+  destroy = vi.fn(() => { this.isDestroyed.mockReturnValue(true) })
+  webContents = { executeJavaScript: vi.fn(async (_source: string) => 0) }
+}
+
+describe('first-run window reveal', () => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+
+  beforeEach(() => {
+    Object.defineProperty(process, 'platform', { ...platform, value: 'darwin' })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    Object.defineProperty(process, 'platform', platform)
+  })
+
+  it('crossfades the click-through desktop glow into the setup window', async () => {
+    const window = new TestWindow()
+    const glow = new TestWindow()
+    mocks.createGlow.mockReturnValue(glow)
+
+    const reveal = revealOnboarding(window as unknown as BrowserWindow, true)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(mocks.createGlow).toHaveBeenCalledWith(expect.objectContaining({
+      x: -1496, y: 197, width: 1392, height: 856,
+    }))
+    expect(glow.setIgnoreMouseEvents).toHaveBeenCalledWith(true)
+    expect(glow.showInactive).toHaveBeenCalledOnce()
+    expect(glow.webContents.executeJavaScript).toHaveBeenCalledWith('startSplash(0.375, 0.375, 0)')
+    expect(mocks.showWindow).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(800)
+    const fadingGlow = glow.setOpacity.mock.lastCall?.[0]
+    expect(fadingGlow).toBeGreaterThan(0)
+    expect(fadingGlow).toBeLessThan(1)
+    expect(mocks.showWindow).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(250)
+    expect(window.setOpacity).toHaveBeenNthCalledWith(1, 0)
+    expect(mocks.showWindow).toHaveBeenCalledWith(window)
+    expect(glow.destroy).not.toHaveBeenCalled()
+    const opacity = window.setOpacity.mock.lastCall?.[0]
+    expect(opacity).toBeGreaterThan(0)
+    expect(opacity).toBeLessThan(1)
+
+    await vi.runAllTimersAsync()
+    await reveal
+    expect(window.setOpacity).toHaveBeenLastCalledWith(1)
+    expect(glow.setOpacity).toHaveBeenLastCalledWith(0)
+    expect(glow.destroy).toHaveBeenCalledOnce()
+  })
+
+  it('starts setup during the soundtrack tail and keeps the glow until the audio ends', async () => {
+    const window = new TestWindow()
+    const glow = new TestWindow()
+    glow.webContents.executeJavaScript.mockResolvedValue(7730)
+    mocks.createGlow.mockReturnValue(glow)
+    const claimIntro = vi.fn()
+
+    const reveal = revealOnboarding(window as unknown as BrowserWindow, true, claimIntro)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(glow.webContents.executeJavaScript).toHaveBeenCalledWith('startSplash(0.375, 0.375, 350)')
+    expect(claimIntro).toHaveBeenCalledOnce()
+    expect(glow.setOpacity).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(6900)
+    expect(glow.destroy).not.toHaveBeenCalled()
+    expect(mocks.showWindow).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(520)
+    expect(mocks.showWindow).toHaveBeenCalledWith(window)
+    expect(glow.destroy).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(20)
+    expect(glow.setOpacity).toHaveBeenLastCalledWith(0)
+    expect(glow.destroy).toHaveBeenCalledOnce()
+    await vi.runAllTimersAsync()
+    await reveal
+  })
+
+  it('still fades in setup if the glow cannot load', async () => {
+    const window = new TestWindow()
+    const glow = new TestWindow()
+    glow.loadURL.mockRejectedValue(new Error('Missing asset'))
+    mocks.createGlow.mockReturnValue(glow)
+
+    const reveal = revealOnboarding(window as unknown as BrowserWindow, true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(glow.showInactive).not.toHaveBeenCalled()
+    expect(window.setOpacity).toHaveBeenNthCalledWith(1, 0)
+    expect(mocks.showWindow).toHaveBeenCalledWith(window)
+
+    await vi.runAllTimersAsync()
+    await reveal
+    expect(window.setOpacity).toHaveBeenLastCalledWith(1)
+    expect(glow.destroy).toHaveBeenCalledOnce()
+  })
+
+  it('opens setup without creating the glow when animation is disabled', async () => {
+    const window = new TestWindow()
+
+    await revealOnboarding(window as unknown as BrowserWindow, false)
+    expect(mocks.createGlow).not.toHaveBeenCalled()
+    expect(window.setOpacity).toHaveBeenCalledWith(1)
+    expect(mocks.showWindow).toHaveBeenCalledWith(window)
+  })
+})

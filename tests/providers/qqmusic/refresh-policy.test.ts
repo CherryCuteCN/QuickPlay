@@ -66,7 +66,7 @@ describe('no polling', () => {
     // A timer would spend two requests every tick to cover a renewal that happens
     // at most daily. Pinned by source inspection because a stray `setInterval`
     // is otherwise invisible until it shows up in a network log.
-    const source = readFileSync(join(ROOT, 'app/pages/settings/providers.vue'), 'utf8')
+    const source = readFileSync(join(ROOT, 'app/components/ProviderAccounts.vue'), 'utf8')
     expect(source).not.toMatch(/setInterval/)
     expect(source).not.toMatch(/visibilitychange/)
   })
@@ -74,7 +74,7 @@ describe('no polling', () => {
   it('re-reads on mount, which is what returning to the page triggers', () => {
     // The route is a page component under the settings layout, so navigating away
     // unmounts it and navigating back mounts it again.
-    const source = readFileSync(join(ROOT, 'app/pages/settings/providers.vue'), 'utf8')
+    const source = readFileSync(join(ROOT, 'app/components/ProviderAccounts.vue'), 'utf8')
     const mounted = /onMounted\(async \(\) => \{([\s\S]*?)\n\}\)/.exec(source)
     expect(mounted).not.toBeNull()
     expect(mounted![1]).toMatch(/refreshStatus\(\)/)

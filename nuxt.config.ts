@@ -75,14 +75,22 @@ export default defineNuxtConfig({
       }
     },
   },
+  routeRules: {
+    // The hidden first-run window resolves the desktop locale before it is revealed.
+    '/onboarding': { ssr: false },
+  },
   // Fully static: prerender linked routes and emit only `.output/public`.
   // Applies to both `nuxt build` and `nuxt generate`.
   nitro: {
     preset: 'static',
+    publicAssets: [
+      { dir: '~/assets/images', baseURL: '/brand' },
+      { dir: '~/assets/music', baseURL: '/brand/audio' },
+    ],
     prerender: {
       crawlLinks: true,
       failOnError: true,
-      routes: [...settingsNav.map(item => item.to), '/search', '/player', '/lyrics', '/library'],
+      routes: [...settingsNav.map(item => item.to), '/onboarding', '/search', '/player', '/lyrics', '/library'],
     },
   },
 })

@@ -70,5 +70,6 @@ export function resolvePublicFile(pathname: string): string | null {
 }
 
 export function staticBuildReady(): boolean {
-  return existsSync(join(publicDir(), 'index.html'))
+  // The desktop renderer prerenders named routes and has no home page.
+  return existsSync(join(publicDir(), 'settings', 'appearance', 'index.html'))
 }
