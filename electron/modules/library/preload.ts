@@ -5,6 +5,7 @@ import type {
   LibraryPlaylistDetail,
   LibraryProviderId,
   LibrarySettings,
+  LibraryView,
 } from '../../../shared/library.js'
 import {
   LIBRARY_HIDDEN,
@@ -18,6 +19,7 @@ import {
   LIBRARY_SIDE_WRITE,
   LIBRARY_STATE,
   LIBRARY_TOGGLE,
+  LIBRARY_VIEW_WRITE,
 } from './contract.js'
 
 function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
@@ -46,6 +48,8 @@ export function installLibraryPreload(): {
   settings: () => Promise<LibrarySettings>
   setSide: (side: LibrarySettings['side']) => Promise<LibrarySettings>
   setProvider: (provider: LibraryProviderId) => Promise<LibrarySettings>
+  /** Records where the sheet was left off; returns the stored answer. */
+  setView: (view: LibraryView) => Promise<LibraryView>
   toggle: () => void
   hide: () => void
   ready: () => void
@@ -68,6 +72,9 @@ export function installLibraryPreload(): {
     },
     setProvider(provider: LibraryProviderId): Promise<LibrarySettings> {
       return ipcRenderer.invoke(LIBRARY_PROVIDER_WRITE, provider)
+    },
+    setView(view: LibraryView): Promise<LibraryView> {
+      return ipcRenderer.invoke(LIBRARY_VIEW_WRITE, view)
     },
     toggle(): void {
       ipcRenderer.send(LIBRARY_TOGGLE)

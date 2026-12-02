@@ -28,8 +28,10 @@ import {
   LIBRARY_PAGE_SIZE,
   LIBRARY_PROVIDER_PATTERN,
   LIBRARY_ID_PATTERN,
+  libraryView,
   type LibraryPageRequest,
   type LibrarySide,
+  type LibraryView,
 } from '../../../shared/library.js'
 import { loadRenderer } from '../host/load.js'
 import {
@@ -44,6 +46,7 @@ import {
   LIBRARY_SIDE_WRITE,
   LIBRARY_STATE,
   LIBRARY_TOGGLE,
+  LIBRARY_VIEW_WRITE,
 } from './contract.js'
 import { readPage, readPlaylist } from './resolve.js'
 import { readLibrarySettings, writeLibrarySettings } from './store.js'
@@ -172,6 +175,21 @@ export function installLibrary(): void {
     // saved file.
     broadcastState()
     return settings
+  })
+
+  /**
+   * Records where the sheet was left off.
+   *
+   * Deliberately silent: the caller *is* the sheet, and it has already moved.
+   * Broadcasting this back would be the sheet answering its own echo — and any
+   * surface that reacted to it would then fight the listener's next click. The
+   * settings page does not paint the view, so nothing else needs to hear it.
+   */
+  ipcMain.handle(LIBRARY_VIEW_WRITE, (_event, raw: unknown) => {
+    const current = readLibrarySettings()
+    const view: LibraryView = libraryView(raw)
+    writeLibrarySettings({ ...current, view })
+    return view
   })
 
   ipcMain.on(LIBRARY_TOGGLE, () => {

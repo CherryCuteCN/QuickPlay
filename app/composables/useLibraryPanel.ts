@@ -15,7 +15,14 @@
  * Nothing here touches the DOM: the page owns the layout and the window sizing.
  */
 
-import type { LibraryPlaylistRow, LibraryProviderId, LibrarySection, LibrarySong } from '#shared/library'
+import type {
+  LibraryPlaylistRow,
+  LibraryProviderId,
+  LibrarySection,
+  LibrarySong,
+  LibraryView,
+} from '#shared/library'
+import { DEFAULT_LIBRARY_VIEW, isLibraryProviderId } from '#shared/library'
 
 export type LibraryStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error'
 
@@ -32,6 +39,15 @@ export interface LibraryPickOptions {
    * window, and the settings page paints the same value.
    */
   chooseProvider: (provider: LibraryProviderId) => Promise<LibraryProviderId>
+  /**
+   * Records the place the listener left off at.
+   *
+   * Fire-and-forget: the sheet moves on immediately, and the saved copy only has
+   * to be right by the next open. It is written on every move rather than on
+   * dismissal because a window can be taken away by quitting without any
+   * dismissal ever running.
+   */
+  rememberView: (view: LibraryView) => void
 }
 
 /** How many rows a PageDown/PageUp jump covers. */
@@ -67,12 +83,78 @@ export function useLibraryPanel(options: LibraryPickOptions) {
   let ticket = 0
   let detailTicket = 0
 
+  /**
+   * Where the sheet should reopen.
+   *
+   * Adopted from the host's saved settings rather than read from the file here:
+   * the window is a renderer, and the saved position outlives it. It only ever
+   * *seeds* a reveal — what is already on screen always wins, because reopening
+   * a sheet that was never closed must not disturb the list under it.
+   */
+  let resume: LibraryView = DEFAULT_LIBRARY_VIEW
+
   /** Rows the current view paints, whichever one that is. */
   const rows = computed<LibrarySong[]>(() => (opened.value ? opened.value.songs : songs.value))
   const cursor = computed(() => (opened.value ? detailActive.value : active.value))
 
   function bridge() {
     return import.meta.client ? window.quickplay?.library : undefined
+  }
+
+  /** The place the sheet is at now, in the shape that gets saved. */
+  function currentView(): LibraryView {
+    const row = opened.value?.row
+    const playlist = row && isLibraryProviderId(row.provider)
+      ? { provider: row.provider, id: row.id, name: row.name }
+      : null
+    return { section: shelf.value, playlist }
+  }
+
+  /**
+   * Saves the place the sheet is at now.
+   *
+   * Every move writes, not just the dismissal: the window can be taken away by
+   * quitting with no dismissal ever running, and a position remembered only on
+   * exit would then be the position from the open *before* the last one. The
+   * write itself is skipped when nothing moved, so a reveal that lands on the
+   * saved screen does not touch the file.
+   */
+  function remember(): void {
+    const next = currentView()
+    if (sameView(next, resume) && (next.playlist?.name ?? '') === (resume.playlist?.name ?? ''))
+      return
+    resume = next
+    options.rememberView(next)
+  }
+
+  /**
+   * Seeds the place to reopen at from the host's saved settings.
+   *
+   * Only ever called with a saved value, never with what is on screen: the sheet
+   * is the writer of this value, so adopting its own echo would just be the
+   * page talking to itself. What it must not do is *act* — a sheet that was only
+   * told where it left off has not been shown yet, and the next `reveal` is what
+   * takes the listener there.
+   *
+   * A playlist is restricted to the platform on screen. The platform and the
+   * view are written by different controls, so a file can name a playlist on the
+   * platform the settings page just switched away from; resuming that would
+   * paint an error card where the shelf belongs, so the shelf is kept and the
+   * playlist is dropped.
+   */
+  function adoptView(next: LibraryView): void {
+    resume = next.playlist && next.playlist.provider !== provider.value
+      ? { section: next.section, playlist: null }
+      : next
+  }
+
+  /** Whether two saved places name the same screen. */
+  function sameView(a: LibraryView, b: LibraryView): boolean {
+    if (a.section !== b.section)
+      return false
+    if (!a.playlist || !b.playlist)
+      return !a.playlist && !b.playlist
+    return a.playlist.provider === b.playlist.provider && a.playlist.id === b.playlist.id
   }
 
   function resetShelf(): void {
@@ -160,8 +242,10 @@ export function useLibraryPanel(options: LibraryPickOptions) {
   function select(section: LibrarySection): void {
     if (shelf.value === section && !inPlaylist.value)
       return
-    close()
+    // The shelf moves first so the close that follows saves the shelf that is
+    // actually about to be read, not the one being left.
     shelf.value = section
+    close()
     void load(section, 1, 'replace')
   }
 
@@ -188,7 +272,11 @@ export function useLibraryPanel(options: LibraryPickOptions) {
       return
     const previous = provider.value
     provider.value = next
-    close()
+    // A playlist belongs to one platform, so switching closes it — and the
+    // close is not saved, because the place being left is another platform's
+    // screen. The shelf is what carries over, and it is saved below.
+    close(false)
+    remember()
     try {
       const saved = await options.chooseProvider(next)
       provider.value = saved
@@ -213,28 +301,36 @@ export function useLibraryPanel(options: LibraryPickOptions) {
     if (provider.value === next)
       return
     provider.value = next
-    close()
+    // Not remembered: this path is the *settings* answer, and the view that
+    // belongs with the new platform is adopted separately by `adoptView`. Saving
+    // here would overwrite it with whatever this sheet happens to show.
+    close(false)
     if (status.value === 'idle')
       return
     void load(shelf.value, 1, 'replace')
   }
 
   /** Opens a playlist row, loading its first page of songs. */
-  async function open(row: LibraryPlaylistRow): Promise<void> {
+  async function open(row: LibraryPlaylistRow, save = true): Promise<boolean> {
     const api = bridge()
     if (!api)
-      return
+      return false
     const token = ++detailTicket
     opened.value = { row, songs: [], total: 0, hasMore: false, page: 1 }
     detailStatus.value = 'loading'
     detailActive.value = 0
+    // Saved before the page arrives: quitting mid-load must still bring the
+    // listener back here, and that is exactly the state that has no visible
+    // evidence of where they were.
+    if (save)
+      remember()
     try {
       const result = await api.playlist(row.provider, row.id, 1)
       if (token !== detailTicket || !opened.value)
-        return
+        return false
       if (!result) {
         detailStatus.value = 'error'
-        return
+        return false
       }
       opened.value = {
         // The detail carries the real name and count; the row was a placeholder
@@ -246,10 +342,16 @@ export function useLibraryPanel(options: LibraryPickOptions) {
         page: 1,
       }
       detailStatus.value = result.songs.length > 0 ? 'ready' : 'empty'
+      // The real name replaces whatever the saved view carried, so the next open
+      // paints the playlist's own title instead of a truncated shelf label.
+      if (save)
+        remember()
+      return true
     }
     catch {
       if (token === detailTicket)
         detailStatus.value = 'error'
+      return false
     }
   }
 
@@ -286,12 +388,14 @@ export function useLibraryPanel(options: LibraryPickOptions) {
   }
 
   /** Closes the open playlist and drops its ticket, so a late page is discarded. */
-  function close(): void {
+  function close(save = true): void {
     detailTicket += 1
     opened.value = null
     detailStatus.value = 'idle'
     detailActive.value = 0
     detailPaging.value = false
+    if (save)
+      remember()
   }
 
   function loadMore(): void {
@@ -321,11 +425,46 @@ export function useLibraryPanel(options: LibraryPickOptions) {
     play(song)
   }
 
-  /** Resets for a fresh reveal: back to the first shelf, list reloaded. */
+  /**
+   * Prepares a reveal: the shelf, and the playlist, the listener left off at.
+   *
+   * This is the whole point of saving the view. The sheet used to open on the
+   * first shelf every time, so a listener reading their playlists came back to
+   * "最近播放" — the content changed under them for no reason other than having
+   * closed the panel.
+   *
+   * The shelf is still re-read, which is deliberate: the recent shelf reflects
+   * plays made while the sheet was hidden, and a stale list is a different kind
+   * of wrong. What survives is *which* shelf, and the playlist opened on top of
+   * it — a playlist already on screen is left exactly as it is, pages and scroll
+   * included, because reloading it would throw away everything that was paged in.
+   */
   function reveal(): void {
-    close()
-    shelf.value = 'recent'
-    void load('recent', 1, 'replace')
+    const saved = resume
+    shelf.value = saved.section
+    void load(saved.section, 1, 'replace')
+    const playlist = saved.playlist
+    // Already guarded when adopted; repeated here because the platform can
+    // change between that adoption and this reveal.
+    if (!playlist || playlist.provider !== provider.value)
+      return
+    if (opened.value?.row.provider === playlist.provider && opened.value.row.id === playlist.id)
+      return
+    void open({ provider: playlist.provider, id: playlist.id, name: playlist.name, cover: null, owner: null, songCount: null, system: null }, false)
+      .then((restored) => {
+        if (restored) {
+          // The full name the detail reported replaces the possibly truncated one
+          // the saved view carried, so the next open paints the real title.
+          remember()
+          return
+        }
+        // A playlist that no longer reads — deleted, or the session went away —
+        // must not trap the listener behind an error card with nothing else on
+        // screen: the shelf behind it is the honest answer, and the next open
+        // starts there instead of retrying a dead id forever.
+        close(false)
+        remember()
+      })
   }
 
   /** Keyboard handling; the page installs it while the sheet is up. */
@@ -414,6 +553,7 @@ export function useLibraryPanel(options: LibraryPickOptions) {
     step,
     switchProvider,
     adoptProvider,
+    adoptView,
     open,
     openMore,
     close,

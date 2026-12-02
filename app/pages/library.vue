@@ -18,7 +18,7 @@
  *   goes through the host and waits for its answer instead of only repainting.
  */
 
-import type { LibraryProviderId, LibrarySection, LibrarySettings, LibrarySong } from '#shared/library'
+import type { LibraryProviderId, LibrarySection, LibrarySettings, LibrarySong, LibraryView } from '#shared/library'
 import { libraryShelves } from '~/utils/library-icons'
 import { useLibraryPanel } from '~/composables/useLibraryPanel'
 
@@ -37,6 +37,14 @@ const session = useLibraryPanel({
       return provider
     const saved = await api.setProvider(provider)
     return saved.provider
+  },
+  rememberView: (view: LibraryView) => {
+    const api = window.quickplay?.library
+    if (!api)
+      return
+    // Best-effort: the sheet has already moved, and a failed write only means
+    // the next open starts where the previous one did.
+    void api.setView(view).catch(() => {})
   },
 })
 
@@ -62,6 +70,7 @@ const {
   select,
   switchProvider,
   adoptProvider,
+  adoptView,
   open,
   openMore,
   close,
@@ -144,6 +153,19 @@ const subhead = computed(() => {
 const detailSongs = computed(() => opened.value?.songs ?? [])
 
 /**
+ * Whether a settings answer has been applied yet.
+ *
+ * The reveal must not run before the saved view has arrived, or the sheet would
+ * open on the first shelf and then be corrected a moment later — the exact jump
+ * this remembers to avoid. The window's ready handshake is sent at mount, so a
+ * show can reach the page first; the reveal is then held until the answer lands
+ * and replayed once, from the saved place.
+ */
+let seeded = false
+/** A show that arrived before the settings answer. */
+let pendingReveal = false
+
+/**
  * Applies a saved setting.
  *
  * The provider is adopted unconditionally — the chip must name the platform the
@@ -152,10 +174,24 @@ const detailSongs = computed(() => opened.value?.songs ?? [])
  * later change is live: the settings page can switch the platform while this
  * sheet stays mounted behind it, and the rows on screen then belong to the
  * platform that just went away.
+ *
+ * The saved view is handled differently: only the first answer seeds the place
+ * to resume at. This sheet is the only writer of that value afterwards, so a
+ * later broadcast carries a copy of something it already knows — or, with a
+ * write still in flight, a slightly older one — and adopting either could send
+ * the next open somewhere the listener has already left.
  */
 function onState(incoming: LibrarySettings): void {
   side.value = incoming.side
   adoptProvider(incoming.provider)
+  // Only the first answer seeds the place to resume at; see the note above.
+  if (!seeded)
+    adoptView(incoming.view)
+  seeded = true
+  if (pendingReveal) {
+    pendingReveal = false
+    reveal()
+  }
 }
 
 /**
@@ -179,6 +215,10 @@ const offShown = bridge?.onShown(() => {
   // A menu left open under a hidden window would be waiting for a click that
   // went to whatever the listener opened the sheet over.
   platformSwitch.value?.close()
+  if (!seeded) {
+    pendingReveal = true
+    return
+  }
   reveal()
 })
 const offHidden = bridge?.onHidden(() => {

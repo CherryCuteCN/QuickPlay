@@ -130,16 +130,45 @@ export interface LibraryPlaylistDetail {
 }
 
 /**
+ * The place the sheet was last left at.
+ *
+ * Two levels, because the sheet has two: a shelf on the rail, and — when a
+ * playlist was opened on top of it — the playlist, which is also the answer to
+ * "which shelf was I browsing" (its `section`).
+ *
+ * `playlist` is null while browsing shelves. It is deliberately not a page
+ * number: reopening a long playlist at the row you stopped on means re-asking
+ * for every page before it, so an open playlist is resumed from its first page
+ * with the shelf it belongs to already selected.
+ */
+export interface LibraryView {
+  section: LibrarySection
+  /**
+   * The open playlist's provider, id, and last known name, null while browsing
+   * shelves. The name is a label only: a resumed sheet has a title to paint
+   * before the first page arrives, and a truncated or empty one is corrected by
+   * the detail the moment it lands.
+   */
+  playlist: { provider: LibraryProviderId, id: string, name: string } | null
+}
+
+/** Which shelf a fresh sheet opens on. */
+export const DEFAULT_LIBRARY_VIEW: LibraryView = { section: 'recent', playlist: null }
+
+/**
  * What the settings page reads and writes.
  *
- * The edge is a window property; the provider is a content property: it says
- * which platform the shelves are read from, and it is saved for the same reason
- * — a listener who only ever uses one platform should not have to re-pick it on
- * every open.
+ * The edge is a window property; the provider and the view are content
+ * properties: they say which platform the shelves are read from and where the
+ * listener left off, and both are saved for the same reason — a list that
+ * rearranges itself on every open is noise, not a feature. A listener who only
+ * ever uses one platform should not have to re-pick it, and one who was reading
+ * a playlist should not be dropped back at the top of the rail.
  */
 export interface LibrarySettings {
   side: LibrarySide
   provider: LibraryProviderId
+  view: LibraryView
 }
 
 /**
@@ -149,12 +178,33 @@ export interface LibrarySettings {
  * listener reading a list usually has their app content on the left. The first
  * platform, because it is the only one the catalog ships.
  */
-export const DEFAULT_LIBRARY_SETTINGS: LibrarySettings = { side: 'right', provider: 'qqmusic' }
+export const DEFAULT_LIBRARY_SETTINGS: LibrarySettings = {
+  side: 'right',
+  provider: 'qqmusic',
+  view: DEFAULT_LIBRARY_VIEW,
+}
+
+/**
+ * The view an unreadable or partial record still describes.
+ *
+ * A playlist whose section is missing (a file written before the view was
+ * saved) is dropped rather than guessed at: the resumed screen would otherwise
+ * be a playlist with no rail behind it, and Back would have nowhere to go.
+ */
+export function libraryView(value: unknown): LibraryView {
+  const body = value && typeof value === 'object' ? value as Record<string, unknown> : null
+  const section = isLibrarySection(body?.section) ? body.section : DEFAULT_LIBRARY_VIEW.section
+  const raw = body?.playlist && typeof body.playlist === 'object' ? body.playlist as Record<string, unknown> : null
+  if (!isLibrarySection(body?.section) || !isLibraryProviderId(raw?.provider) || typeof raw?.id !== 'string' || !LIBRARY_ID_PATTERN.test(raw.id))
+    return { section, playlist: null }
+  const name = typeof raw.name === 'string' ? raw.name.slice(0, 256) : ''
+  return { section, playlist: { provider: raw.provider, id: raw.id, name } }
+}
 
 /**
  * The settings an unreadable or partial stored file still describes.
  *
- * The two fields are settled independently: a file written before the platform
+ * The fields are settled independently: a file written before the platform
  * field existed still names a valid edge, and losing the saved edge because one
  * field is stale would move the window for no reason. Anything unrecognised
  * falls back to its own default rather than discarding the whole record.
@@ -164,6 +214,7 @@ export function librarySettings(value: unknown): LibrarySettings {
   return {
     side: isLibrarySide(body?.side) ? body.side : DEFAULT_LIBRARY_SETTINGS.side,
     provider: isLibraryProviderId(body?.provider) ? body.provider : DEFAULT_LIBRARY_SETTINGS.provider,
+    view: libraryView(body?.view),
   }
 }
 

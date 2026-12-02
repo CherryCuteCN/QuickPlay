@@ -31,7 +31,11 @@ export function readLibrarySettings(): LibrarySettings {
 
 export function writeLibrarySettings(settings: LibrarySettings): void {
   try {
-    writeFileSync(settingsPath(), JSON.stringify({ side: settings.side, provider: settings.provider }))
+    writeFileSync(settingsPath(), JSON.stringify({
+      side: settings.side,
+      provider: settings.provider,
+      view: settings.view,
+    }))
   }
   catch {
     // The in-memory setting still applies for this session.
