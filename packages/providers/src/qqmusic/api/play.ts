@@ -25,7 +25,15 @@ import {
   type QQMusicPlayQuality,
 } from '../types'
 import { asArray, asNumber, asObject, asString, createGuid } from '../util'
-import type { QualityOffer } from '../../music/quality'
+import {
+  AUTO_QUALITY,
+  autoOffer,
+  planAudioQuality,
+  reachableOffers,
+  type AudioQuality,
+  type QualityOffer,
+  type QualityRequest,
+} from '../../music/quality'
 
 /** One filename the vkey call asks for, paired with the tier it stands for. */
 interface VkeyRequest {
@@ -349,6 +357,15 @@ export function mergeDeclaredSizes(
  *   user-info payload reports in a shape we do not recognise, and blocking a
  *   tier the platform would have served is worse than a badge being wrong.
  *
+ * A declared size of 0 outranks a signed url, and that ordering is the whole
+ * point of this function: the vkey answers what the *plan* may stream, not what
+ * the master actually holds, so it happily signs the tape master for a track
+ * whose file table reports none. Trusting the signature there started playback
+ * on a dead url and made the engine walk the ladder afterwards — which cost the
+ * opening seconds of the song. `available` is the track's own ceiling, so the
+ * intersection below is "the best file this song has that this account can hear",
+ * decided before anything is attached.
+ *
  * `membership` on each offer is the platform's own gate, so a locked row can
  * say *which* plan it needs instead of just being greyed out.
  */
@@ -360,25 +377,85 @@ export function qualityOffers(
     const option = options.find(entry => entry.quality === tier.id)
     const size = sizes?.[tier.id] ?? null
     const served = typeof option?.url === 'string' && option.url.length > 0
-    // The file table is the authority on what the master carries: a tier it
-    // reports as 0 is one this track has no file for. The vkey probe alone can
-    // never prove absence — it only proves the account may not stream — so
-    // `served` always wins. `size === null` is "nobody told us", which is
-    // deliberately *not* treated as absence.
-    //
-    // A signed url that turns out to have no file behind it is handled where the
-    // failure actually shows up: the player walks down the ladder when a rung
-    // refuses to play (see `recover` in the engine).
+    // Three states, three meanings: a positive number is the master's file, `0`
+    // is the platform saying this master has none, and `null` is "nobody told
+    // us" — which must never be read as absence. A signed url is evidence of
+    // entitlement only, so it can vouch for an unreported tier but never
+    // overrule a reported zero.
     const listed = size !== null && size > 0
+    const carried = listed || (served && size === null)
     return {
       ...tier,
-      available: served || listed,
-      reachable: served,
+      available: carried,
+      // Playable means both halves line up: the file exists and the account may
+      // stream it. A row that fails either is a lock, not a choice.
+      reachable: served && carried,
       // Kept three-state so a picker can say "unknown" instead of claiming the
       // song has no such master when the platform simply never answered.
       declaredBytes: size,
     }
   })
+}
+
+/** The one rung a request resolves to, with the url that plays it. */
+export interface ChosenStream {
+  /** Rung the request resolved to: the ceiling for `auto`, else the request. */
+  target: AudioQuality
+  /** The tier this stream comes from. */
+  offer: QualityOffer
+  /** The signed url for it. */
+  url: string
+}
+
+/**
+ * Picks the single rung to play for a request, before anything is attached.
+ *
+ * `offers` already holds both answers — which tiers the master carries and which
+ * ones the probe signed for this account — so the reachable list *is* "the best
+ * file of this song that this listener can hear", best first. `auto` takes the
+ * top of it (skipping the spatial mix, which is a different mix rather than a
+ * better file); an explicit pick starts at its own rung and walks outward, so a
+ * request the plan cannot meet still plays the best rung it can.
+ *
+ * Resolving to a concrete rung here is what keeps playback from starting on a
+ * tier that turns out to have no file. The engine's descent stays as the safety
+ * net for a file table that lies, but it is no longer the normal path — which is
+ * what used to eat the opening of a track while the ladder walked down.
+ *
+ * Null when this track has nothing playable at all.
+ */
+export function chooseStream(
+  offers: readonly QualityOffer[],
+  options: readonly QQMusicPlayOption[],
+  requested: QualityRequest,
+): ChosenStream | null {
+  const reachable = reachableOffers(offers)
+  if (reachable.length === 0)
+    return null
+
+  // `auto` follows the platform's own ceiling, and that ceiling is stereo: a
+  // spatial render is a different mix, not a better file, and following the
+  // platform must never silently switch a listener into surround. A track whose
+  // only file is the spatial mix has nothing `auto` may play.
+  const target: AudioQuality | null = requested === AUTO_QUALITY
+    ? (autoOffer(offers)?.quality ?? null)
+    : requested
+  if (!target)
+    return null
+
+  const playable = new Set(reachable.map(offer => offer.quality))
+  for (const rung of planAudioQuality(target, [...playable])) {
+    // One rung maps onto exactly one native tier now, so the offer's own id is
+    // the filename to play — no second lookup that could disagree with the menu.
+    const offer = reachable.find(entry => entry.quality === rung)
+    if (!offer)
+      continue
+    const option = options.find(entry => entry.quality === offer.id)
+    if (!option?.url)
+      continue
+    return { target, offer, url: option.url }
+  }
+  return null
 }
 
 export { QUALITY_FILE_FORMAT }

@@ -17,11 +17,10 @@
 
 import {
   audioQualities,
-  autoOffer,
+  chooseStream,
   compareAudioQuality,
   DEFAULT_QUALITY_REQUEST,
   normalizeAudioQuality,
-  planAudioQuality,
   qualityShortfall,
   QQMusicClient,
   mergeDeclaredSizes,
@@ -138,10 +137,17 @@ export async function resolveQualities(songId: string): Promise<QQMusicQualityMe
 /**
  * Resolves a stream for `songId` at `quality`.
  *
- * The plan walks from the requested rung outward, so the result is always
- * playable when the song is playable at all, and `delivered` says which rung
- * that was. `auto` asks for the track's own best stereo tier, which is why a
- * catalogue without masters plays at its ceiling without reporting a downgrade.
+ * The rung is decided once, from the track's own menu: the highest file its
+ * master carries that this account can stream, or — for an explicit pick — the
+ * request walked outward to the nearest rung that exists. `delivered` says where
+ * that landed, and `target` says where the request pointed, so a request the
+ * plan could not meet still reports honestly. `auto` asks for the track's own
+ * best stereo tier, which is why a catalogue without masters plays at its
+ * ceiling without reporting a downgrade.
+ *
+ * Deciding up front matters as much as deciding correctly: the engine used to
+ * start on the top rung and walk down when it failed, and those failed attempts
+ * cost the opening seconds of the song.
  */
 export async function resolvePlayback(
   songId: string,
@@ -154,48 +160,32 @@ export async function resolvePlayback(
   if (!probed)
     return null
 
-  const reachable = reachableOffers(probed.offers)
-  const playable = new Set(reachable.map(offer => offer.quality))
-  if (playable.size === 0)
+  // The whole decision happens here, once: the best file this song's master
+  // carries that this account can stream, best first. The engine no longer has
+  // to discover a dead tier by failing on it — that walk started playback on a
+  // url with no file behind it and lost the opening seconds of the song.
+  const chosen = chooseStream(probed.offers, probed.options, requested)
+  if (!chosen)
     return null
 
-  // `auto` targets this track's ceiling; an explicit pick is taken at its word
-  // and reported honestly if it could not be met.
-  const target: AudioQuality = requested === 'auto'
-    ? (autoOffer(probed.offers)?.quality ?? reachable[0]!.quality)
-    : requested
-
   // Best first, which is how the snapshot badge and a settings screen read it.
+  const playable = new Set(reachableOffers(probed.offers).map(offer => offer.quality))
   const available = audioQualities.filter(rung => playable.has(rung)).reverse()
-  const attempts = planAudioQuality(target, [...playable])
-
-  for (const rung of attempts) {
-    // Each rung now maps onto exactly one native tier (SQ, Hi-Res, the master
-    // and the spatial mix are separate rungs), so the offer's own id is the
-    // filename to play — no second lookup that could disagree.
-    const offer = reachable.find(entry => entry.quality === rung)
-    if (!offer)
-      continue
-    const option = probed.options.find(entry => entry.quality === offer.id)
-    if (!option?.url)
-      continue
-    return {
-      url: option.url,
-      requested,
-      target,
-      delivered: rung,
-      shortfall: qualityShortfall(target, rung, probed.offers),
-      deliveredTierId: offer.id,
-      bitrateKbps: offer.bitrateKbps,
-      format: offer.format,
-      sampleRateHz: offer.sampleRateHz ?? null,
-      bitDepth: offer.bitDepth ?? null,
-      available,
-      tiers: tierInfos(probed.offers),
-      artwork: probed.artwork,
-    }
+  return {
+    url: chosen.url,
+    requested,
+    target: chosen.target,
+    delivered: chosen.offer.quality,
+    shortfall: qualityShortfall(requested, chosen.offer.quality, probed.offers),
+    deliveredTierId: chosen.offer.id,
+    bitrateKbps: chosen.offer.bitrateKbps,
+    format: chosen.offer.format,
+    sampleRateHz: chosen.offer.sampleRateHz ?? null,
+    bitDepth: chosen.offer.bitDepth ?? null,
+    available,
+    tiers: tierInfos(probed.offers),
+    artwork: probed.artwork,
   }
-  return null
 }
 
 /** Accepts a canonical rung or `auto`; anything else falls back to the default. */

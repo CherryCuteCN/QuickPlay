@@ -87,8 +87,11 @@ function source(
 describe('following the platform', () => {
   it('plays a catalogue ceiling of Hi-Res without reporting a downgrade', async () => {
     // The song has Hi-Res and SQ but no tape master, and the account can stream
-    // everything it has. This must land on Hi-Res and say nothing about a
-    // missing master.
+    // everything it has. The probe even signs the master tier for such an
+    // account — vkey answers entitlement, not the file table — so this must
+    // still land on Hi-Res: the declared size of 0 is the platform saying the
+    // master carries no such file, and starting playback on it anyway is what
+    // cost the opening seconds of the track while the ladder walked down.
     const play = source(new Set(['AI00', 'Q000', 'RS01', 'F000', 'M800', 'M500', 'C400']), {
       size_hires: 60_000_000,
       size_flac: 30_000_000,
@@ -99,9 +102,25 @@ describe('following the platform', () => {
     const result = await play('songmid', 'auto')
 
     expect(result?.quality).toBe('auto')
+    expect(result?.target).toBe('hires')
+    expect(result?.delivered).toBe('hires')
+    expect(result?.deliveredTierId).toBe('hires')
+    expect(result?.shortfall).toBeNull()
+  })
+
+  it('takes the tape master when the file table reports one', async () => {
+    // The same full account on a track that really does have a master: the
+    // ceiling is the master, and nothing is given up to reach it.
+    const play = source(new Set(['AI00', 'RS01', 'F000', 'M800', 'M500', 'C400']), {
+      size_hires: 60_000_000,
+      size_flac: 30_000_000,
+      size_new: [90_000_000],
+    }).play
+
+    const result = await play('songmid', 'auto')
+
     expect(result?.target).toBe('master')
     expect(result?.delivered).toBe('master')
-    expect(result?.shortfall).toBeNull()
   })
 
   it('lands on the best tier a masterless song has', async () => {

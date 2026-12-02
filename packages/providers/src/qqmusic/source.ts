@@ -30,18 +30,14 @@ import type {
   Suggestions,
 } from '../music/model'
 import {
-  audioQualities,
-  autoOffer,
   DEFAULT_QUALITY_REQUEST,
-  planAudioQuality,
   qualityShortfall,
   reachableOffers,
-  type AudioQuality,
 } from '../music/quality'
 import { DEFAULT_MEMBERSHIP } from '../music/membership'
 import { FREE_SUBSCRIPTION, type AccountStatus } from '../music/account'
 import type { MusicSource } from '../music/source'
-import { mergeDeclaredSizes, qualityOffers } from './api/play'
+import { chooseStream, mergeDeclaredSizes, qualityOffers } from './api/play'
 import { getLibraryPlaylists, getLikedPage, type QQMusicLibraryPlaylist } from './api/library'
 import type { QQMusicClient } from './client'
 import type {
@@ -252,56 +248,36 @@ async function qualities(client: QQMusicClient, id: string): Promise<QualityOffe
   }
 }
 
-async function play(client: QQMusicClient, id: string, quality: PlayQuality = DEFAULT_QUALITY_REQUEST): Promise<Playback | null> {  const [detail, file] = await Promise.all([
+async function play(client: QQMusicClient, id: string, quality: PlayQuality = DEFAULT_QUALITY_REQUEST): Promise<Playback | null> {
+  const [detail, file] = await Promise.all([
     client.getSongInfo(id).catch(() => null),
     client.getTrackFile(id).catch(() => null),
   ])
   const options = await client.getPlayOptions(id, detail?.mediaMid ?? file?.mediaMid ?? undefined)
   const offers = qualityOffers(options, mergeDeclaredSizes(sizesOf(detail), file?.sizes))
-  const reachable = reachableOffers(offers)
-  const playable = new Set(reachable.map(offer => offer.quality))
-  if (playable.size === 0) return null
-
-  // What to ask for: an explicit rung, or — for `auto` — this track's own best
-  // stereo ceiling. Following the platform is the default because most songs
-  // have no tape master, and a fixed rung would report every one of them as a
-  // downgrade the listener cannot act on.
-  const requested: AudioQuality = quality === 'auto'
-    ? (autoOffer(offers)?.quality ?? reachable[0]!.quality)
-    : quality
-
-  // Walk the ladder from the requested rung outward: a free account asking for
-  // lossless lands on high/standard, a low request on a lossless-only master
-  // still gets audio, and the answer reports what was actually served.
-  const available = audioQualities.filter(rung => playable.has(rung))
-  const attempts = planAudioQuality(requested, available)
-  for (const rung of attempts) {
-    // Each rung maps onto exactly one native tier now, so the offer's own id is
-    // the filename to play — SQ, Hi-Res, the master and the spatial mix each
-    // have their own, and a second lookup could disagree with the menu.
-    const offer = reachable.find(entry => entry.quality === rung)
-    if (!offer) continue
-    const option = options.find(entry => entry.quality === offer.id)
-    if (!option?.url) continue
-    return {
-      provider: PROVIDER,
-      songId: id,
-      url: option.url,
-      // `quality` echoes the request as asked (`auto` included); `target` is the
-      // rung it resolved to, which is what a shortfall message must name.
-      quality,
-      target: requested,
-      delivered: rung,
-      shortfall: qualityShortfall(requested, rung, offers),
-      deliveredTierId: offer.id,
-      bitrateKbps: offer.bitrateKbps,
-      format: offer.format,
-      // Best first, which is the order the probe returned.
-      available: reachable.map(entry => entry.quality),
-      tiers: offers,
-    }
+  // One decision, made before anything is attached: the best file this song has
+  // that this account can stream. Walking the ladder here instead started
+  // playback on a signed-but-absent tier and cost the opening of the track.
+  const chosen = chooseStream(offers, options, quality)
+  if (!chosen)
+    return null
+  return {
+    provider: PROVIDER,
+    songId: id,
+    url: chosen.url,
+    // `quality` echoes the request as asked (`auto` included); `target` is the
+    // rung it resolved to, which is what a shortfall message must name.
+    quality,
+    target: chosen.target,
+    delivered: chosen.offer.quality,
+    shortfall: qualityShortfall(quality, chosen.offer.quality, offers),
+    deliveredTierId: chosen.offer.id,
+    bitrateKbps: chosen.offer.bitrateKbps,
+    format: chosen.offer.format,
+    // Best first, which is the order the probe returned.
+    available: reachableOffers(offers).map(offer => offer.quality),
+    tiers: offers,
   }
-  return null
 }
 
 function sizesOf(detail: QQMusicSong | null): Record<string, number | null> | undefined {

@@ -14,7 +14,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { qualityOffers } from '../../../packages/providers/src/qqmusic/api/play'
+import { chooseStream, qualityOffers } from '../../../packages/providers/src/qqmusic/api/play'
 import { QUALITY_ORDER, QUALITY_TIERS, type QQMusicPlayOption, type QQMusicPlayQuality } from '../../../packages/providers/src/qqmusic/types/play'
 import {
   bestOffer,
@@ -67,6 +67,34 @@ describe('qualityOffers', () => {
     expect(offers.find(offer => offer.id === 'flac')?.reachable).toBe(false)
   })
 
+  it('never treats a signed url as proof the master carries the tier', () => {
+    // vkey answers entitlement, not the file table: on a super-member account it
+    // signs the tape master for a song that has none. Believing it started
+    // playback on a url with no file behind it — the reason the opening seconds
+    // of a track went missing while the engine walked the ladder down.
+    const offers = qualityOffers(options(['master', 'hires', 'flac', '128']), {
+      master: 0,
+      hires: 60_000_000,
+    })
+    const master = offers.find(offer => offer.id === 'master')
+
+    expect(master?.declaredBytes).toBe(0)
+    expect(master?.available).toBe(false)
+    expect(master?.reachable).toBe(false)
+    // The Hi-Res above it is real, so the ceiling for this song is Hi-Res.
+    expect(bestOffer(offers)?.id).toBe('hires')
+  })
+
+  it('lets a signature vouch for a tier the table never mentioned', () => {
+    // Silence is not absence: with no declared size the probe is the only
+    // evidence, and hiding the tier would lock a song that plays fine.
+    const offers = qualityOffers(options(['hires']), { flac: 30_000_000 })
+    const hires = offers.find(offer => offer.id === 'hires')
+
+    expect(hires?.declaredBytes).toBeNull()
+    expect(hires?.reachable).toBe(true)
+  })
+
   it('keeps a refused tier available when the master declares a size', () => {
     // The track has an SQ master; the account just cannot stream it. That is a
     // locked row with a "needs VIP" badge, not a missing tier.
@@ -109,5 +137,54 @@ describe('menu helpers', () => {
 
   it('falls back to the default level when nothing is reachable', () => {
     expect(preferredOfferQuality(qualityOffers(options([])))).toBe('standard')
+  })
+})
+
+describe('chooseStream', () => {
+  /** The probe rows, best first, as `getPlayOptions` returns them. */
+  const probed = options(['master', 'hires', 'flac', '320', '128', 'm4a'])
+    .map(entry => ({ ...entry }))
+
+  it('picks the highest file the song has that the account can hear', () => {
+    // The whole fix in one assertion: the decision is made before anything is
+    // attached, from the intersection of "the master carries it" and "the plan
+    // may stream it" — never by starting high and failing downwards.
+    const offers = qualityOffers(probed, { master: 0, hires: 60_000_000, flac: 30_000_000 })
+    const chosen = chooseStream(offers, probed, 'auto')
+
+    expect(chosen?.target).toBe('hires')
+    expect(chosen?.offer.id).toBe('hires')
+    expect(chosen?.url).toBe('https://a.tc.qq.com/hires')
+  })
+
+  it('lands on the top of a masterless song without descending first', () => {
+    const offers = qualityOffers(probed, { master: 0, hires: 0, flac: 0 })
+    const chosen = chooseStream(offers, probed, 'auto')
+
+    expect(chosen?.target).toBe('high')
+    expect(chosen?.offer.id).toBe('320')
+  })
+
+  it('takes an explicit pick at its word and walks down from there', () => {
+    const offers = qualityOffers(probed, { flac: 0 })
+    const chosen = chooseStream(offers, probed, 'lossless')
+
+    // SQ is not on this master, so the request resolves to the rung below it —
+    // and `target` still names what was asked for, so the badge stays honest.
+    expect(chosen?.target).toBe('lossless')
+    expect(chosen?.offer.id).toBe('320')
+  })
+
+  it('reports the request itself when it can be met', () => {
+    const offers = qualityOffers(probed, { flac: 30_000_000 })
+    const chosen = chooseStream(offers, probed, 'lossless')
+
+    expect(chosen?.target).toBe('lossless')
+    expect(chosen?.offer.id).toBe('flac')
+  })
+
+  it('returns nothing when the song has no playable file at all', () => {
+    const offers = qualityOffers(options([]), { master: 0 })
+    expect(chooseStream(offers, options([]), 'auto')).toBeNull()
   })
 })
