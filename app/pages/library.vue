@@ -87,6 +87,32 @@ const side = ref<LibrarySettings['side']>('right')
 const platformSwitch = ref<{ close: () => boolean } | null>(null)
 
 /**
+ * Takes focus back off any control the sheet is holding unasked.
+ *
+ * No control here is meant to keep the keyboard: Tab steps the shelves and Enter
+ * plays the row under the cursor, both captured on the window, and every tab and
+ * row prevents its own mousedown so a press cannot leave focus behind either. The
+ * one way focus can still land is the browser's own placement — the sheet is
+ * presented without taking the keyboard (`showInactive`), so the press that makes
+ * the window key also gives focus to the first control in the document, the
+ * platform chip in the header. The chip then draws its `:focus-visible` ring, and
+ * because every later press on a shelf is answered by a tab whose default was
+ * prevented, nothing ever takes the focus back: a switch nobody touched kept a
+ * selection ring beside whichever shelf was actually being read.
+ *
+ * Declining the focus as it arrives clears the ring before the frame paints and
+ * costs the keys nothing, since they never needed an owner. `focusin` bubbles, so
+ * one listener on the sheet covers every control inside it, whichever route the
+ * focus took — the window becoming key, or a click on one of the few controls that
+ * does not prevent its own mousedown.
+ */
+function dropControlFocus(event: FocusEvent): void {
+  const focused = event.target
+  if (focused instanceof HTMLElement)
+    focused.blur()
+}
+
+/**
  * Hands the pick to the capsule.
  *
  * A row is already the flat shape the capsule wants, so nothing is reshaped
@@ -246,7 +272,11 @@ onScopeDispose(() => {
 </script>
 
 <template>
-  <article class="qp-lib-sheet" :data-side="side">
+  <article
+    class="qp-lib-sheet"
+    :data-side="side"
+    @focusin="dropControlFocus"
+  >
     <header class="qp-lib-head">
       <div class="qp-lib-head-copy">
         <button
