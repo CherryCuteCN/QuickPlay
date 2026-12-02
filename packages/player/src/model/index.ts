@@ -5,7 +5,8 @@
  * types safe to import from any layer (including the renderer's own state).
  */
 
-export type { PlayerListener, PlayerSnapshot, PlayerStatus, PlayerTrack } from './state'
+export type { BufferedRange, PlayerListener, PlayerSnapshot, PlayerStatus, PlayerTrack } from './state'
+export { bufferedAhead, isBufferedAt, readBuffered, sameBuffered } from './buffered'
 export {
   createQualityPreference,
   deliveredLabel,

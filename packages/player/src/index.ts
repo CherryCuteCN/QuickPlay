@@ -13,11 +13,13 @@
  * know which layer a symbol lives in.
  */
 
-export { createPlayer, createQueue, normalizeMediaUrl, openStream } from './engine'
+export { createPlayer, createQueue, createPrefetcher, normalizeMediaUrl, openStream } from './engine'
 export type {
   Player,
   PlayerOptions,
   PlayerQueue,
+  Prefetcher,
+  PrefetchOptions,
   QueueOptions,
   ResolvedStream,
   StreamHandle,
@@ -26,22 +28,26 @@ export type {
 
 export {
   artworkUrl,
+  bufferedAhead,
   clampVolume,
   createQualityPreference,
   createRepeatPreference,
   createVolumePreference,
   deliveredLabel,
+  isBufferedAt,
   isRepeatMode,
   nextQuality,
   nextRepeatMode,
   preferredQuality,
   QUALITY_STORAGE_KEY,
   qualityLabel,
+  readBuffered,
   readSavedQuality,
   readSavedRepeat,
   readSavedVolume,
   REPEAT_CYCLE,
   REPEAT_STORAGE_KEY,
+  sameBuffered,
   selectableQualities,
   tierOfQuality,
   toAudioQuality,
@@ -51,6 +57,7 @@ export {
   volumeTier,
 } from './model'
 export type {
+  BufferedRange,
   PlayerListener,
   PlayerSnapshot,
   PlayerStatus,

@@ -269,6 +269,7 @@
     "progress": "Playback position",
     "highlight": "Chorus starts here",
     "loading": "Loading",
+    "buffering": "Buffering",
     "failed": "Can't play this",
     "empty": "Nothing playing",
     "hint": "Pick a song in search",

@@ -49,6 +49,8 @@ const {
   duration,
   position,
   playing,
+  buffering,
+  bufferedSegments,
   failure,
   cover,
   coverFailed,
@@ -320,6 +322,8 @@ onScopeDispose(() => {
 
       <CapsuleSeek
         :ratio="seek.ratio.value"
+        :buffered="bufferedSegments"
+        :buffering="buffering"
         :scrubbing="seek.scrubbing.value"
         :hook-ratio="hookRatio"
         :previewing="seek.previewing.value"

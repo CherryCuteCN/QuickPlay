@@ -32,7 +32,22 @@ export interface PlayerTrack {
   artwork: string | null
 }
 
-export type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error'
+/**
+ * What the engine is doing.
+ *
+ * `buffering` is deliberately separate from `loading`: loading is the engine
+ * resolving a url and attaching it, while buffering is a stream that already
+ * started and ran dry. The two need different copy ("loading" versus "buffering")
+ * and different recovery — a stalled stream is timed out and re-signed, which
+ * would be wrong while nothing has attached yet.
+ */
+export type PlayerStatus = 'idle' | 'loading' | 'buffering' | 'playing' | 'paused' | 'ended' | 'error'
+
+/** One stretch of a track the element has downloaded, in seconds from its start. */
+export interface BufferedRange {
+  start: number
+  end: number
+}
 
 export interface PlayerSnapshot {
   status: PlayerStatus
@@ -42,6 +57,15 @@ export interface PlayerSnapshot {
   position: number
   /** Duration in seconds, 0 while unknown. */
   duration: number
+  /**
+   * Ranges already downloaded, in track seconds, ascending.
+   *
+   * Usually one range from the start to somewhere ahead of the playhead; a seek
+   * into unbuffered territory adds another, which is why this is a list and not
+   * a single number. Empty while nothing is attached, or when the host's audio
+   * element does not model buffering.
+   */
+  buffered: readonly BufferedRange[]
   /** 0..1. */
   volume: number
   muted: boolean

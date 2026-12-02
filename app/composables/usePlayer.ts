@@ -369,6 +369,7 @@ function idleSnapshot(): PlayerSnapshot {
     track: null,
     position: 0,
     duration: 0,
+    buffered: [],
     volume: level.volume,
     muted: level.muted,
     activeId: null,

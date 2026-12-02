@@ -12,6 +12,16 @@
 const props = defineProps<{
   /** What is playing, 0..1. */
   ratio: number
+  /**
+   * The downloaded part of the track, as `{ start, width }` fractions of 0..1.
+   *
+   * A list rather than one value because a seek into unbuffered track leaves a
+   * second stretch: the bar has to show both the stretch behind the playhead and
+   * the one ahead of it, with the hole between them visible.
+   */
+  buffered: readonly { start: number, width: number }[]
+  /** The stream is waiting on bytes; the buffered edge gets a pulse. */
+  buffering: boolean
   scrubbing: boolean
   /** Where the chorus starts, or null when the platform declares none. */
   hookRatio: number | null
@@ -105,7 +115,7 @@ function onEnd(event: PointerEvent): void {
   <div
     ref="rail"
     class="qp-capsule-seek"
-    :class="scrubbing ? 'is-scrubbing' : ''"
+    :class="[scrubbing ? 'is-scrubbing' : '', buffering ? 'is-buffering' : '']"
     role="slider"
     :aria-label="t('player.progress')"
     :aria-valuemin="0"
@@ -124,6 +134,15 @@ function onEnd(event: PointerEvent): void {
     @keydown.right.prevent="emit('nudge', 5)"
   >
     <span class="qp-capsule-track" aria-hidden="true">
+      <!-- Downloaded but not yet played. Drawn under the fill so the two never
+           compete: the fill names the playhead, this names how much runway is
+           left, and the gap between them is exactly what "buffering" means. -->
+      <span
+        v-for="(segment, index) in buffered"
+        :key="index"
+        class="qp-capsule-buffered"
+        :style="{ left: `${segment.start * 100}%`, width: `${segment.width * 100}%` }"
+      />
       <span class="qp-capsule-fill" :style="{ transform: `scaleX(${ratio})` }" />
     </span>
     <!-- The chorus start: one dot on the bar, which is the whole feature. A circle

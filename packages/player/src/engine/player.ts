@@ -24,13 +24,15 @@ import {
   type RepeatMode,
   type RepeatPreference,
 } from '../model/repeat'
-import type { PlayerListener, PlayerSnapshot, PlayerStatus, PlayerTrack } from '../model/state'
+import type { BufferedRange, PlayerListener, PlayerSnapshot, PlayerStatus, PlayerTrack } from '../model/state'
+import { bufferedAhead, readBuffered, sameBuffered } from '../model/buffered'
 import {
   createVolumePreference,
   type VolumePreference,
   type VolumeState,
 } from '../model/volume'
 import type { AudioElementLike } from '../platform/audio'
+import { HAVE_FUTURE_DATA } from '../platform/audio'
 import {
   createMediaSession,
   type MediaSession,
@@ -38,6 +40,7 @@ import {
   type SystemMediaStatus,
 } from '../platform/session'
 import { createQueue, type PlayerQueue, type QueueOptions } from './queue'
+import { createPrefetcher, type Prefetcher } from './prefetch'
 import { openStream, type StreamHandle } from './stream'
 
 /** A resolved stream plus what the provider actually served. */
@@ -112,6 +115,22 @@ export interface PlayerOptions extends Omit<QueueOptions, 'repeat'> {
    * The renderer passes `window.quickplay.media`; omit it on other platforms.
    */
   systemMedia?: SystemMediaBridge
+  /**
+   * Warm the next queue entry while the current one plays. On by default.
+   *
+   * Costs one background download of the following track and saves the
+   * resolve-plus-first-byte gap on auto-advance, which is the one moment a
+   * player feels its own plumbing.
+   */
+  prefetch?: boolean
+  /**
+   * How long a stalled stream may sit waiting before the engine re-signs it.
+   *
+   * A stream that already started and then ran dry is usually an expired or
+   * throttled url; waiting forever leaves the pill on "buffering" with no way
+   * out. Milliseconds, `0` disables the watchdog.
+   */
+  stallTimeoutMs?: number
 }
 
 export interface Player {
@@ -133,6 +152,13 @@ export interface Player {
   previous(): Promise<void>
   /** Jumps to a position in seconds, clamped to the known duration. */
   seek(position: number): void
+  /**
+   * Ranges of the current track already downloaded, in seconds.
+   *
+   * Mirrors `getSnapshot().buffered`; provided as a call for surfaces that want
+   * the value once (a bar measuring itself) without subscribing.
+   */
+  getBuffered(): readonly BufferedRange[]
   /** Sets the stream gain, 0..1. Persists and notifies other surfaces. */
   setVolume(volume: number): void
   setMuted(muted: boolean): void
@@ -210,6 +236,21 @@ const MAX_DESCENTS = 6
  * would exhaust the budget for the rest of the session.
  */
 const RETRY_COOLDOWN_MS = 10_000
+/**
+ * How long a stream that already started may stay dry before it is re-signed.
+ *
+ * Long enough that a slow mobile link is not punished for one stalled range,
+ * short enough that a dead url does not leave the pill spinning forever.
+ */
+const DEFAULT_STALL_TIMEOUT_MS = 15_000
+/**
+ * How much downloaded runway makes a `waiting` event not a stall.
+ *
+ * A seek inside already-buffered track still makes some hosts report `waiting`
+ * for one frame; a second of runway behind the playhead is proof the element has
+ * data and is only re-decoding.
+ */
+const MIN_STALL_RUNWAY_SECONDS = 1
 
 export function createPlayer(options: PlayerOptions = {}): Player {
   const audio = options.createAudio
@@ -315,7 +356,40 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   let swapping = 0
   /** Refills the retry budget once the current track has played for a while. */
   let retryRefill: ReturnType<typeof setTimeout> | null = null
+  /** Downloaded ranges of the current stream, republished only when they move. */
+  let buffered: readonly BufferedRange[] = []
+  /** Fires when a stalled stream has waited long enough to be re-signed. */
+  let stallTimer: ReturnType<typeof setTimeout> | null = null
+  /**
+   * Whether playback is *meant* to be running.
+   *
+   * A stalled stream leaves the element's own pause flag unreliable for the
+   * moment it recovers, so the intent is remembered here: a stall that ends
+   * while the song was meant to play resumes, and one that ends under a pause
+   * stays paused.
+   */
+  let wantsPlay = false
   let snapshot: PlayerSnapshot = build()
+
+  /**
+   * Builds a second element for background warm-ups.
+   *
+   * A host with no factory has no way to hand one over, which simply turns
+   * prefetching off — it is an optimisation, never a requirement. The element
+   * is built lazily by the prefetcher, so an engine that never warms (an empty
+   * queue, or `prefetch: false`) never pays for one; the identity check catches
+   * a factory that returns the playback element itself.
+   */
+  const spawnAudio: (() => AudioElementLike) | null = options.createAudio
+    ?? (typeof Audio === 'function' ? () => new Audio() as unknown as AudioElementLike : null)
+  const prefetcher: Prefetcher | null = options.prefetch === false || !spawnAudio
+    ? null
+    : createPrefetcher({
+        createAudio: spawnAudio,
+        reject: candidate => candidate === audio,
+      })
+  /** How long a dry stream may wait before it is re-signed; 0 disables it. */
+  const stallTimeoutMs = options.stallTimeoutMs ?? DEFAULT_STALL_TIMEOUT_MS
 
   audio.volume = level.volume
   audio.muted = level.muted
@@ -401,6 +475,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       error,
       quality: outcome,
       repeat: queue.repeat,
+      buffered,
     }
   }
 
@@ -440,6 +515,11 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   function sessionStatus(): SystemMediaStatus {
     if (status === 'playing')
       return 'playing'
+    // A stalled stream is still "playing" as far as the OS panel is concerned:
+    // the song has not been paused, it is just waiting on bytes, and flipping
+    // the panel to paused there would show a pause the listener never pressed.
+    if (status === 'buffering')
+      return 'playing'
     if (status === 'paused' || status === 'loading')
       return 'paused'
     return 'stopped'
@@ -456,7 +536,87 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   function setStatus(next: PlayerStatus) {
     if (status === next) return
     status = next
+    // A stream that reaches a resting state can no longer be "waiting on bytes",
+    // so the watchdog is armed only for `buffering` and disarmed everywhere else.
+    if (next === 'buffering')
+      armStallWatchdog()
+    else
+      clearStallWatchdog()
     emit()
+  }
+
+  /**
+   * Republishes the downloaded ranges, if they actually moved.
+   *
+   * `progress` fires often and `buffered` is a live object on the element, so
+   * comparing against the last publish is what keeps a bar from repainting four
+   * times a second for no visible change.
+   */
+  function syncBuffered(force = false): boolean {
+    const next = readBuffered(audio.buffered)
+    if (!force && sameBuffered(buffered, next))
+      return false
+    buffered = next
+    return true
+  }
+
+  /**
+   * Arms the recovery path for a stream that has run dry.
+   *
+   * A stalled stream is not the same failure as a rejected `play()`: the element
+   * believes it is playing, it simply has no bytes. A stall that outlives the
+   * timeout is usually an expired url, so it is handed to the same recovery —
+   * but only after the element has been given its chance, because a transient
+   * hiccup clears itself and re-signing mid-song restarts the buffer for nothing.
+   */
+  function armStallWatchdog(): void {
+    if (stallTimeoutMs <= 0 || destroyed)
+      return
+    clearStallWatchdog()
+    stallTimer = setTimeout(() => {
+      stallTimer = null
+      // A stall that cleared while the timer ran is a stale alarm; the element's
+      // own ready state is the authority, not the timer.
+      if (destroyed || status !== 'buffering')
+        return
+      if (typeof audio.readyState === 'number' && audio.readyState >= HAVE_FUTURE_DATA)
+        return
+      void recover()
+    }, stallTimeoutMs)
+  }
+
+  function clearStallWatchdog(): void {
+    if (stallTimer === null)
+      return
+    clearTimeout(stallTimer)
+    stallTimer = null
+  }
+
+  /**
+   * Warms the track auto-advance would play next.
+   *
+   * Resolving is the host's job and it is cheap (a signed url, no bytes), so
+   * this asks for the url and hands it to the prefetcher; a failure here is
+   * silently ignored because the real start will resolve again anyway.
+   */
+  function warmNext(): void {
+    if (!prefetcher || destroyed || !options.resolve)
+      return
+    const upcoming = queue.peekNext()
+    // A single-entry queue under single-loop repeats the same file, which is
+    // already in the cache.
+    if (!upcoming || upcoming.id === track?.id)
+      return
+    const subject = upcoming
+    void options.resolve(subject, quality.get()).then((resolved) => {
+      // Only a still-current prediction is worth warming: the listener may have
+      // skipped ahead in the meantime, and a warm url for the wrong song is
+      // wasted bandwidth.
+      if (destroyed || queue.peekNext()?.id !== subject.id)
+        return
+      if (resolved?.url)
+        prefetcher?.warm(resolved.url)
+    }).catch(() => {})
   }
 
   function fail(reason: unknown) {
@@ -493,6 +653,14 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     position = 0
     duration = next.duration ?? 0
     outcome = null
+    // The previous song's downloaded ranges describe a different file.
+    buffered = []
+    wantsPlay = true
+    // The warm-up for this very track has done its job: keeping it running
+    // while the real element fetches the same bytes would pay for the file
+    // twice. Aborting it leaves whatever already landed in the media cache,
+    // which is exactly the head start the warm-up was for.
+    prefetcher?.clear()
     setStatus('loading')
 
     // Everything goes through the resolver: it is the only thing that knows the
@@ -510,6 +678,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       await swapSource(resolved.url, current, 0)
       if (status === 'loading') setStatus('playing')
       scheduleRefill()
+      warmNext()
     }
     catch (reason) {
       // A rejected play is usually an expired signature rather than a broken
@@ -652,6 +821,9 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     stream = null
     audio.src = ''
     detaching = false
+    // Whatever was downloaded belongs to the file that just left.
+    buffered = []
+    clearStallWatchdog()
   }
 
   /**
@@ -691,7 +863,10 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       remember(fresh, request, fresh.target ?? delivered)
     else
       remember(fresh, askRequest ?? request, askTarget ?? descentTo, true)
-    if (status === 'loading') setStatus('playing')
+    // A retry can start from a stall as well as from a failure, so both resting
+    // states settle back onto "playing" — anything else would leave the pill
+    // saying "buffering" over a stream that is already running.
+    if (status === 'loading' || status === 'buffering') setStatus('playing')
     scheduleRefill()
     return delivered
   }
@@ -834,8 +1009,9 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     }
     try {
       await swapSource(resolved.url, current, resumeAt)
-      if (status === 'loading') setStatus('playing')
+      if (status === 'loading' || status === 'buffering') setStatus('playing')
       scheduleRefill()
+      warmNext()
     }
     catch (reason) {
       fail(reason)
@@ -843,14 +1019,19 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   }
 
   function pause() {
+    wantsPlay = false
     audio.pause()
-    if (status === 'playing' || status === 'loading') setStatus('paused')
+    if (status === 'playing' || status === 'loading' || status === 'buffering')
+      setStatus('paused')
   }
 
   async function resume() {
     if (!track) return
+    wantsPlay = true
     // The url may have expired while paused; a failing play is the signal.
     await audio.play().then(() => {
+      // A stream that was waiting on bytes resumes through `buffering`, not
+      // straight to `playing`; the element's own events settle that.
       if (status === 'paused') setStatus('playing')
     }).catch(() => {
       void recover()
@@ -859,13 +1040,17 @@ export function createPlayer(options: PlayerOptions = {}): Player {
 
   function stop() {
     generation += 1
+    wantsPlay = false
     cancelRefill()
+    clearStallWatchdog()
+    prefetcher?.clear()
     releaseStream()
     queue.clear()
     track = null
     trackQualityOverride = null
     position = 0
     duration = 0
+    buffered = []
     error = null
     outcome = null
     setStatus('idle')
@@ -884,6 +1069,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   /** Replays the current song from its start without re-resolving the stream. */
   function restartCurrent() {
     seek(0)
+    wantsPlay = true
     void audio.play().then(() => setStatus('playing')).catch(fail)
   }
 
@@ -897,23 +1083,80 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     const limit = duration || track?.duration || 0
     position = limit > 0 ? clamp(target, 0, limit) : Math.max(target, 0)
     audio.currentTime = position
+    // Seeking into a hole in the download is exactly when a listener should see
+    // "buffering" and the bar should show where the buffered range stops, so the
+    // ranges are refreshed before the first `progress` after the seek arrives.
+    syncBuffered()
     emit()
   }
 
   const onTimeUpdate = () => {
     if (destroyed) return
     position = audio.currentTime
+    // A seek into unbuffered track changes what is downloaded just as much as a
+    // new range does, and `timeupdate` is the event that always fires, so the
+    // ranges are re-read here rather than only on `progress`.
+    syncBuffered()
     emit()
   }
 
   const onLoadedMetadata = () => {
     if (destroyed) return
     duration = Number.isFinite(audio.duration) ? audio.duration : (track?.duration ?? 0)
+    syncBuffered(true)
     emit()
   }
 
+  /**
+   * New bytes landed.
+   *
+   * `progress` is the only event that means "the download moved", and it fires
+   * several times a second during a healthy fetch. Emitting for it is what makes
+   * the bar's buffered segment fill in as the file arrives instead of snapping
+   * once at the end.
+   */
+  const onProgress = () => {
+    if (destroyed) return
+    if (syncBuffered())
+      emit()
+  }
+
   const onPlaying = () => {
-    if (!destroyed) setStatus('playing')
+    if (destroyed) return
+    if (status !== 'playing')
+      setStatus('playing')
+  }
+
+  /**
+   * The element ran out of data mid-song.
+   *
+   * `waiting` also fires while a fresh source is being attached, which the
+   * `loading` status already covers — only a stream that was actually playing
+   * (or resuming from a pause) becomes `buffering`. The guard on `readyState`
+   * keeps a spurious `waiting` from a host that still has data from painting a
+   * stall.
+   */
+  const onWaiting = () => {
+    if (destroyed || swapping > 0) return
+    // Only a stream the listener believes is running can stall. A paused
+    // element that reports `waiting` is just refilling its buffer ahead of the
+    // next play, and calling that "buffering" would show a spinner over a
+    // pause the listener chose.
+    if (status !== 'playing' && status !== 'buffering') return
+    if (typeof audio.readyState === 'number' && audio.readyState >= HAVE_FUTURE_DATA)
+      return
+    // Some hosts fire `waiting` on a seek into already-downloaded track. If the
+    // playhead still has a runway behind it there is nothing to warn about.
+    if (bufferedAhead(buffered, audio.currentTime) >= MIN_STALL_RUNWAY_SECONDS)
+      return
+    setStatus('buffering')
+  }
+
+  /** Bytes are flowing again after a stall — back to playing if that is what was asked for. */
+  const onCanPlay = () => {
+    if (destroyed) return
+    if (status === 'buffering')
+      setStatus(wantsPlay ? 'playing' : 'paused')
   }
 
   const onPause = () => {
@@ -922,6 +1165,10 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     // Reading it as a pause would leave a quality change or a retry stuck in
     // `paused` even though `play()` succeeded right after.
     if (destroyed || swapping > 0) return
+    if (status === 'buffering') {
+      setStatus('paused')
+      return
+    }
     if (status === 'playing' || status === 'loading') setStatus('paused')
   }
 
@@ -949,7 +1196,10 @@ export function createPlayer(options: PlayerOptions = {}): Player {
 
   audio.addEventListener('timeupdate', onTimeUpdate)
   audio.addEventListener('loadedmetadata', onLoadedMetadata)
+  audio.addEventListener('progress', onProgress)
   audio.addEventListener('playing', onPlaying)
+  audio.addEventListener('waiting', onWaiting)
+  audio.addEventListener('canplay', onCanPlay)
   audio.addEventListener('pause', onPause)
   audio.addEventListener('ended', onEnded)
   audio.addEventListener('error', onError)
@@ -957,6 +1207,7 @@ export function createPlayer(options: PlayerOptions = {}): Player {
   return {
     queue,
     getSnapshot: () => snapshot,
+    getBuffered: () => buffered,
     subscribe(listener) {
       listeners.add(listener)
       return () => {
@@ -974,7 +1225,10 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     pause,
     resume,
     async toggle() {
-      if (status === 'playing') pause()
+      // A stalled stream is still "on its way to playing", so the button keeps
+      // meaning pause; treating it as paused would start a play() on top of a
+      // download that is already in flight.
+      if (status === 'playing' || status === 'buffering') pause()
       else await resume()
     },
     next: nextTrack,
@@ -1026,12 +1280,17 @@ export function createPlayer(options: PlayerOptions = {}): Player {
       destroyed = true
       generation += 1
       cancelRefill()
+      clearStallWatchdog()
+      prefetcher?.destroy()
       stopWatchingVolume()
       stopWatchingRepeat()
       stopWatchingQuality()
       audio.removeEventListener('timeupdate', onTimeUpdate)
       audio.removeEventListener('loadedmetadata', onLoadedMetadata)
+      audio.removeEventListener('progress', onProgress)
       audio.removeEventListener('playing', onPlaying)
+      audio.removeEventListener('waiting', onWaiting)
+      audio.removeEventListener('canplay', onCanPlay)
       audio.removeEventListener('pause', onPause)
       audio.removeEventListener('ended', onEnded)
       audio.removeEventListener('error', onError)

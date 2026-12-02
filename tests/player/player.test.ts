@@ -27,7 +27,25 @@ class FakeAudio implements AudioElementLike {
   duration = 0
   preload = ''
   pauseCalls = 0
+  /** Downloaded stretches, as the element would report them. */
+  bufferedPairs: Array<[number, number]> = []
+  readyState = 4
   playImpl: () => Promise<void> = async () => {}
+
+  get buffered() {
+    const pairs = this.bufferedPairs
+    return {
+      length: pairs.length,
+      start: (index: number) => pairs[index]![0],
+      end: (index: number) => pairs[index]![1],
+    }
+  }
+
+  /** Replaces the downloaded stretches, then fires `progress` as a fetch would. */
+  download(...pairs: Array<[number, number]>): void {
+    this.bufferedPairs = pairs
+    this.emit('progress')
+  }
   private listeners = new Map<string, Set<() => void>>()
 
   async play(): Promise<void> {
@@ -79,13 +97,19 @@ function setup(options: {
   volume?: number | { volume: number, muted?: boolean }
   volumePreference?: VolumePreference
   repeat?: RepeatPreference
+  /** Extra elements the engine asks for (the prefetcher); null disables it. */
+  spawnAudio?: () => FakeAudio
+  prefetch?: boolean
+  stallTimeoutMs?: number
 } = {}) {
   const audio = options.audio ?? new FakeAudio()
   const resolveCalls: string[] = []
   const player = createPlayer({
-    createAudio: () => audio,
+    createAudio: options.spawnAudio ?? (() => audio),
     volume: options.volumePreference ?? options.volume,
     repeat: options.repeat,
+    prefetch: options.prefetch,
+    stallTimeoutMs: options.stallTimeoutMs,
     resolve: options.resolve
       ? async (source, quality) => {
           resolveCalls.push(`${source.id}@${quality}`)
@@ -507,9 +531,337 @@ describe('createPlayer', () => {
     const { player, audio } = setup()
     await player.play(track('a'))
     expect(audio.listenerCount('timeupdate')).toBe(1)
+    expect(audio.listenerCount('progress')).toBe(1)
+    expect(audio.listenerCount('waiting')).toBe(1)
 
     player.destroy()
     expect(audio.listenerCount('timeupdate')).toBe(0)
+    expect(audio.listenerCount('progress')).toBe(0)
+    expect(audio.listenerCount('waiting')).toBe(0)
+  })
+
+  describe('buffering', () => {
+    it('publishes the downloaded ranges as they arrive', async () => {
+      const { player, audio } = setup()
+      const seen: number[] = []
+      player.subscribe(snapshot => seen.push(snapshot.buffered.at(-1)?.end ?? 0))
+
+      await player.play(track('a'))
+      audio.download([0, 20])
+      audio.download([0, 45])
+
+      expect(player.getSnapshot().buffered).toEqual([{ start: 0, end: 45 }])
+      expect(player.getBuffered()).toEqual([{ start: 0, end: 45 }])
+      // Each growth is a new snapshot, which is what moves the bar.
+      expect(seen).toContain(20)
+      expect(seen.at(-1)).toBe(45)
+    })
+
+    it('does not repaint for a range that barely moved', async () => {
+      const { player, audio } = setup()
+      await player.play(track('a'))
+
+      let emissions = 0
+      player.subscribe(() => { emissions += 1 })
+      audio.download([0, 30])
+      const afterFirst = emissions
+      audio.download([0, 30.01])
+
+      expect(emissions).toBe(afterFirst)
+    })
+
+    it('keeps a hole between two stretches', async () => {
+      const { player, audio } = setup()
+      await player.play(track('a'))
+
+      // A seek forward leaves the old range behind the new one.
+      audio.download([0, 20], [60, 90])
+
+      expect(player.getSnapshot().buffered).toEqual([
+        { start: 0, end: 20 },
+        { start: 60, end: 90 },
+      ])
+    })
+
+    it('drops the previous track\u2019s ranges on a track change', async () => {
+      const { player, audio } = setup()
+      player.queue.replace([track('a'), track('b')])
+      await player.playIndex(0)
+      audio.download([0, 60])
+      expect(player.getSnapshot().buffered).toHaveLength(1)
+
+      await player.next()
+
+      // Ranges describe one file; carrying them into the next song would draw a
+      // buffer that does not exist.
+      expect(player.getSnapshot().buffered).toEqual([])
+    })
+
+    it('reports buffering when the stream runs dry, and recovers', async () => {
+      const { player, audio } = setup()
+      await player.play(track('a'))
+      expect(player.getSnapshot().status).toBe('playing')
+
+      // The element has data but has stalled: `waiting` with nothing ahead.
+      audio.readyState = 2
+      audio.download([0, 5])
+      audio.currentTime = 5
+      audio.emit('waiting')
+
+      expect(player.getSnapshot().status).toBe('buffering')
+
+      audio.readyState = 4
+      audio.emit('canplay')
+
+      // The listener never pressed pause, so a recovered stream plays on.
+      expect(player.getSnapshot().status).toBe('playing')
+    })
+
+    it('does not call a wait a stall when there is runway left', async () => {
+      const { player, audio } = setup()
+      await player.play(track('a'))
+
+      // Some hosts fire `waiting` for a frame on a seek inside downloaded track.
+      audio.readyState = 2
+      audio.download([0, 60])
+      audio.currentTime = 10
+      audio.emit('waiting')
+
+      expect(player.getSnapshot().status).toBe('playing')
+    })
+
+    it('ignores a stall while a source is being attached', async () => {
+      let release: (() => void) | null = null
+      const audio = new FakeAudio()
+      audio.playImpl = () => new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const { player } = setup({ audio, resolve: async () => ({ url: 'https://example.test/a.mp3' }) })
+
+      const started = player.play(track('a'))
+      // Let the resolve land, so the engine is inside `play()` rather than
+      // still waiting for the host.
+      await new Promise(resolve => setTimeout(resolve, 0))
+      audio.readyState = 1
+      audio.emit('waiting')
+      release!()
+      await started
+
+      expect(player.getSnapshot().status).toBe('playing')
+    })
+
+    it('does not call a paused stream buffering', async () => {
+      const { player, audio } = setup()
+      await player.play(track('a'))
+      player.pause()
+
+      audio.readyState = 1
+      audio.emit('waiting')
+
+      // An element topping up its buffer under a pause the listener chose is not
+      // a stall; showing a spinner there would be a state they cannot clear.
+      expect(player.getSnapshot().status).toBe('paused')
+    })
+
+    it('resumes playing after a stall, and keeps a pause a pause', async () => {
+      const { player, audio } = setup()
+      await player.play(track('a'))
+
+      audio.readyState = 2
+      audio.emit('waiting')
+      expect(player.getSnapshot().status).toBe('buffering')
+
+      // The listener pauses mid-stall: the stall must not override the pause
+      // when bytes finally arrive.
+      player.pause()
+      expect(player.getSnapshot().status).toBe('paused')
+
+      audio.readyState = 4
+      audio.emit('canplay')
+      expect(player.getSnapshot().status).toBe('paused')
+
+      await player.resume()
+      expect(player.getSnapshot().status).toBe('playing')
+    })
+
+    it('leaves buffering once the stalled stream has been re-signed', async () => {
+      vi.useFakeTimers()
+      try {
+        const { player, audio } = setup({
+          stallTimeoutMs: 1000,
+          resolve: async () => ({ url: 'https://example.test/a.mp3' }),
+        })
+        await player.play(track('a'))
+
+        audio.readyState = 2
+        audio.emit('waiting')
+        expect(player.getSnapshot().status).toBe('buffering')
+
+        await vi.advanceTimersByTimeAsync(1000)
+
+        // The retry attached a fresh source; a player stuck on "buffering" after
+        // recovering is the exact bug this pins.
+        expect(player.getSnapshot().status).toBe('playing')
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('re-signs a stream that stays dry past the timeout', async () => {
+      vi.useFakeTimers()
+      try {
+        const { player, audio, resolveCalls } = setup({
+          stallTimeoutMs: 1000,
+          resolve: async () => ({ url: 'https://example.test/a.mp3' }),
+        })
+        await player.play(track('a'))
+        const before = resolveCalls.length
+
+        audio.readyState = 2
+        audio.emit('waiting')
+        expect(player.getSnapshot().status).toBe('buffering')
+
+        await vi.advanceTimersByTimeAsync(1000)
+
+        // A url that stalled forever is usually one that expired; the engine
+        // re-signs rather than leaving the pill spinning.
+        expect(resolveCalls.length).toBeGreaterThan(before)
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('cancels the watchdog when the stream recovers on its own', async () => {
+      vi.useFakeTimers()
+      try {
+        const { player, audio, resolveCalls } = setup({
+          stallTimeoutMs: 1000,
+          resolve: async () => ({ url: 'https://example.test/a.mp3' }),
+        })
+        await player.play(track('a'))
+        const before = resolveCalls.length
+
+        audio.readyState = 2
+        audio.emit('waiting')
+        audio.readyState = 4
+        audio.emit('canplay')
+
+        await vi.advanceTimersByTimeAsync(5000)
+
+        expect(resolveCalls.length).toBe(before)
+        expect(player.getSnapshot().status).toBe('playing')
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('treats a stall as playing for the OS panel', async () => {
+      const synced: string[] = []
+      const audio = new FakeAudio()
+      const player = createPlayer({
+        createAudio: () => audio,
+        resolve: async () => ({ url: 'https://example.test/a.mp3' }),
+        systemMedia: {
+          sync: state => synced.push(state.status),
+          onCommand: () => () => {},
+        },
+      })
+      await player.play(track('a'))
+
+      audio.readyState = 2
+      audio.emit('waiting')
+
+      // The listener never paused; showing "paused" in the OS panel would be a
+      // state they cannot explain.
+      expect(synced.at(-1)).toBe('playing')
+    })
+  })
+
+  describe('prefetching the next track', () => {
+    /**
+     * A host with a real element factory.
+     *
+     * The engine takes the first element the factory returns as its playback
+     * element — that is what `createAudio` means — so the tests below keep that
+     * first one and treat everything after it as a warm-up.
+     */
+    function host(resolve: (id: string) => Promise<ResolvedStream | null>, options: { prefetch?: boolean } = {}) {
+      const created: FakeAudio[] = []
+      const player = createPlayer({
+        createAudio: () => {
+          const next = new FakeAudio()
+          created.push(next)
+          return next
+        },
+        prefetch: options.prefetch,
+        resolve: (source) => resolve(source.id),
+      })
+      return { player, created, playback: () => created[0]!, spares: () => created.slice(1) }
+    }
+
+    it('warms the track auto-advance would play', async () => {
+      const { player, playback, spares } = host(async id => ({ url: `https://example.test/${id}.mp3` }))
+      player.queue.replace([track('a'), track('b')])
+
+      await player.playIndex(0)
+      // Prefetching runs behind a promise chain of its own.
+      await new Promise(resolve => setTimeout(resolve, 0))
+
+      expect(spares().map(spare => spare.src)).toContain('https://example.test/b.mp3')
+      // The playback element must never be touched by the warm-up.
+      expect(playback().src).toBe('https://example.test/a.mp3')
+    })
+
+    it('does not warm anything at the tail of a non-looping queue', async () => {
+      const { player, spares } = host(async id => ({ url: `https://example.test/${id}.mp3` }))
+      player.queue.replace([track('a')])
+
+      await player.playIndex(0)
+      await new Promise(resolve => setTimeout(resolve, 0))
+
+      expect(spares()).toHaveLength(0)
+    })
+
+    it('warms the first track again under a looping queue', async () => {
+      const { player, spares } = host(async id => ({ url: `https://example.test/${id}.mp3` }))
+      player.queue.replace([track('a')])
+      player.setRepeat('all')
+
+      await player.playIndex(0)
+      await new Promise(resolve => setTimeout(resolve, 0))
+
+      // A one-entry loop replays the same file, which is already cached; the
+      // prefetcher is told so explicitly and skips the duplicate.
+      expect(spares().every(spare => spare.src === '')).toBe(true)
+    })
+
+    it('stops the warm-up once its track is the one playing', async () => {
+      const { player, spares } = host(async id => ({ url: `https://example.test/${id}.mp3` }))
+      player.queue.replace([track('a'), track('b')])
+
+      await player.playIndex(0)
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(spares()[0]!.src).toBe('https://example.test/b.mp3')
+
+      await player.next()
+
+      // The real element is now fetching the same bytes; keeping the warm-up
+      // alive would download the file twice.
+      expect(spares()[0]!.src).toBe('')
+    })
+
+    it('can be turned off', async () => {
+      const { player, spares } = host(async id => ({ url: `https://example.test/${id}.mp3` }), { prefetch: false })
+      player.queue.replace([track('a'), track('b')])
+
+      await player.playIndex(0)
+      await new Promise(resolve => setTimeout(resolve, 0))
+
+      expect(spares()).toHaveLength(0)
+    })
   })
 
   describe('degrading past a tier that does not exist', () => {

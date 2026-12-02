@@ -93,7 +93,21 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
 
   const position = computed(() => Math.min(state.value.position, duration.value || state.value.position))
 
-  const playing = computed(() => state.value.status === 'playing' || state.value.status === 'loading')
+  /**
+   * Whether the transport should be showing "pause".
+   *
+   * Buffering counts as playing: the listener asked for sound and has not
+   * paused, so flipping the button to "play" mid-stall would be a lie they
+   * would try to correct by pressing it.
+   */
+  const playing = computed(() => (
+    state.value.status === 'playing'
+    || state.value.status === 'loading'
+    || state.value.status === 'buffering'
+  ))
+
+  /** The current stream is waiting on bytes that have not arrived yet. */
+  const buffering = computed(() => state.value.status === 'buffering')
 
   const outcome = computed(() => state.value.quality)
 
@@ -122,6 +136,10 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
       return t('player.failed')
     if (!hasTrack.value)
       return t('player.hint')
+    // "Buffering" says the stream stalled mid-song, which is a different thing
+    // from "loading" (nothing has started yet) and worth its own word.
+    if (state.value.status === 'buffering')
+      return t('player.buffering')
     if (busy.value || state.value.status === 'loading')
       return t('player.loading')
     if (state.value.status === 'error')
@@ -317,6 +335,26 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
     offLyricsState?.()
   })
 
+  /**
+   * The downloaded part of the track, as ratios of its duration.
+   *
+   * Converted here rather than in the bar for the same reason as the hook: the
+   * engine speaks seconds, a bar paints fractions, and the division needs the
+   * one duration the capsule already agrees on. Segments outside the known
+   * duration are clamped, because a provider that under-reported its length
+   * would otherwise draw a fill wider than the rail.
+   */
+  const bufferedSegments = computed(() => {
+    const total = duration.value
+    if (total <= 0)
+      return []
+    return state.value.buffered.map((range) => {
+      const start = Math.min(Math.max(range.start / total, 0), 1)
+      const end = Math.min(Math.max(range.end / total, start), 1)
+      return { start, width: end - start }
+    }).filter(segment => segment.width > 0.001)
+  })
+
   return {
     payload,
     hasTrack,
@@ -327,6 +365,8 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
     statusText,
     duration,
     position,
+    buffering,
+    bufferedSegments,
     playing,
     failure,
     busy,

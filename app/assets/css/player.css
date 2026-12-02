@@ -88,6 +88,9 @@ html.dark.qp-glass {
   --qp-chip: rgb(15 15 25 / 6%);
   --qp-chip-hover: rgb(15 15 25 / 10%);
   --qp-track: rgb(15 15 25 / 12%);
+  /* Downloaded but unplayed: visible against the 12% track, quiet enough that the
+     78% fill beside it still reads as "here". */
+  --qp-buffered: rgb(15 15 25 / 26%);
   --qp-fill: rgb(15 15 25 / 78%);
   /* The chorus dot and the ring that separates it from the track underneath.
      Neutral rather than an accent: the pill has no single highlight colour (the
@@ -133,6 +136,8 @@ html.dark.qp-glass .qp-capsule {
   --qp-chip: rgb(255 255 255 / 8%);
   --qp-chip-hover: rgb(255 255 255 / 15%);
   --qp-track: rgb(255 255 255 / 16%);
+  /* Same role as light mode, re-toned against the dark pill. */
+  --qp-buffered: rgb(255 255 255 / 32%);
   --qp-fill: rgb(255 255 255 / 80%);
   /* Same roles as light mode, re-toned: a light dot that stays visible over the
      16% track without out-shouting the 80% fill beside it, ringed in the pill's
@@ -918,6 +923,10 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
 }
 
 .qp-capsule-fill {
+  position: relative;
+  /* Above the buffered layer: a range and the playhead can overlap (the played
+     part is by definition downloaded), and the fill is the one that must win. */
+  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
@@ -927,6 +936,38 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   /* The engine reports a position several times a second; a short linear tween
      glides the bar instead of stepping it. */
   transition: transform 240ms linear;
+}
+
+/* Downloaded but unplayed. Sits between the empty track and the played fill, in
+   the same 3px band, so it reads as "runway ahead" rather than as a second
+   control. Its own tween is longer than the fill's because a range grows in
+   jumps as ranges arrive, and a slow grow is what makes that read as a download
+   instead of a flicker. */
+.qp-capsule-buffered {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--qp-buffered);
+  transition: width 320ms ease, left 320ms ease, opacity 220ms ease;
+}
+
+/* While the stream is dry, the buffered edge breathes: it is the one element on
+   the bar that says the player is still working, and it does so in the place the
+   listener is already looking. */
+.qp-capsule-seek.is-buffering .qp-capsule-buffered {
+  animation: qp-buffered-pulse 1.15s ease-in-out infinite;
+}
+
+@keyframes qp-buffered-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+
+  50% {
+    opacity: 1;
+  }
 }
 
 /* The chorus start: one dot on the rail — the whole feature. A filled circle
@@ -960,7 +1001,8 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   transform: translate(-50%, -50%) scale(1.35);
 }
 
-.qp-capsule-seek.is-scrubbing .qp-capsule-fill {
+.qp-capsule-seek.is-scrubbing .qp-capsule-fill,
+.qp-capsule-seek.is-scrubbing .qp-capsule-buffered {
   transition: none;
 }
 
@@ -1192,6 +1234,7 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   .qp-capsule-hover,
   .qp-capsule-hook,
   .qp-capsule-track,
+  .qp-capsule-buffered,
   .qp-capsule-fill,
   .qp-capsule-seek {
     transition: none;

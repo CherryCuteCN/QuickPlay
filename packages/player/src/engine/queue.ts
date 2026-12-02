@@ -31,6 +31,14 @@ export interface PlayerQueue {
   /** Advances the cursor, honouring repeat and shuffle. Null at the end. */
   next(): PlayerTrack | null
   /**
+   * The track `next()` would land on, without moving the cursor.
+   *
+   * Exists so the engine can warm the following track ahead of time: prefetching
+   * has to ask the queue the same question auto-advance will ask later, or the
+   * warmed stream would belong to a song that never plays.
+   */
+  peekNext(): PlayerTrack | null
+  /**
    * Advances the cursor the way a *listener* asks for, ignoring `repeat: 'one'`.
    *
    * Auto-advance and a deliberate skip are different intents: when a song ends
@@ -132,6 +140,16 @@ export function createQueue(options: QueueOptions = {}): PlayerQueue {
     },
     next() {
       return advance(true)
+    },
+    peekNext() {
+      if (tracks.length === 0) return null
+      // Under single-loop auto-advance stays on the current song; the engine
+      // restarts it without a new stream, so there is nothing to warm.
+      if (repeat === 'one') return current()
+      const cursor = order.indexOf(index)
+      if (cursor < order.length - 1) return tracks[order[cursor + 1]!] ?? null
+      if (repeat === 'all') return tracks[order[0]!] ?? null
+      return null
     },
     skip() {
       return advance(false)

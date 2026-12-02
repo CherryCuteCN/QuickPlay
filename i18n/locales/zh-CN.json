@@ -269,6 +269,7 @@
     "progress": "播放进度",
     "highlight": "副歌从这里开始",
     "loading": "正在加载",
+    "buffering": "正在缓冲",
     "failed": "无法播放",
     "empty": "还没有歌曲",
     "hint": "在搜索里选一首歌",
