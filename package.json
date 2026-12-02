@@ -10,7 +10,7 @@
     "preview": "nuxt preview",
     "icons:build": "node scripts/build-app-icons.mjs",
     "postinstall": "nuxt prepare",
-    "lint": "oxlint && tsc --noEmit && tsc -p electron/tsconfig.json --noEmit && tsc -p packages/providers/tsconfig.json --noEmit && tsc -p packages/player/tsconfig.json --noEmit && tsc -p packages/lyrics/tsconfig.json --noEmit && tsc -p tests/tsconfig.json --noEmit",
+    "lint": "oxlint && tsc --noEmit && tsc -p electron/tsconfig.json --noEmit && tsc -p packages/log/tsconfig.json --noEmit && tsc -p packages/providers/tsconfig.json --noEmit && tsc -p packages/player/tsconfig.json --noEmit && tsc -p packages/lyrics/tsconfig.json --noEmit && tsc -p tests/tsconfig.json --noEmit",
     "lint:fix": "oxlint --fix",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -18,6 +18,7 @@
     "electron:compile": "tsc -p electron/tsconfig.json && pnpm exec esbuild electron/main.ts --bundle --platform=node --format=esm --outfile=electron/dist/main.js --external:electron --sourcemap && pnpm exec esbuild electron/preload.ts --bundle --platform=node --format=cjs --outfile=electron/dist/preload.cjs --external:electron --sourcemap",
     "electron:dev": "pnpm electron:compile && ELECTRON_RENDERER_URL=http://localhost:3000 electron .",
     "electron:diag": "pnpm electron:compile && electron . --diag-account",
+    "electron:verify-crash": "pnpm electron:compile && electron . --verify-crash",
     "electron:pack": "pnpm icons:build && pnpm generate && pnpm electron:compile && electron-builder --config electron/builder.yml"
   },
   "dependencies": {
@@ -25,6 +26,7 @@
     "@nuxt/icon": "2.6.3",
     "@nuxt/ui": "4.13.0",
     "@nuxtjs/i18n": "^10.6.0",
+    "@quickplay/log": "workspace:*",
     "@quickplay/lyrics": "workspace:*",
     "@quickplay/player": "workspace:*",
     "@quickplay/providers": "workspace:*",

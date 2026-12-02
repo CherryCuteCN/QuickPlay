@@ -1,0 +1,66 @@
+/**
+ * The text a reader pastes into a bug report.
+ *
+ * The window copies exactly this string, so it has to stand on its own: the
+ * versions and the failure on top, the log tail under it, and nothing that
+ * depends on the window still being open to interpret.
+ */
+
+import { describe, expect, it } from 'vitest'
+import { formatCrashReport, type CrashReport } from '../../packages/log/src/crash'
+
+function report(overrides: Partial<CrashReport> = {}): CrashReport {
+  return {
+    id: '3f9a1c2b-0000-4000-8000-000000000000',
+    time: Date.UTC(2026, 11, 2, 5, 51, 7, 284),
+    source: 'main',
+    fatal: true,
+    exitCode: 1,
+    summary: 'TypeError: cannot read properties of undefined',
+    detail: 'TypeError: cannot read properties of undefined\n    at boot (main.ts:42:7)',
+    log: ['2026-12-02 13:51:07.100 INFO  app 启动', '2026-12-02 13:51:07.200 ERROR crash 失败'],
+    environment: {
+      app: '0.1.0',
+      electron: '45.4.1',
+      chrome: '140.0.0.0',
+      node: '24.19.0',
+      platform: 'darwin arm64',
+    },
+    logFile: '/Users/x/Library/Application Support/QuickPlay/logs/quickplay.log',
+    ...overrides,
+  }
+}
+
+describe('formatCrashReport', () => {
+  it('puts versions, platform and the failure before the log', () => {
+    const text = formatCrashReport(report())
+    expect(text).toContain('QuickPlay 0.1.0')
+    expect(text).toContain('Electron 45.4.1')
+    expect(text).toContain('darwin arm64')
+
+    const summaryIndex = text.indexOf('TypeError')
+    const logIndex = text.indexOf('INFO  app 启动')
+    expect(summaryIndex).toBeGreaterThan(-1)
+    expect(logIndex).toBeGreaterThan(summaryIndex)
+  })
+
+  it('includes the stack when there is one', () => {
+    expect(formatCrashReport(report())).toContain('at boot (main.ts:42:7)')
+  })
+
+  it('says so when there is no log rather than leaving a blank section', () => {
+    const text = formatCrashReport(report({ log: [] }))
+    expect(text).toContain('没有可用的日志记录')
+  })
+
+  it('omits the log file line when no file could be opened', () => {
+    const text = formatCrashReport(report({ logFile: null }))
+    expect(text).not.toContain('日志文件')
+  })
+
+  it('omits the detail section when the failure has no stack', () => {
+    const text = formatCrashReport(report({ detail: null }))
+    expect(text.split('──── 错误 ────')[1]?.split('──── 日志 ────')[0]?.trim())
+      .toBe('TypeError: cannot read properties of undefined')
+  })
+})

@@ -8,7 +8,10 @@ import {
   type SearchRequest,
 } from '../../../shared/search.js'
 import { SEARCH_COMPOSING, SEARCH_DISMISS, SEARCH_QUERY, SEARCH_RESIZE } from './contract.js'
+import { logger } from '../log/index.js'
 import { concealSearchWindow, isSearchContents, resizeSearchWindow, setSearchImeComposing } from '../windows/search.js'
+
+const log = logger('search')
 
 const PAGE_SIZE = 20
 const MAX_PAGE = 40
@@ -189,7 +192,7 @@ export function registerSearchIpc(): void {
       }
     }
     catch (error) {
-      console.error(error)
+      log.error('搜索请求失败', { error })
       throw new Error(`search failed: ${error instanceof Error ? error.message : String(error)}`)
     }
   })

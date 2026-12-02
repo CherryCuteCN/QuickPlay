@@ -1,5 +1,6 @@
 import { BrowserWindow, app } from 'electron'
 import { installChrome, syncSettingsMaterial } from '../chrome/main.js'
+import { watchRendererErrors } from '../crash/main.js'
 import { attachNavigationGuards } from '../host/navigation.js'
 import { preloadPath } from '../host/paths.js'
 import {
@@ -82,6 +83,7 @@ export function bindWindow(win: BrowserWindow, slot: DesktopShell): void {
     forget(win, slot)
     syncDockPresence()
   })
+  watchRendererErrors(win.webContents, slot)
   attachNavigationGuards(win.webContents)
 }
 

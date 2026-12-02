@@ -1,7 +1,10 @@
 import { Tray, nativeTheme } from 'electron'
 import { trayIcon } from '../branding/index.js'
+import { logger } from '../log/index.js'
 import { setTrayAvailable } from '../windows/activation.js'
 import { buildTrayMenu } from './menu.js'
+
+const log = logger('tray')
 
 let tray: Tray | null = null
 
@@ -18,7 +21,7 @@ export function installTray(): void {
     // An empty icon means the pointer is invisible in the menu bar while the
     // Dock stays hidden, i.e. the app looks like it failed to start. Refuse to
     // drop the Dock icon in that case and surface the problem instead.
-    console.error('[tray] icon failed to decode; keeping the Dock icon visible')
+    log.error('托盘图标无法解码，保留 Dock 图标')
     setTrayAvailable(false)
     return
   }

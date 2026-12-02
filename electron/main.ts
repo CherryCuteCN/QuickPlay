@@ -1,7 +1,10 @@
 import { app } from 'electron'
 import { restoreChrome } from './modules/chrome/main.js'
+import { installCrashHandlers, reportStartupFailure } from './modules/crash/index.js'
 import { DIAG_ACCOUNT_ARGUMENT, runAccountDiagnostic } from './diag/account.js'
+import { runCrashVerification, VERIFY_CRASH_ARGUMENT } from './diag/verify-crash.js'
 import { installHost, registerPrivilegedScheme } from './modules/host/index.js'
+import { captureConsole, installLogFile, logger } from './modules/log/index.js'
 import { installMedia } from './modules/media/index.js'
 import { installLyrics } from './modules/windows/lyrics.js'
 import { installPlayer } from './modules/windows/player.js'
@@ -15,6 +18,11 @@ import { installWindows, openSettingsWindow } from './modules/windows/index.js'
 import { installTray } from './modules/tray/main.js'
 
 registerPrivilegedScheme()
+
+// The log bus is the first thing that exists: everything below is reported
+// through it, and a failure before this point could only reach a terminal.
+captureConsole()
+installCrashHandlers()
 
 function boot(): void {
   app.setName('QuickPlay')
@@ -45,6 +53,14 @@ function boot(): void {
     return
   }
 
+  // Same shape: a development check of the crash path, also invisible to users.
+  if (process.argv.includes(VERIFY_CRASH_ARGUMENT)) {
+    void app.whenReady()
+      .then(() => runCrashVerification())
+      .catch((error: unknown) => reportStartupFailure(error))
+    return
+  }
+
   app.on('second-instance', (_event, commandLine) => {
     // No home page exists yet, so a plain second launch opens nothing; only
     // the explicit settings request shows a window.
@@ -53,6 +69,16 @@ function boot(): void {
   })
 
   app.whenReady().then(() => {
+    // Attach the file sink now that the user-data path exists. Before this the
+    // ring in memory is the only record, which is enough to report a failure
+    // during ready itself.
+    installLogFile()
+    logger('app').info('QuickPlay 启动', {
+      version: app.getVersion(),
+      packaged: app.isPackaged,
+      platform: process.platform,
+    })
+
     restoreChrome()
     installTray()
     installWindows()
@@ -65,6 +91,10 @@ function boot(): void {
     installHost()
     installShortcuts(refreshShellMenu)
 
+    // Every renderer reports its `console.error` into the log bus, so a page
+    // that throws reaches the same native error box as a main-process failure.
+    // The hook lives in `registry.ts`, where every window is bound.
+
     // No home page yet — launch stays windowless unless settings are asked for.
     if (wantsSettings(process.argv))
       openSettingsWindow()
@@ -74,8 +104,9 @@ function boot(): void {
       // is absent; keep the app alive without summoning a blank window.
     })
   }).catch((error: unknown) => {
-    console.error(error)
-    app.quit()
+    // A failed boot has no window to fall back into, so the native error box is
+    // the only way to tell the user; the app exits after they dismiss it.
+    reportStartupFailure(error)
   })
 
   app.on('window-all-closed', () => {
@@ -88,13 +119,18 @@ function boot(): void {
  * The account diagnostic must run even while the dev app is open, so it skips
  * the single-instance lock that would otherwise make this second launch exit
  * immediately. It reads the same saved credential file, so running twice
- * concurrently is harmless.
+ * concurrently is harmless. The crash verification has the same requirement.
  */
 function isAccountDiagnostic(): boolean {
   return process.argv.includes(DIAG_ACCOUNT_ARGUMENT)
 }
 
-if (!isAccountDiagnostic() && !app.requestSingleInstanceLock())
+/** True when this launch is a development diagnostic, which skips the lock. */
+function isDiagnosticLaunch(): boolean {
+  return isAccountDiagnostic() || process.argv.includes(VERIFY_CRASH_ARGUMENT)
+}
+
+if (!isDiagnosticLaunch() && !app.requestSingleInstanceLock())
   app.quit()
 else
   boot()

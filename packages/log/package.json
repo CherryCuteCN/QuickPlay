@@ -1,0 +1,11 @@
+{
+  "name": "@quickplay/log",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node/index.ts"
+  },
+  "types": "./src/index.ts"
+}

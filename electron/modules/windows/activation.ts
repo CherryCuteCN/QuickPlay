@@ -1,5 +1,8 @@
 import { app } from 'electron'
 import { appIcon } from '../branding/index.js'
+import { logger } from '../log/index.js'
+
+const log = logger('activation')
 
 // macOS reads a process's activation policy from Info.plist before main() runs,
 // so the packaged app declares `LSUIElement` and boots as an accessory process:
@@ -36,7 +39,7 @@ function applyDockIcon(): void {
   }
   catch (error) {
     // A Dock icon is cosmetic; never take the app down over it.
-    console.error('[activation] failed to set the dock icon', error)
+    log.error('无法设置 Dock 图标', { error })
   }
 }
 
@@ -52,7 +55,7 @@ function sync(): void {
   }
   catch (error) {
     // Never let a Dock/activation failure take the app down with it.
-    console.error('[activation] failed to set the activation policy', error)
+    log.error('无法设置激活策略', { error })
   }
   // Only meaningful while the policy is `regular`; with `accessory` there is no
   // tile to paint, and the call is a harmless no-op.

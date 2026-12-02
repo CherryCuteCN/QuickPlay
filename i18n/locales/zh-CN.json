@@ -97,7 +97,8 @@
       "tiers": "平台档位",
       "tiersEmpty": "登录并播放一首歌后，这里会显示它支持的档位",
       "current": "正在播放"
-    },    "shortcuts": {
+    },
+    "shortcuts": {
       "title": "快捷键",
       "recording": "请按键",
       "unset": "未设置",
