@@ -11,20 +11,9 @@ const links = [
 ] as const
 
 const copyrightYear = ref<number>()
-const rows = ref<{ label: string, value: string }[]>([])
 
 onMounted(() => {
   copyrightYear.value = new Date().getFullYear()
-
-  const versions = window.quickplay?.versions
-  if (!versions)
-    return
-
-  rows.value = [
-    { label: 'Electron', value: versions.electron },
-    { label: 'Chromium', value: versions.chrome },
-    { label: 'Node.js', value: versions.node },
-  ]
 })
 </script>
 
@@ -100,22 +89,6 @@ onMounted(() => {
           <p>{{ t('settings.about.disclaimer.use') }}</p>
           <p>{{ t('settings.about.disclaimer.warranty') }}</p>
         </div>
-      </SettingsSection>
-
-      <SettingsSection v-if="rows.length">
-        <h2 class="px-5 pt-5 text-base font-semibold text-highlighted">
-          {{ t('settings.about.runtime') }}
-        </h2>
-        <dl>
-          <div
-            v-for="row in rows"
-            :key="row.label"
-            class="flex items-center justify-between gap-8 border-b border-default px-5 py-3 last:border-b-0"
-          >
-            <dt class="text-sm text-muted">{{ row.label }}</dt>
-            <dd class="text-sm tabular-nums text-highlighted">{{ row.value || '—' }}</dd>
-          </div>
-        </dl>
       </SettingsSection>
     </div>
   </SettingsPanel>

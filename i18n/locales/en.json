@@ -246,11 +246,10 @@
       },
       "disclaimer": {
         "title": "Disclaimer",
-        "service": "QuickPlay is an independently developed third-party client. It is unaffiliated with QQ Music and its operator and has no official partnership or endorsement. Changes to third-party interfaces, catalogs, or access rules may affect search, sign-in, or playback.",
-        "use": "When using third-party services, follow applicable laws, the platform's terms of service, and content licensing requirements. Access and use only content you are authorized to use.",
+        "service": "QuickPlay is an independently developed music client. Integrating a third-party music service does not imply official affiliation, partnership, or endorsement by that provider or its operator. Changes to a provider's interfaces, catalog, or access rules may affect search, sign-in, or playback.",
+        "use": "When using any third-party music service, follow applicable laws, that service's terms, and the relevant content licensing requirements. Access and use only content you are authorized to use.",
         "warranty": "Unless required by applicable law or agreed to in writing, QuickPlay is provided as is, without express or implied warranties. See Section 8 of the Apache License 2.0 for limitations of liability."
-      },
-      "runtime": "Runtime versions"
+      }
     },
     "notice": {
       "revoked": "Access revoked",
