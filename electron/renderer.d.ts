@@ -4,6 +4,7 @@ import type { QQMusicAuthStatus, QQMusicHighlight, QQMusicPlayback, QQMusicPollR
 
 import type { DesktopShell } from './modules/shell/contract.js'
 import type { LyricSheet } from '@quickplay/providers'
+import type { LibraryPage, LibraryPageRequest, LibraryPlaylistDetail, LibrarySettings } from '../shared/library.js'
 import type { LyricClock, LyricFaceFile, LyricFacePick, LyricWindowState } from '../shared/lyrics.js'
 import type { PlayPayload } from '../shared/player.js'
 import type { SearchPage, SearchRequest } from '../shared/search.js'
@@ -120,6 +121,28 @@ export interface QuickPlayDesktop {
     onClock: (listener: (clock: LyricClock) => void) => () => void
     /** Overlay only: the pointer entered or left the card. */
     onHover: (listener: (hot: boolean) => void) => () => void
+  }
+  library: {
+    /** One page of a shelf; null when the request itself was malformed. */
+    page: (request: LibraryPageRequest) => Promise<LibraryPage | null>
+    /** One opened playlist, with its first page of songs. */
+    playlist: (provider: string, id: string, page?: number) => Promise<LibraryPlaylistDetail | null>
+    /** The saved edge, which the panel and the settings page both paint from. */
+    settings: () => Promise<LibrarySettings>
+    /** Moves the panel to the other edge; returns the stored answer. */
+    setSide: (side: LibrarySettings['side']) => Promise<LibrarySettings>
+    /** Shows the panel, or hides it when it is already up. */
+    toggle: () => void
+    /** Hides the panel. */
+    hide: () => void
+    /** Panel only: this page is listening and wants the current state. */
+    ready: () => void
+    /** Panel only: the sheet appeared. */
+    onShown: (listener: () => void) => () => void
+    /** Panel only: the sheet is going away. */
+    onHidden: (listener: () => void) => () => void
+    /** The saved edge changed (from settings or the panel's own handle). */
+    onState: (listener: (settings: LibrarySettings) => void) => () => void
   }
 }
 

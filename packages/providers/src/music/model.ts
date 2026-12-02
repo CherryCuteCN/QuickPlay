@@ -280,6 +280,68 @@ export interface ArtistSongsQuery extends PageQuery {
   order?: ArtistSongOrder
 }
 
+/**
+ * The three shelves a listener's own library is read as.
+ *
+ * Every platform ships these in some form, and the shelf is the only thing a
+ * caller has to name: which endpoint answers it is the provider's business.
+ */
+export const librarySections = ['recent', 'liked', 'playlists'] as const
+
+export type LibrarySection = (typeof librarySections)[number]
+
+export function isLibrarySection(value: unknown): value is LibrarySection {
+  return typeof value === 'string' && (librarySections as readonly string[]).includes(value)
+}
+
+/**
+ * One playlist in the listener's own library.
+ *
+ * Deliberately not a `Playlist`: a shelf row has no songs yet, and asking for
+ * them per row would turn one page of the list into N requests. `songs` is what
+ * `playlist(id)` answers when a row is opened.
+ *
+ * `system` marks the platform's own auto-maintained shelves (its "Liked" and
+ * "Recently played" collections) so a view can give them their own glyph
+ * instead of painting them as ordinary user playlists.
+ */
+export interface LibraryPlaylist {
+  provider: ProviderId
+  id: string
+  name: string
+  cover: string | null
+  owner: string | null
+  songCount: number | null
+  /** `liked` / `recent` for the platform's own shelves, null for a user playlist. */
+  system: 'liked' | 'recent' | null
+}
+
+export interface LibraryQuery extends PageQuery {
+  section: LibrarySection
+}
+
+/**
+ * One answer from a listener's library.
+ *
+ * `songs` and `playlists` are never both populated: the request named a single
+ * section, and only the matching list is filled. Keeping one result shape (over
+ * a union of two page types) means the renderer's cache and paging state do not
+ * have to branch per section.
+ *
+ * `signedIn` is a real answer, not an error: a platform that needs a session
+ * answers with an empty shelf and this flag, which is how the view tells "no
+ * songs yet" apart from "sign in to see this".
+ */
+export interface LibraryPage {
+  provider: ProviderId
+  section: LibrarySection
+  songs: Song[]
+  playlists: LibraryPlaylist[]
+  total: number
+  hasMore: boolean
+  signedIn: boolean
+}
+
 /** One catalog operation. `action` selects the capability; the provider is chosen separately. */
 export type MusicRequest =
   | ({ action: 'search' } & SearchQuery)
@@ -299,6 +361,14 @@ export type MusicRequest =
    * one track: the settings page asks it once, while a quality menu is per song.
    */
   | { action: 'account' }
+  /**
+   * A shelf of the signed-in listener's own library.
+   *
+   * One action for all three shelves rather than one per shelf, so a view that
+   * flips between "recent" and "liked" changes a field instead of growing a
+   * branch per platform per shelf.
+   */
+  | ({ action: 'library' } & LibraryQuery)
 
 export interface MusicResultMap {
   search: SearchResult
@@ -312,6 +382,7 @@ export interface MusicResultMap {
   qualities: QualityOffers
   play: Playback | null
   account: AccountStatus
+  library: LibraryPage
 }
 
 export type MusicResult<R extends MusicRequest> = MusicResultMap[R['action']]

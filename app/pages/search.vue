@@ -23,12 +23,13 @@ async function applyLocale(): Promise<void> {
 }
 
 /**
- * Hands the pick to the player capsule.
+ * Hands the pick to the capsule.
  *
  * The capsule is a separate renderer, so it only gets the flat copy it can render and
  * re-resolve — never the palette's own state. `subtitle` is the catalog's
  * "artists · album" line, which is the only place the album name survives the search
- * hit shape.
+ * hit shape. The plan badge rides along so the host's play journal can keep it,
+ * which is what lets a "recently played" row still say why a track needs VIP.
  *
  * Starting a song deliberately does not surface the pill: the capsule is a manual
  * surface, brought up by its shortcut or the tray, so picking a track here must not
@@ -47,6 +48,7 @@ function openPlayer(hit: SearchHit): void {
     album: album.join(' · '),
     duration: hit.duration,
     artwork: hit.cover,
+    membership: hit.membership ?? 'free',
   })
 }
 

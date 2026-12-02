@@ -7,6 +7,7 @@
     "nav": {
       "appearance": "Appearance",
       "lyrics": "Floating lyrics",
+      "library": "Library",
       "language": "Language",
       "quality": "Audio quality",
       "shortcuts": "Shortcuts",
@@ -50,6 +51,25 @@
       "customApply": "Apply",
       "customHint": "A CSS font-family list, comma separated, tried in order. Leave it empty to match the app's face. The font has to be installed on this machine.",
       "customInvalid": "That list contains characters a font-family value cannot (a ; or a bracket, for example)."
+    },
+    "library": {
+      "title": "Library",
+      "sideGroup": "Library panel edge",
+      "sides": {
+        "left": "Left",
+        "right": "Right"
+      },
+      "sideHints": {
+        "left": "Slides out from the left edge — good when your content sits on the right.",
+        "right": "Slides out from the right edge. This is the default."
+      },
+      "sideNote": "Takes effect the next time the library opens, so the panel never jumps out from under your pointer.",
+      "shelves": "Shelves included",
+      "shelfHints": {
+        "recent": "Playback history recorded on this device. The platform exposes no recent-play read, so this list stays local.",
+        "liked": "The platform's own “Liked” collection, read once you are signed in.",
+        "playlists": "Playlists you built, read once you are signed in."
+      }
     },
     "language": {
       "title": "Language",
@@ -110,7 +130,8 @@
         "openSettings": "Open Settings",
         "openSearch": "Open Search",
         "openPlayer": "Open Player",
-        "openLyrics": "Open Lyrics"
+        "openLyrics": "Open Lyrics",
+        "openLibrary": "Open library"
       },
       "conflict": "{keys} is already used by {name}",
       "reasons": {
@@ -171,7 +192,9 @@
       "shortcutSaved": "Shortcut saved",
       "shortcutUnset": "Shortcut cleared",
       "shortcutFailed": "The shortcut wasn't saved",
-      "shortcutReset": "Default shortcuts restored"
+      "shortcutReset": "Default shortcuts restored",
+      "librarySideSaved": "Library position saved",
+      "librarySideFailed": "Couldn't save that, please try again"
     }
   },
   "search": {
@@ -204,6 +227,36 @@
     },
     "providers": {
       "qqmusic": "QQ Music"
+    }
+  },
+  "library": {
+    "title": "Library",
+    "close": "Close library",
+    "back": "Back to playlists",
+    "shelvesLabel": "Library shelves",
+    "listLabel": "Library songs",
+    "shelves": {
+      "recent": "Recently played",
+      "liked": "Liked",
+      "playlists": "My playlists"
+    },
+    "sourceJournal": "Played on this device",
+    "sourcePlatform": "From platform",
+    "systemLiked": "Platform collection",
+    "songCount": "{count} songs",
+    "progress": "{shown} / {total}",
+    "empty": "Nothing here yet",
+    "loading": "Reading your library",
+    "loadingMore": "Loading",
+    "more": "Next page",
+    "failed": "Can't read the library right now",
+    "signIn": "Sign in to see your music",
+    "signInHint": "Sign in under Settings → Providers to see the songs you like and the playlists you built.",
+    "moveLeft": "Move to the left edge",
+    "moveRight": "Move to the right edge",
+    "memberships": {
+      "vip": "VIP",
+      "svip": "Super VIP"
     }
   },
   "player": {

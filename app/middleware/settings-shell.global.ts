@@ -9,6 +9,7 @@ export default defineNuxtRouteMiddleware((to) => {
   const searchRoute = to.path === '/search'
   const playerRoute = to.path === '/player'
   const lyricsRoute = to.path === '/lyrics'
+  const libraryRoute = to.path === '/library'
 
   if (shell === 'search') {
     if (!searchRoute)
@@ -28,12 +29,18 @@ export default defineNuxtRouteMiddleware((to) => {
     return
   }
 
+  if (shell === 'library') {
+    if (!libraryRoute)
+      return navigateTo('/library', { replace: true })
+    return
+  }
+
   if (shell === 'settings') {
     if (!settingsRoute || to.path === '/settings' || to.path === '/settings/')
       return navigateTo(settingsHome, { replace: true })
     return
   }
 
-  if (settingsRoute || searchRoute || playerRoute || lyricsRoute)
+  if (settingsRoute || searchRoute || playerRoute || lyricsRoute || libraryRoute)
     return navigateTo('/', { replace: true })
 })

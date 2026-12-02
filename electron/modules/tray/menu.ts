@@ -3,6 +3,7 @@ import type { ThemePreference } from '../chrome/contract.js'
 import { applyThemePreference } from '../chrome/main.js'
 import { toggleSearchWindow } from '../windows/search.js'
 import { togglePlayerWindow } from '../windows/player.js'
+import { toggleLibraryWindow } from '../library/main.js'
 import { openSettingsWindow } from '../windows/settings.js'
 
 function themeItem(
@@ -36,6 +37,12 @@ export function buildTrayMenu(): Menu {
       label: '打开播放器',
       click: () => {
         togglePlayerWindow()
+      },
+    },
+    {
+      label: '打开音乐库',
+      click: () => {
+        toggleLibraryWindow()
       },
     },
     {

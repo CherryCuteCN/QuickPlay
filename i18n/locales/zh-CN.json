@@ -7,6 +7,7 @@
     "nav": {
       "appearance": "外观",
       "lyrics": "悬浮歌词",
+      "library": "音乐库",
       "language": "语言",
       "quality": "音质",
       "shortcuts": "快捷键",
@@ -50,6 +51,25 @@
       "customApply": "应用",
       "customHint": "填写 CSS 字体列表，逗号分隔按顺序回退。留空则跟随应用字体。字体需要系统里已经安装。",
       "customInvalid": "这个字体列表里有不允许的字符（比如 ; 或括号），无法应用。"
+    },
+    "library": {
+      "title": "音乐库",
+      "sideGroup": "音乐库面板位置",
+      "sides": {
+        "left": "左侧",
+        "right": "右侧"
+      },
+      "sideHints": {
+        "left": "从屏幕左边缘滑出，适合把内容放在右边的场景。",
+        "right": "从屏幕右边缘滑出，默认位置。"
+      },
+      "sideNote": "改动会在下次打开音乐库时生效，不会把面板从正在操作的鼠标下面搬走。",
+      "shelves": "包含的分类",
+      "shelfHints": {
+        "recent": "本机记录的播放历史。平台没有开放最近播放接口，所以这份记录只在这台设备上。",
+        "liked": "平台里的「我喜欢」，登录后读取。",
+        "playlists": "你自己创建的歌单，登录后读取。"
+      }
     },
     "language": {
       "title": "语言",
@@ -110,7 +130,8 @@
         "openSettings": "打开设置",
         "openSearch": "打开搜索",
         "openPlayer": "打开播放器",
-        "openLyrics": "打开歌词"
+        "openLyrics": "打开歌词",
+        "openLibrary": "打开音乐库"
       },
       "conflict": "{keys} 与「{name}」冲突",
       "reasons": {
@@ -171,7 +192,9 @@
       "shortcutSaved": "快捷键已保存",
       "shortcutUnset": "快捷键已清除",
       "shortcutFailed": "快捷键没有保存成功",
-      "shortcutReset": "已恢复默认快捷键"
+      "shortcutReset": "已恢复默认快捷键",
+      "librarySideSaved": "音乐库位置已保存",
+      "librarySideFailed": "没有保存成功，请重试"
     }
   },
   "search": {
@@ -204,6 +227,36 @@
     },
     "providers": {
       "qqmusic": "QQ音乐"
+    }
+  },
+  "library": {
+    "title": "音乐库",
+    "close": "关闭音乐库",
+    "back": "返回歌单列表",
+    "shelvesLabel": "音乐库分类",
+    "listLabel": "音乐库歌曲",
+    "shelves": {
+      "recent": "最近播放",
+      "liked": "我喜欢",
+      "playlists": "我的歌单"
+    },
+    "sourceJournal": "本机播放记录",
+    "sourcePlatform": "来自平台",
+    "systemLiked": "平台收藏",
+    "songCount": "{count} 首",
+    "progress": "{shown} / {total}",
+    "empty": "这里还是空的",
+    "loading": "正在读取音乐库",
+    "loadingMore": "正在加载",
+    "more": "下一批",
+    "failed": "暂时读不出音乐库",
+    "signIn": "登录后查看我的音乐",
+    "signInHint": "到「设置 → 提供商」里登录，就能看到你喜欢的歌和自己的歌单。",
+    "moveLeft": "移到屏幕左侧",
+    "moveRight": "移到屏幕右侧",
+    "memberships": {
+      "vip": "绿钻",
+      "svip": "超级会员"
     }
   },
   "player": {

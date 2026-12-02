@@ -10,6 +10,9 @@ import type {
   ArtistRef,
   ArtistSongsQuery,
   Highlight,
+  LibraryPage,
+  LibraryPlaylist,
+  LibraryQuery,
   Lyric,
   MvHit,
   PageQuery,
@@ -39,6 +42,7 @@ import { DEFAULT_MEMBERSHIP } from '../music/membership'
 import { FREE_SUBSCRIPTION, type AccountStatus } from '../music/account'
 import type { MusicSource } from '../music/source'
 import { mergeDeclaredSizes, qualityOffers } from './api/play'
+import { getLibraryPlaylists, getLikedPage, type QQMusicLibraryPlaylist } from './api/library'
 import type { QQMusicClient } from './client'
 import type {
   QQMusicAlbumHit,
@@ -70,6 +74,80 @@ export function createQQMusicSource(client: QQMusicClient): MusicSource {
     qualities: id => qualities(client, id),
     play: (id, quality) => play(client, id, quality),
     account: () => account(client),
+    library: query => library(client, query),
+  }
+}
+
+/**
+ * The listener's own shelves.
+ *
+ * `recent` answers null on purpose: QQ exposes no recent-play read to a web
+ * client (see `../api/library`), so the host keeps that shelf itself and this
+ * adapter must not pretend an empty list is the answer.
+ *
+ * `liked` needs two calls, not one: the collection is a playlist whose id is a
+ * per-account `tid` that only the playlist list reports. There is no stable id to
+ * hard-code — asking for `201` is answered with `-100006`, which is exactly the
+ * bug this shape avoids.
+ */
+async function library(client: QQMusicClient, query: LibraryQuery): Promise<LibraryPage | null> {
+  if (!client.isLogin())
+    return { provider: PROVIDER, section: query.section, songs: [], playlists: [], total: 0, hasMore: false, signedIn: false }
+  if (query.section === 'recent')
+    return null
+
+  const uin = client.getCredential()?.uin ?? ''
+  const page = { page: query.page, limit: query.limit }
+
+  if (query.section === 'liked') {
+    // The liked slot is a fixed part of the playlist list, so this is one extra
+    // request with a small limit — not the whole library.
+    const owned = await getLibraryPlaylists(client.context(), uin, { page: 1, limit: 100 })
+    if (!owned)
+      return { provider: PROVIDER, section: 'liked', songs: [], playlists: [], total: 0, hasMore: false, signedIn: false }
+    const liked = owned.playlists.find(playlist => playlist.system === 'liked')
+    // A signed-in account with no liked slot has an empty collection, not a
+    // broken call: the platform simply has not created the slot yet.
+    if (!liked)
+      return { provider: PROVIDER, section: 'liked', songs: [], playlists: [], total: 0, hasMore: false, signedIn: true }
+    const songs = await getLikedPage(client.context(), liked.id, page)
+    return {
+      provider: PROVIDER,
+      section: 'liked',
+      songs: songs.songs.map(mapSong),
+      playlists: [],
+      total: songs.total,
+      hasMore: songs.hasMore,
+      signedIn: true,
+    }
+  }
+
+  const listed = await getLibraryPlaylists(client.context(), uin, page)
+  if (!listed)
+    return { provider: PROVIDER, section: 'playlists', songs: [], playlists: [], total: 0, hasMore: false, signedIn: false }
+  return {
+    provider: PROVIDER,
+    section: 'playlists',
+    songs: [],
+    // The liked slot has its own shelf, so listing it here too would show the
+    // same collection twice under two different names.
+    playlists: listed.playlists.filter(playlist => playlist.system === null).map(toLibraryPlaylist),
+    total: listed.total,
+    hasMore: listed.hasMore,
+    signedIn: true,
+  }
+}
+
+/** The provider's playlist row in the neutral shape. */
+function toLibraryPlaylist(row: QQMusicLibraryPlaylist): LibraryPlaylist {
+  return {
+    provider: PROVIDER,
+    id: row.id,
+    name: row.name,
+    cover: row.cover,
+    owner: row.owner,
+    songCount: row.songCount,
+    system: row.system,
   }
 }
 
@@ -174,8 +252,7 @@ async function qualities(client: QQMusicClient, id: string): Promise<QualityOffe
   }
 }
 
-async function play(client: QQMusicClient, id: string, quality: PlayQuality = DEFAULT_QUALITY_REQUEST): Promise<Playback | null> {
-  const [detail, file] = await Promise.all([
+async function play(client: QQMusicClient, id: string, quality: PlayQuality = DEFAULT_QUALITY_REQUEST): Promise<Playback | null> {  const [detail, file] = await Promise.all([
     client.getSongInfo(id).catch(() => null),
     client.getTrackFile(id).catch(() => null),
   ])

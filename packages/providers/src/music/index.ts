@@ -7,6 +7,10 @@ export type {
   ArtistSongOrder,
   ArtistSongsQuery,
   Highlight,
+  LibraryPage,
+  LibraryPlaylist,
+  LibraryQuery,
+  LibrarySection,
   Lyric,
   LyricLine,
   LyricWord,
@@ -28,6 +32,7 @@ export type {
   SongPage,
   Suggestions,
 } from './model'
+export { isLibrarySection, librarySections } from './model'
 export type { AudioQuality, AudioQualityInfo, QualityOffer, QualityTier, QualityRequest, QualityShortfall } from './quality'
 export {
   audioQualities,

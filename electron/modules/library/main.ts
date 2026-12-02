@@ -1,0 +1,410 @@
+/**
+ * The library panel window.
+ *
+ * A tall sheet that docks to one screen edge and slides in from it. Two facts
+ * shape everything below:
+ *
+ * - **The edge is a setting, not a property of this window.** The listener picks
+ *   left or right in settings, so the window reads the saved side every time it
+ *   is placed rather than remembering one. Changing the side therefore takes
+ *   effect the next time the panel opens and never leaves it half-slid from the
+ *   old edge.
+ * - **The window is exactly the panel.** Nothing transparent surrounds it, so a
+ *   click aimed at the app behind is not swallowed, and the slide is a window
+ *   move rather than a transform the host would clip.
+ *
+ * It is its own renderer for the same reason the capsule is: the shelf has to
+ * stay mounted while hidden, so opening it again is instant and its scroll
+ * position and loaded pages survive.
+ */
+
+import { app, BrowserWindow, ipcMain, screen, systemPreferences, type WebContents } from 'electron'
+import { MAC_VIBRANCY } from '../chrome/main.js'
+import {
+  isLibraryPageRequest,
+  isLibrarySide,
+  LIBRARY_MAX_PAGE,
+  LIBRARY_PAGE_SIZE,
+  LIBRARY_PROVIDER_PATTERN,
+  LIBRARY_ID_PATTERN,
+  type LibraryPageRequest,
+} from '../../../shared/library.js'
+import { loadRenderer } from '../host/load.js'
+import {
+  LIBRARY_HIDDEN,
+  LIBRARY_HIDE,
+  LIBRARY_PAGE,
+  LIBRARY_PLAYLIST,
+  LIBRARY_READY,
+  LIBRARY_SETTINGS,
+  LIBRARY_SHOWN,
+  LIBRARY_SIDE_WRITE,
+  LIBRARY_STATE,
+  LIBRARY_TOGGLE,
+} from './contract.js'
+import { readPage, readPlaylist } from './resolve.js'
+import { readLibrarySettings, writeLibrarySettings } from './store.js'
+import { attachLibrary, heldWindow, webPreferences } from '../windows/registry.js'
+
+/** The sheet's width. A list, not a page: wide enough for title + artist + clock. */
+const PANEL_WIDTH = 420
+/** Breathing room between the sheet and the screen edges. */
+const EDGE_MARGIN = 12
+/** How far the sheet starts outside the screen, so the slide reads as entering. */
+const SLIDE_DISTANCE = 48
+/** Must match the exit tween in `app/pages/library.vue`. */
+const EXIT_MS = 180
+/**
+ * The tallest the sheet may be, as a fraction of the work area.
+ *
+ * Full height reads as a sidebar (which is what it is), but the very top and
+ * bottom stay clear of the menu bar and the Dock so the panel never fights the
+ * system chrome for the same pixels.
+ */
+const HEIGHT_RATIO = 0.82
+
+let installed = false
+/** A show request that arrived before the page could listen. */
+let pendingPresent = false
+/** Whether that pending show should still play the entrance. */
+let pendingAnimate = true
+/** Whether the page has mounted and registered its handlers. */
+let pageReady = false
+/** Set while the sheet is animating out, so a second press can reverse it. */
+let hiding = false
+let hideTimer: NodeJS.Timeout | undefined
+let quitting = false
+
+export function installLibrary(): void {
+  if (installed)
+    return
+  installed = true
+
+  app.on('before-quit', () => {
+    quitting = true
+  })
+
+  ipcMain.handle(LIBRARY_PAGE, async (_event, raw: unknown) => {
+    const request = parsePageRequest(raw)
+    if (!request)
+      return null
+    return readPage(request)
+  })
+
+  ipcMain.handle(LIBRARY_PLAYLIST, async (_event, rawProvider: unknown, rawId: unknown, rawPage: unknown) => {
+    if (typeof rawProvider !== 'string' || !LIBRARY_PROVIDER_PATTERN.test(rawProvider))
+      return null
+    if (typeof rawId !== 'string' || !LIBRARY_ID_PATTERN.test(rawId))
+      return null
+    const page = typeof rawPage === 'number' && Number.isInteger(rawPage) && rawPage >= 1 && rawPage <= LIBRARY_MAX_PAGE
+      ? rawPage
+      : 1
+    return readPlaylist(rawProvider, rawId, page)
+  })
+
+  ipcMain.handle(LIBRARY_SETTINGS, () => readLibrarySettings())
+
+  ipcMain.handle(LIBRARY_SIDE_WRITE, (_event, raw: unknown) => {
+    if (!isLibrarySide(raw))
+      return readLibrarySettings()
+    const settings = { side: raw }
+    writeLibrarySettings(settings)
+    // Every surface that paints the setting hears about it, so a settings page
+    // and the panel's own handle never disagree.
+    broadcastState()
+    return settings
+  })
+
+  ipcMain.on(LIBRARY_TOGGLE, () => {
+    toggleLibraryWindow()
+  })
+
+  ipcMain.on(LIBRARY_HIDE, (event) => {
+    if (!isLibraryContents(event.sender))
+      return
+    concealLibraryWindow()
+  })
+
+  ipcMain.on(LIBRARY_READY, (event) => {
+    if (!isLibraryContents(event.sender))
+      return
+    pageReady = true
+    const win = heldWindow('library')
+    if (!win)
+      return
+    broadcastState()
+    if (pendingPresent) {
+      const animate = pendingAnimate
+      pendingPresent = false
+      pendingAnimate = true
+      present(win, animate)
+      return
+    }
+    if (win.isVisible() && !hiding)
+      present(win, false)
+  })
+}
+
+/** The shortcut's entry point: show the sheet, or hide it when it is up. */
+export function toggleLibraryWindow(): void {
+  const win = heldWindow('library')
+  const visible = win !== null && win.isVisible()
+  if (visible && !hiding) {
+    concealLibraryWindow()
+    return
+  }
+  if (!visible && !hiding && pendingPresent) {
+    pendingPresent = false
+    return
+  }
+  const reversed = cancelHide()
+  pendingPresent = false
+  request(ensureLibraryWindow(), !visible || reversed)
+}
+
+/** Fades the sheet out, then hides the window. */
+export function concealLibraryWindow(): void {
+  const win = heldWindow('library')
+  pendingPresent = false
+  if (!win || !win.isVisible() || hiding)
+    return
+  hiding = true
+  if (!win.webContents.isDestroyed())
+    win.webContents.send(LIBRARY_HIDDEN)
+  hideTimer = setTimeout(() => finishHide(win), EXIT_MS)
+}
+
+function finishHide(win: BrowserWindow): void {
+  hideTimer = undefined
+  hiding = false
+  if (win.isDestroyed() || !win.isVisible())
+    return
+  win.hide()
+  // A hidden topmost window can still paint over the lock screen on macOS.
+  win.setAlwaysOnTop(false)
+}
+
+function cancelHide(): boolean {
+  const was = hiding
+  if (hideTimer !== undefined) {
+    clearTimeout(hideTimer)
+    hideTimer = undefined
+  }
+  hiding = false
+  return was
+}
+
+function ensureLibraryWindow(): BrowserWindow {
+  const existing = heldWindow('library')
+  if (existing)
+    return existing
+
+  const win = new BrowserWindow({
+    width: PANEL_WIDTH,
+    height: defaultHeight(),
+    show: false,
+    frame: false,
+    title: 'QuickPlay',
+    backgroundColor: '#00000000',
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    fullscreenable: false,
+    movable: false,
+    skipTaskbar: true,
+    roundedCorners: true,
+    autoHideMenuBar: true,
+    titleBarStyle: 'hidden',
+    useContentSize: true,
+    // No `transparent`: a clear window background makes AppKit drop the shadow
+    // and the hairline along the rounded corners, which is what makes the sheet
+    // read as a floating panel. Vibrancy / acrylic already blurs the desktop.
+    ...(process.platform === 'darwin'
+      ? {
+          type: 'panel' as const,
+          vibrancy: MAC_VIBRANCY,
+          visualEffectState: 'active' as const,
+          hiddenInMissionControl: true,
+          acceptFirstMouse: true,
+          hasShadow: true,
+        }
+      : {}),
+    ...(process.platform === 'win32'
+      ? {
+          type: 'toolbar',
+          thickFrame: false,
+          hasShadow: false,
+          backgroundMaterial: 'acrylic' as const,
+        }
+      : {}),
+    ...(process.platform === 'linux' ? { hasShadow: true } : {}),
+    webPreferences: webPreferences('library'),
+  })
+
+  attachLibrary(win)
+  if (process.platform === 'darwin')
+    win.setWindowButtonVisibility(false)
+
+  win.webContents.on('did-start-loading', () => {
+    pageReady = false
+  })
+
+  win.on('close', (event) => {
+    if (quitting)
+      return
+    event.preventDefault()
+    concealLibraryWindow()
+  })
+
+  loadRenderer(win, '/library', false)
+  return win
+}
+
+function request(win: BrowserWindow, animate = true): void {
+  if (win.isDestroyed())
+    return
+  if (pageReady && isReady(win)) {
+    pendingPresent = false
+    present(win, animate)
+    return
+  }
+  pendingPresent = true
+  pendingAnimate = animate
+}
+
+function present(win: BrowserWindow, animate = true): void {
+  if (win.isDestroyed())
+    return
+  const target = targetBounds(win)
+  const side = readLibrarySettings().side
+  // Start off-screen on the panel's own edge and slide in: the entrance is the
+  // window moving, because the window *is* the sheet.
+  const from = { ...target, x: target.x + (side === 'left' ? -SLIDE_DISTANCE : SLIDE_DISTANCE) }
+  win.setContentBounds(animate && !isMotionReduced() ? from : target, false)
+  win.setAlwaysOnTop(true, 'floating')
+  if (!win.isVisible())
+    win.showInactive()
+  win.moveTop()
+  if (animate && !isMotionReduced())
+    slideTo(win, target)
+  else
+    win.setContentBounds(target, false)
+  if (!win.webContents.isDestroyed())
+    win.webContents.send(LIBRARY_SHOWN)
+}
+
+/**
+ * Animates the window to `target`.
+ *
+ * A main-process tween rather than GSAP in the page: the sheet is the window, so
+ * a page transform would be clipped by the window the moment it moved. Small and
+ * eased because it is a 48px nudge, not a full slide.
+ *
+ * The loop stops on its own when the panel is concealed mid-entry — a press that
+ * toggles the sheet back off during the entrance must not leave a timer pushing
+ * the window around after it is hidden.
+ */
+function slideTo(win: BrowserWindow, target: Electron.Rectangle): void {
+  const started = Date.now()
+  const start = win.getContentBounds()
+  const step = (): void => {
+    // `hiding` is set the moment a conceal begins, so the entrance gives up
+    // immediately rather than fighting the exit's own hide.
+    if (win.isDestroyed() || !win.isVisible() || hiding)
+      return
+    const progress = Math.min(1, (Date.now() - started) / 220)
+    // Ease-out so the sheet decelerates into place instead of stopping dead.
+    const eased = 1 - (1 - progress) ** 3
+    win.setContentBounds({
+      x: Math.round(start.x + (target.x - start.x) * eased),
+      y: target.y,
+      width: target.width,
+      height: target.height,
+    }, false)
+    if (progress < 1)
+      setTimeout(step, 16)
+  }
+  step()
+}
+
+/**
+ * Where the sheet belongs on the display under the pointer.
+ *
+ * Vertical placement is centred on the work area and horizontal placement is the
+ * saved edge. The height is the sidebar's fixed fraction of the work area
+ * {@link clampHeight} already capped in `defaultHeight`.
+ */
+function targetBounds(win: BrowserWindow): Electron.Rectangle {
+  const cursor = screen.getCursorScreenPoint()
+  const area = win.isVisible()
+    ? screen.getDisplayMatching(win.getContentBounds()).workArea
+    : screen.getDisplayNearestPoint(cursor).workArea
+  const width = Math.min(PANEL_WIDTH, Math.max(320, area.width - EDGE_MARGIN * 2))
+  const height = defaultHeight()
+  const side = readLibrarySettings().side
+  const x = side === 'left'
+    ? area.x + EDGE_MARGIN
+    : area.x + area.width - width - EDGE_MARGIN
+  const y = Math.round(area.y + (area.height - height) / 2)
+  return { x: Math.round(x), y, width, height }
+}
+
+function clampHeight(value: number, areaHeight: number): number {
+  const cap = Math.round(areaHeight * HEIGHT_RATIO)
+  return Math.min(Math.max(360, value), Math.max(360, cap))
+}
+
+function defaultHeight(): number {
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
+  return clampHeight(Math.round(area.height * HEIGHT_RATIO), area.height)
+}
+
+/** Tells panels and settings the current side, so both repaint from one source. */
+function broadcastState(): void {
+  const settings = readLibrarySettings()
+  for (const slot of ['library', 'settings'] as const) {
+    const win = heldWindow(slot)
+    if (!win || win.isDestroyed() || win.webContents.isDestroyed())
+      continue
+    win.webContents.send(LIBRARY_STATE, settings)
+  }
+}
+
+function parsePageRequest(raw: unknown): LibraryPageRequest | null {
+  if (!isLibraryPageRequest(raw))
+    return null
+  return {
+    provider: raw.provider,
+    section: raw.section,
+    page: Math.min(Math.max(1, raw.page), LIBRARY_MAX_PAGE),
+    limit: Math.min(Math.max(1, raw.limit), LIBRARY_PAGE_SIZE),
+  }
+}
+
+function isReady(win: BrowserWindow): boolean {
+  return !win.webContents.isLoadingMainFrame() && win.webContents.getURL() !== ''
+}
+
+function isLibraryContents(contents: WebContents): boolean {
+  const win = heldWindow('library')
+  return win !== null && win.webContents === contents
+}
+
+/**
+ * Whether the system asked for reduced motion.
+ *
+ * The main process has no media query, so this asks the platform: macOS reports
+ * it as a user default, and on the other platforms the slide is short enough
+ * that the OS-level preference is not worth a second native API. A missing key
+ * means "no preference", which is the normal case.
+ */
+function isMotionReduced(): boolean {
+  if (process.platform !== 'darwin')
+    return false
+  try {
+    return systemPreferences.getUserDefault('reduceMotion', 'boolean') === true
+  }
+  catch {
+    return false
+  }
+}

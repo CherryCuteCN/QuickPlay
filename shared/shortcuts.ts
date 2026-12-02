@@ -13,6 +13,10 @@ export const SHORTCUT_CATALOG = [
   // L for lyrics. Y is the same shape if L is taken. Alt keeps it off the
   // address bar, which owns the bare Command/Control+L pair.
   { id: 'openLyrics', accelerator: 'CommandOrControl+Alt+L', fallback: 'CommandOrControl+Alt+Y' },
+  // B for the library ("音乐库"). I is the same shape if B is taken — M is
+  // already the player's fallback, so this one steps past it rather than
+  // colliding with a binding that ships today.
+  { id: 'openLibrary', accelerator: 'CommandOrControl+Alt+B', fallback: 'CommandOrControl+Alt+I' },
 ] as const satisfies readonly { id: string, accelerator: string, fallback: string }[]
 
 export type ShortcutId = (typeof SHORTCUT_CATALOG)[number]['id']

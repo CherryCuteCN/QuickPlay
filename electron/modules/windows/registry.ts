@@ -4,6 +4,7 @@ import { watchRendererErrors } from '../crash/main.js'
 import { attachNavigationGuards } from '../host/navigation.js'
 import { preloadPath } from '../host/paths.js'
 import {
+  LIBRARY_SHELL_ARGUMENT,
   LYRICS_SHELL_ARGUMENT,
   PLAYER_SHELL_ARGUMENT,
   SEARCH_SHELL_ARGUMENT,
@@ -17,6 +18,7 @@ let settingsWindow: BrowserWindow | null = null
 let searchWindow: BrowserWindow | null = null
 let playerWindow: BrowserWindow | null = null
 let lyricsWindow: BrowserWindow | null = null
+let libraryWindow: BrowserWindow | null = null
 
 export function installWindows(): void {
   installChrome(() => ({
@@ -40,7 +42,9 @@ export function webPreferences(shell: DesktopShell): Electron.WebPreferences {
           ? [PLAYER_SHELL_ARGUMENT]
           : shell === 'lyrics'
             ? [LYRICS_SHELL_ARGUMENT]
-            : [],
+            : shell === 'library'
+              ? [LIBRARY_SHELL_ARGUMENT]
+              : [],
   }
 }
 
@@ -57,12 +61,12 @@ export function showWindow(win: BrowserWindow): void {
 }
 
 // A regular window (settings) brings back the Dock icon and the app menu; the
-// search palette, the player capsule, and the lyrics card are panels and stay
-// invisible to the Dock, so they never count. A minimized window still counts:
-// an accessory app has no Dock icon, so dropping the policy then would strand
-// the window with no way back.
+// search palette, the player capsule, the lyrics card, and the library sheet are
+// panels and stay invisible to the Dock, so they never count. A minimized window
+// still counts: an accessory app has no Dock icon, so dropping the policy then
+// would strand the window with no way back.
 function syncDockPresence(): void {
-  const panels = [heldWindow('search'), heldWindow('player'), heldWindow('lyrics')]
+  const panels = [heldWindow('search'), heldWindow('player'), heldWindow('lyrics'), heldWindow('library')]
   const regular = BrowserWindow.getAllWindows().some(candidate =>
     !candidate.isDestroyed() && !panels.includes(candidate))
   setRegularWindowOpen(regular)
@@ -116,6 +120,15 @@ export function attachLyrics(win: BrowserWindow): void {
   attachNavigationGuards(win.webContents)
 }
 
+/** A panel like the capsule: docked to a screen edge, hidden on close. */
+export function attachLibrary(win: BrowserWindow): void {
+  remember(win, 'library')
+  win.on('closed', () => {
+    forget(win, 'library')
+  })
+  attachNavigationGuards(win.webContents)
+}
+
 export function heldWindow(slot: DesktopShell): BrowserWindow | null {
   const win = slot === 'main'
     ? mainWindow
@@ -125,7 +138,9 @@ export function heldWindow(slot: DesktopShell): BrowserWindow | null {
         ? searchWindow
         : slot === 'player'
           ? playerWindow
-          : lyricsWindow
+          : slot === 'lyrics'
+            ? lyricsWindow
+            : libraryWindow
   if (!win || win.isDestroyed())
     return null
   return win
@@ -140,8 +155,10 @@ function remember(win: BrowserWindow, slot: DesktopShell): void {
     searchWindow = win
   else if (slot === 'player')
     playerWindow = win
-  else
+  else if (slot === 'lyrics')
     lyricsWindow = win
+  else
+    libraryWindow = win
 }
 
 function forget(win: BrowserWindow, slot: DesktopShell): void {
@@ -155,4 +172,6 @@ function forget(win: BrowserWindow, slot: DesktopShell): void {
     playerWindow = null
   if (slot === 'lyrics' && lyricsWindow === win)
     lyricsWindow = null
+  if (slot === 'library' && libraryWindow === win)
+    libraryWindow = null
 }

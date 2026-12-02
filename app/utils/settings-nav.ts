@@ -1,4 +1,5 @@
 import { lyricsBundleIcons } from './lyrics-icons'
+import { libraryBundleIcons } from './library-icons'
 import { playerBundleIcons } from './player-icons'
 import { searchBundleIcons } from './search-icons'
 import { THEME_OPTIONS } from './theme'
@@ -13,6 +14,9 @@ export const settingsNav = [
   // pages first, the floating card right after them. Its icon is the one the
   // capsule uses to open it.
   { labelKey: 'settings.nav.lyrics', icon: 'i-lucide-captions', to: '/settings/lyrics' },
+  // The library sheet's placement and shelves, right after the other floating
+  // surface: the two panels are configured together.
+  { labelKey: 'settings.nav.library', icon: 'i-lucide-library', to: '/settings/library' },
   { labelKey: 'settings.nav.shortcuts', icon: 'i-lucide-keyboard', to: '/settings/shortcuts' },
   { labelKey: 'settings.nav.language', icon: 'i-lucide-languages', to: '/settings/language' },
   { labelKey: 'settings.nav.providers', icon: 'i-lucide-blocks', to: '/settings/providers' },
@@ -50,6 +54,7 @@ export function clientBundleIcons(): string[] {
     ...searchBundleIcons(),
     ...playerBundleIcons(),
     ...lyricsBundleIcons(),
+    ...libraryBundleIcons(),
   ]
   return [...new Set(names.map(toIconifyName))]
 }

@@ -18,6 +18,7 @@ import { SHORTCUTS_LIST, SHORTCUTS_RESET, SHORTCUTS_SET, SHORTCUTS_SUSPEND } fro
 import { readClearedShortcuts, readShortcutMap, writeShortcutMap } from './store.js'
 import { toggleSearchWindow } from '../windows/search.js'
 import { toggleLyricsWindow } from '../windows/lyrics.js'
+import { toggleLibraryWindow } from '../library/main.js'
 import { togglePlayerWindow } from '../windows/player.js'
 import { openSettingsWindow } from '../windows/settings.js'
 
@@ -96,6 +97,8 @@ function dispatch(id: ShortcutId): void {
     togglePlayerWindow()
   if (id === 'openLyrics')
     toggleLyricsWindow()
+  if (id === 'openLibrary')
+    toggleLibraryWindow()
 }
 
 function syncMenu(): void {

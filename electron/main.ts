@@ -7,6 +7,7 @@ import { installHost, registerPrivilegedScheme } from './modules/host/index.js'
 import { captureConsole, installLogFile, logger } from './modules/log/index.js'
 import { installMedia } from './modules/media/index.js'
 import { installLyrics } from './modules/windows/lyrics.js'
+import { installLibraryModule } from './modules/library/index.js'
 import { installPlayer } from './modules/windows/player.js'
 import { installProviders } from './modules/providers/index.js'
 import { registerSearchIpc } from './modules/search/main.js'
@@ -85,6 +86,7 @@ function boot(): void {
     installSearch()
     installPlayer()
     installLyrics()
+    installLibraryModule()
     registerSearchIpc()
     installProviders()
     installMedia()

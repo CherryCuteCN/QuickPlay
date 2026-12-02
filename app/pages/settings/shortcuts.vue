@@ -67,6 +67,8 @@ function actionName(id: ShortcutId): string {
       return t('settings.shortcuts.actions.openPlayer')
     case 'openLyrics':
       return t('settings.shortcuts.actions.openLyrics')
+    case 'openLibrary':
+      return t('settings.shortcuts.actions.openLibrary')
     default: {
       const unknown: never = id
       return unknown

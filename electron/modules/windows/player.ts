@@ -17,6 +17,7 @@
 import { app, BrowserWindow, ipcMain, screen, type WebContents } from 'electron'
 import { isPlayPayload, type PlayPayload } from '../../../shared/player.js'
 import { loadRenderer } from '../host/load.js'
+import { recordPlay } from '../library/journal.js'
 import {
   PLAYER_HIDDEN,
   PLAYER_HIDE,
@@ -106,6 +107,19 @@ export function installPlayer(): void {
     if (!isPlayPayload(raw))
       return
     current = raw
+    // Every playback in the app starts here — the palette, the library sheet, a
+    // future surface — so this is the only place the host's play journal has to
+    // know about. The sheet's "recent" shelf reads it back.
+    recordPlay({
+      provider: raw.provider,
+      id: raw.id,
+      name: raw.name,
+      artist: raw.artist,
+      album: raw.album,
+      duration: raw.duration,
+      artwork: raw.artwork,
+      membership: raw.membership ?? 'free',
+    })
     // A pick is a change of song, not a request to surface the pill. The capsule
     // is a manual surface — its shortcut and the tray menu are the only things
     // that bring it on screen — so this pushes the new track through and stops
