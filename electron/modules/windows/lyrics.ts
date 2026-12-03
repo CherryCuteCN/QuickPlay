@@ -85,7 +85,7 @@ const UNLOCK_SLOP = 22
 let installed = false
 /** The last playback sample. Kept across hides, so reopening is already in time. */
 let latest: LyricClock | null = null
-/** Remembered origin, type size, face, and lock. Read once, written as it changes. */
+/** Overlay preferences. Read once, written as they change. */
 let placement: LyricPlacement = {
   x: null,
   y: null,
@@ -93,11 +93,8 @@ let placement: LyricPlacement = {
   fontFamily: LYRIC_FONT_FAMILY_DEFAULT,
   faceFile: '',
   locked: false,
+  open: false,
 }
-/** A show request that arrived before the page could listen. */
-let pendingPresent = false
-/** Whether that pending show should still play the entrance. */
-let pendingAnimate = true
 /** Whether the page has mounted and registered its handlers. */
 let pageReady = false
 /** Set while the card is animating out, so a second press can reverse it. */
@@ -132,20 +129,12 @@ export function installLyrics(): void {
     const win = heldWindow('lyrics')
     if (!win)
       return
-    // Replay whatever happened while the page was still hydrating: the state
-    // and the clock it must paint, then the entrance if it should already be
-    // on screen. A page that reloads while the card is up lands here too.
-    publish()
-    sendClock(win)
-    if (pendingPresent) {
-      const animate = pendingAnimate
-      pendingPresent = false
-      pendingAnimate = true
-      present(win, animate)
+    if (placement.open) {
+      present(win)
       return
     }
-    if (win.isVisible() && !hiding)
-      present(win)
+    publish()
+    sendClock(win)
   })
 
   ipcMain.on(LYRICS_SYNC, (event) => {
@@ -227,27 +216,29 @@ export function installLyrics(): void {
     if (win)
       sendClock(win)
   })
+
+  if (placement.open)
+    showLyricsWindow()
 }
 
 /** The shortcut's entry point: show the card, or hide it when it is up. */
 export function toggleLyricsWindow(): void {
-  const win = heldWindow('lyrics')
-  const visible = win !== null && win.isVisible()
-  // A press during the exit animation is a change of mind: bring it back up.
-  if (visible && !hiding) {
+  if (placement.open) {
     concealLyricsWindow()
     return
   }
-  // Nothing on screen yet and a second press arrived: the listener toggled the
-  // still-loading card back off.
-  if (!visible && !hiding && pendingPresent) {
-    pendingPresent = false
+  placement = { ...placement, open: true }
+  writeLyricPlacement(placement)
+  showLyricsWindow()
+}
+
+function showLyricsWindow(): void {
+  cancelHide()
+  const win = ensureLyricsWindow()
+  if (pageReady)
+    present(win)
+  else
     publish()
-    return
-  }
-  const reversed = cancelHide()
-  pendingPresent = false
-  request(ensureLyricsWindow(), !visible || reversed)
 }
 
 /**
@@ -258,13 +249,17 @@ export function toggleLyricsWindow(): void {
  * timer is the safety net for a renderer that is already gone.
  */
 export function concealLyricsWindow(): void {
+  if (!placement.open)
+    return
+  placement = { ...placement, open: false }
+  writeLyricPlacement(placement)
+  publish()
+
   const win = heldWindow('lyrics')
-  pendingPresent = false
   if (!win || !win.isVisible() || hiding)
     return
   hiding = true
   stopPointer(win)
-  publish()
   if (!win.webContents.isDestroyed())
     win.webContents.send(LYRICS_HIDDEN)
   hideTimer = setTimeout(() => finishHide(win), EXIT_MS)
@@ -278,18 +273,15 @@ function finishHide(win: BrowserWindow): void {
   win.hide()
   // A hidden topmost window can still paint over the lock screen on macOS.
   win.setAlwaysOnTop(false)
-  publish()
 }
 
-/** Stops a running exit tween's hide. Returns true when one was in flight. */
-function cancelHide(): boolean {
-  const was = hiding
+/** Stops a running exit tween's hide. */
+function cancelHide(): void {
   if (hideTimer !== undefined) {
     clearTimeout(hideTimer)
     hideTimer = undefined
   }
   hiding = false
-  return was
 }
 
 function ensureLyricsWindow(): BrowserWindow {
@@ -297,6 +289,7 @@ function ensureLyricsWindow(): BrowserWindow {
   if (existing)
     return existing
 
+  pageReady = false
   const bounds = restoredBounds()
   const win = new BrowserWindow({
     ...bounds,
@@ -371,21 +364,7 @@ function ensureLyricsWindow(): BrowserWindow {
   return win
 }
 
-/** Shows the card once the page can listen, or marks the request as pending. */
-function request(win: BrowserWindow, animate = true): void {
-  if (win.isDestroyed())
-    return
-  if (pageReady && isReady(win)) {
-    pendingPresent = false
-    present(win, animate)
-    return
-  }
-  pendingPresent = true
-  pendingAnimate = animate
-  publish()
-}
-
-function present(win: BrowserWindow, animate = true): void {
+function present(win: BrowserWindow): void {
   if (win.isDestroyed())
     return
   // The level comes first. macOS clamps a lower-level window to the work area
@@ -405,9 +384,7 @@ function present(win: BrowserWindow, animate = true): void {
   publish()
   sendClock(win)
   startPointer()
-  if (win.webContents.isDestroyed())
-    return
-  if (animate)
+  if (!win.webContents.isDestroyed())
     win.webContents.send(LYRICS_SHOWN)
 }
 
@@ -419,7 +396,7 @@ function sendClock(win: BrowserWindow): void {
 
 function publish(): void {
   const state: LyricWindowState = {
-    open: pendingPresent || (heldWindow('lyrics')?.isVisible() === true && !hiding),
+    open: placement.open,
     locked: placement.locked,
     fontSize: placement.fontSize,
     fontFamily: placement.fontFamily,
@@ -674,10 +651,6 @@ function fit(x: number, y: number, area: Electron.Rectangle): Electron.Rectangle
 
 function fittedWidth(areaWidth: number): number {
   return Math.min(CARD_WIDTH, Math.max(380, areaWidth - EDGE_MARGIN * 2))
-}
-
-function isReady(win: BrowserWindow): boolean {
-  return !win.webContents.isLoadingMainFrame() && win.webContents.getURL() !== ''
 }
 
 function isLyricsContents(contents: WebContents): boolean {

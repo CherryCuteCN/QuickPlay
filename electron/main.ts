@@ -89,7 +89,6 @@ function boot(): void {
     installWindows()
     installSearch()
     installPlayer()
-    installLyrics()
     installLibraryModule()
     registerSearchIpc()
     installProviders()
@@ -99,6 +98,7 @@ function boot(): void {
     // first song of the session.
     installNotifyModule()
     installHost()
+    installLyrics()
     installShortcuts(refreshShellMenu)
 
     // Every renderer reports its `console.error` into the log bus, so a page

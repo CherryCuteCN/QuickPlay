@@ -10,13 +10,7 @@ import {
 } from '../../../shared/lyrics.js'
 
 /**
- * Where the listener left the overlay.
- *
- * The window is hidden rather than destroyed, but a quit still forgets an
- * unsaved origin — and the lock has to survive, because a click-through window
- * that comes back unlocked is a window the listener has to lock again. The type
- * size and face survive for the same reason: they are chosen once and meant to
- * stick, not something to re-pick on every launch.
+ * The overlay preferences carried across launches.
  */
 export interface LyricPlacement {
   /** Left edge in screen pixels, or null until the listener has moved it. */
@@ -28,6 +22,7 @@ export interface LyricPlacement {
   /** Display name of the adopted font file, or empty. The file itself is on disk. */
   faceFile: string
   locked: boolean
+  open: boolean
 }
 
 function placementPath(): string {
@@ -42,6 +37,7 @@ function fallback(): LyricPlacement {
     fontFamily: LYRIC_FONT_FAMILY_DEFAULT,
     faceFile: '',
     locked: false,
+    open: false,
   }
 }
 
@@ -62,6 +58,7 @@ export function readLyricPlacement(): LyricPlacement {
       fontFamily: sanitizeLyricFontFamily(body.fontFamily),
       faceFile: sanitizeFaceName(body.faceFile),
       locked: body.locked === true,
+      open: body.open === true,
     }
   }
   catch {
