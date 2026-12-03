@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { BiDirectionalLinks } from '@nolebase/markdown-it-bi-directional-links'
 import { InlineLinkPreviewElementTransform } from '@nolebase/vitepress-plugin-inline-link-preview/markdown-it'
 import { calculateSidebar } from '@nolebase/vitepress-plugin-sidebar'
+import UnoCSS from 'unocss/vite'
 import { defineConfig } from 'vitepress'
 
 const configDir = dirname(fileURLToPath(import.meta.url))
@@ -24,6 +25,11 @@ export default defineConfig({
   ],
 
   vite: {
+    plugins: [
+      // UnoCSS reads `uno.config.ts` from the site root and exposes the
+      // `uno.css` virtual module imported by the theme.
+      UnoCSS(),
+    ],
     optimizeDeps: {
       exclude: [
         '@nolebase/vitepress-plugin-enhanced-readabilities/client',

@@ -1,5 +1,9 @@
 import type { Theme as ThemeConfig } from 'vitepress'
 
+// Imported first: the UnoCSS Preflight reset must land before the VitePress
+// theme stylesheets so the default theme keeps overriding it.
+import 'uno.css'
+
 import { h } from 'vue'
 
 import {
