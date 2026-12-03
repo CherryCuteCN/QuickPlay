@@ -110,7 +110,7 @@ const legalClass = '-my-2 inline-block w-fit py-2 text-[0.8125rem] text-zinc-500
          block is pushed to the right edge. -->
     <div>
       <div
-        class="mx-auto flex w-full flex-col gap-3 px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:flex-row sm:flex-wrap sm:items-center sm:gap-4 sm:px-8 sm:py-10 lg:px-10"
+        class="mx-auto flex w-full flex-col gap-3 px-4 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:flex-row sm:flex-wrap sm:items-center sm:gap-4 sm:px-8 sm:py-12 lg:px-10"
       >
         <div class="flex w-full items-center justify-between gap-3 sm:w-auto sm:flex-1">
           <div class="flex shrink-0 items-center gap-3">
