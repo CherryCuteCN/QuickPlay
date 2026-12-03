@@ -13,7 +13,7 @@ The CI and release scripts are maintained in [`.github/scripts/`](../.github/scr
 
 ## Signing secrets
 
-Configure these repository secrets in GitHub Settings under **Secrets and variables → Actions** before pushing a release tag.
+By default, stable releases require signing credentials. Configure these repository secrets in GitHub Settings under **Secrets and variables → Actions → Secrets** before pushing a release tag.
 
 | Secret | Value |
 | --- | --- |
@@ -26,6 +26,12 @@ Configure these repository secrets in GitHub Settings under **Secrets and variab
 | `WIN_CSC_KEY_PASSWORD` | Password for the Windows `.pfx` file |
 
 Keep the same Apple Team and Windows publisher across releases so existing installations can update. The macOS runner uses Xcode 26 or later to compile the app icon.
+
+## Releasing without signing certificates
+
+To publish without signing certificates, set the repository variable `RELEASE_WITHOUT_SIGNING_CERTS` to `true` under **Settings → Secrets and variables → Actions → Variables**. The release workflow uses ad-hoc signing for the universal macOS app, skips Apple notarization, and omits Authenticode signing from the Windows installer. Gatekeeper and SmartScreen may warn or block installation. macOS users must install these updates manually. Use the default signing mode to preserve automatic updates for existing signed installations.
+
+Remove the variable to restore the default signing mode.
 
 ## Local packaging
 
