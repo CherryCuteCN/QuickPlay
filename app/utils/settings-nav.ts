@@ -1,3 +1,4 @@
+import { aboutExternalLinkIcon, aboutLinks } from './about-links'
 import { lyricsBundleIcons } from './lyrics-icons'
 import { libraryBundleIcons } from './library-icons'
 import { playerBundleIcons } from './player-icons'
@@ -44,6 +45,8 @@ export function clientBundleIcons(): string[] {
   const names = [
     ...settingsNav.map(item => item.icon),
     ...THEME_OPTIONS.map(option => option.icon),
+    ...aboutLinks.map(link => link.icon),
+    aboutExternalLinkIcon,
     // Rendered by the language and quality settings pages for the selected row.
     'i-lucide-check',
     // Rendered by the quality page and the capsule's tier menu.

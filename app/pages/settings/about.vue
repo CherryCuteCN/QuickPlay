@@ -1,14 +1,9 @@
 <script setup lang="ts">
+import { aboutExternalLinkIcon, aboutLinks, repository } from '~/utils/about-links'
+
 definePageMeta({ layout: 'settings' })
 
 const { t } = useI18n()
-
-const repository = 'https://github.com/CherryCuteCN/QuickPlay'
-const links = [
-  { id: 'source', icon: 'i-lucide-github', to: repository },
-  { id: 'releases', icon: 'i-lucide-tag', to: `${repository}/releases` },
-  { id: 'issues', icon: 'i-lucide-message-square', to: `${repository}/issues` },
-] as const
 
 const copyrightYear = ref<number>()
 
@@ -38,7 +33,7 @@ onMounted(() => {
           GitHub
         </h2>
         <ul class="px-2 pb-2">
-          <li v-for="link in links" :key="link.id">
+          <li v-for="link in aboutLinks" :key="link.id">
             <a
               :href="link.to"
               target="_blank"
@@ -54,7 +49,7 @@ onMounted(() => {
                   {{ t(`settings.about.links.${link.id}.description`) }}
                 </span>
               </span>
-              <UIcon name="i-lucide-external-link" class="size-4 shrink-0 text-muted" aria-hidden="true" />
+              <UIcon :name="aboutExternalLinkIcon" class="size-4 shrink-0 text-muted" aria-hidden="true" />
             </a>
           </li>
         </ul>
@@ -75,7 +70,7 @@ onMounted(() => {
             class="inline-flex items-center gap-1.5 rounded text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary"
           >
             {{ t('settings.about.license.link') }}
-            <UIcon name="i-lucide-external-link" class="size-3.5" aria-hidden="true" />
+            <UIcon :name="aboutExternalLinkIcon" class="size-3.5" aria-hidden="true" />
           </a>
         </div>
       </SettingsSection>
