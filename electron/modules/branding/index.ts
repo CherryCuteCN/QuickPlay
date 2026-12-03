@@ -2,6 +2,7 @@ import { nativeImage, nativeTheme } from 'electron'
 import {
   APP_ICON_16,
   APP_ICON_DOCK_256,
+  APP_ICON_DOCK_DARK_256,
   TRAY_DARK_16,
   TRAY_DARK_32,
   TRAY_LIGHT_16,
@@ -47,16 +48,9 @@ export function trayIcon(): Electron.NativeImage {
     : withRepresentations(TRAY_LIGHT_16, TRAY_LIGHT_32)
 }
 
-/**
- * Framed colour icon for window-level surfaces.
- *
- * Development runs inside `Electron.app`, so without this the Dock and window
- * switcher would show Electron's own logo instead of ours. The 256px frame is
- * the 1x representation; the OS downsamples for the smaller slots, which lands
- * cleaner than handing it several hand-picked sizes.
- */
-export function appIcon(): Electron.NativeImage {
-  return decode(APP_ICON_DOCK_256)
+/** Bitmap fallback for Dock tiles without a QuickPlay asset catalog. */
+export function dockFallbackIcon(): Electron.NativeImage {
+  return decode(nativeTheme.shouldUseDarkColors ? APP_ICON_DOCK_DARK_256 : APP_ICON_DOCK_256)
 }
 
 /** Small framed icon, for 16px-thumbnail surfaces such as `setThumbarButtons`. */

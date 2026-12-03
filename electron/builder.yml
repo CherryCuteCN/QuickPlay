@@ -24,7 +24,7 @@ mac:
   artifactName: ${productName}-${version}-mac-${arch}.${ext}
   category: public.app-category.utilities
   # Icon set comes from `pnpm icons:build` (scripts/build-app-icons.mjs).
-  icon: build/icon.icns
+  icon: build/Icon.icon
   # Menu-bar-only app: declaring the accessory role in Info.plist keeps macOS
   # from ever creating a Dock icon, so a cold start no longer flashes one.
   # `modules/windows/activation.ts` raises the policy while a real window is open.
@@ -34,6 +34,8 @@ mac:
   target:
     - dmg
     - zip
+dmg:
+  icon: build/icon.icns
 win:
   artifactName: ${productName}-${version}-Setup.${ext}
   icon: build/icon.ico

@@ -9,7 +9,7 @@
 | Linux x64 | `pnpm electron:pack --linux AppImage --x64 --publish never` | AppImage、`latest-linux.yml` |
 | Linux ARM64 | `pnpm electron:pack --linux AppImage --arm64 --publish never` | AppImage、`latest-linux-arm64.yml` |
 
-macOS 的更新包须使用与已安装版本相同 Apple Team 的 Developer ID Application 签名。面向用户分发时配置 Apple 公证凭据。Windows 发布时配置 Authenticode 签名，后续版本沿用同一发布者。Linux AppImage 的文件及其所在目录须可写。
+macOS 打包需要 Xcode 26 或更新版本来编译 Dock 图标的外观资源。macOS 的更新包须使用与已安装版本相同 Apple Team 的 Developer ID Application 签名。面向用户分发时配置 Apple 公证凭据。Windows 发布时配置 Authenticode 签名，后续版本沿用同一发布者。Linux AppImage 的文件及其所在目录须可写。
 
 在同一个 GitHub Release 草稿上传对应平台的上述附件。保留 electron-builder 生成的文件名和内容，附件齐全后发布为正式版并标记为最新发行版。应用使用正式标签对应的更新清单，版本号必须与根目录 `package.json` 一致。
 

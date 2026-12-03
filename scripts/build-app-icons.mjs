@@ -8,15 +8,14 @@
  * script after replacing the source regenerates the whole set.
  *
  * What it produces:
- *   build/icon.png, icon.icns, icon.ico, icons/*.png  electron-builder inputs
+ *   build/Icon.icon, icon.icns, icon.ico, icons/*.png electron-builder inputs
  *   build/theme/*                                     inspectable variants
  *   electron/modules/branding/icons.ts                main-process payloads
  *   public/favicon.ico, apple-touch-icon.png          browser shell
  *   public/icons/*                                    theme-aware dev favicons
  *
- * Development matters as much as the package: `electron .` never runs
- * electron-builder, so the tray, Dock and window icons come from the inlined
- * payloads in `electron/modules/branding/icons.ts` rather than from `build/`.
+ * The tray and runtime Dock fallback use the inlined payloads in
+ * `electron/modules/branding/icons.ts`, including when running `electron .`.
  *
  * Every output is re-encoded from raw pixels, so source metadata (tEXt chunks,
  * timestamps, EXIF) never reaches the shipped files.
@@ -139,6 +138,41 @@ async function tintToSolid(buffer, colour) {
 }
 
 const png = options => ({ compressionLevel: 9, effort: 10, adaptiveFiltering: true, ...options })
+
+async function writeMacIcon(glyph, whiteGlyph, canvas, glyphWidth) {
+  const iconDir = path.join(BUILD_DIR, 'Icon.icon')
+  const assetsDir = path.join(iconDir, 'Assets')
+  await mkdir(assetsDir, { recursive: true })
+
+  const light = await placeGlyph(glyph, canvas, glyphWidth)
+  const dark = await placeGlyph({ buffer: whiteGlyph }, canvas, glyphWidth)
+  await Promise.all([
+    writeFile(path.join(assetsDir, 'Loop.png'), light.buffer),
+    writeFile(path.join(assetsDir, 'LoopDark.png'), dark.buffer),
+  ])
+
+  // Keep the loop separate from the background so macOS can render Clear
+  // and Tinted from the layers.
+  const icon = {
+    'fill-specializations': [
+      { value: { 'automatic-gradient': 'extended-srgb:0.965,0.965,0.980,1' } },
+      { appearance: 'dark', value: { 'automatic-gradient': 'extended-srgb:0.075,0.075,0.090,1' } },
+    ],
+    'groups': [{
+      layers: [{
+        'name': 'QuickPlay loop',
+        'glass': true,
+        'image-name-specializations': [
+          { value: 'Loop.png' },
+          { appearance: 'dark', value: 'LoopDark.png' },
+          { appearance: 'tinted', value: 'LoopDark.png' },
+        ],
+      }],
+    }],
+    'supported-platforms': { squares: ['macOS'] },
+  }
+  await writeFile(path.join(iconDir, 'icon.json'), `${JSON.stringify(icon, null, 2)}\n`)
+}
 
 /**
  * Encodes a square PNG.
@@ -268,6 +302,8 @@ async function main() {
   masters['mono-white'] = await tintToSolid(masters.glyph, [255, 255, 255])
 
   // --- electron-builder -----------------------------------------------------
+  const mac = variants['light-mac']
+  await writeMacIcon(glyph, whiteGlyph, CANVAS, mac.plate * mac.glyph)
   await writeFile(path.join(BUILD_DIR, 'icon.png'), masters['light-mac'])
   const icoSizes = [16, 24, 32, 48, 64, 128, 256]
   await writeFile(path.join(BUILD_DIR, 'icon.ico'), buildIco(await Promise.all(
@@ -330,9 +366,7 @@ async function main() {
   }
 
   // --- Electron runtime -----------------------------------------------------
-  // The packaged app gets its icon from electron-builder, but development never
-  // runs the packager, and the tray is the only surface the app paints there.
-  // Inline the payloads so the main process reads them without touching disk.
+  // Inline the tray and fallback payloads for the main process.
   const runtime = {
     // macOS menu bar: flat black + alpha, the OS recolours it to match.
     TRAY_TEMPLATE_16: await encode(masters.mono, 16),
@@ -343,10 +377,9 @@ async function main() {
     TRAY_DARK_32: await encode(masters['mono-white'], 32),
     TRAY_LIGHT_16: await encode(masters.mono, 16),
     TRAY_LIGHT_32: await encode(masters.mono, 32),
-    // Framed colour icon for window chrome and taskbar-button surfaces.
-    // Uses the Apple-padded master, so the Dock matches the .icns instead of
-    // bleeding to the edge of the tile.
+    // Runtime Dock fallback for development and macOS without icon styles.
     APP_ICON_DOCK_256: await encode(masters['light-mac'], 256),
+    APP_ICON_DOCK_DARK_256: await encode(masters['dark-mac'], 256),
     APP_ICON_16: await encode(masters.light, 16),
   }
 

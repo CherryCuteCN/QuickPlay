@@ -1,8 +1,12 @@
-import { app } from 'electron'
-import { appIcon } from '../branding/index.js'
+import { app, nativeTheme } from 'electron'
+import { dockFallbackIcon } from '../branding/index.js'
 import { logger } from '../log/index.js'
 
 const log = logger('activation')
+// Leave the bundle icon in control on macOS 26+ so the system can apply
+// Dark, Clear and Tinted even when the app's own theme differs.
+const usesFallbackDockIcon = process.platform === 'darwin'
+  && (!app.isPackaged || Number.parseInt(process.getSystemVersion(), 10) < 26)
 
 // macOS reads a process's activation policy from Info.plist before main() runs,
 // so the packaged app declares `LSUIElement` and boots as an accessory process:
@@ -25,23 +29,21 @@ let regularWindowOpen = false
  * development is Electron.app. So this has to run *after* every policy write,
  * not once at startup — otherwise `pnpm electron:dev` shows Electron's logo the
  * moment the settings window opens.
- *
- * Packaged builds read their icon from the bundle itself, so they skip this.
  */
 function applyDockIcon(): void {
-  // `app.dock` only exists once the app is ready; the activation policy is set
-  // before that on purpose (so dev never flashes an icon), and that call stays
-  // on the `accessory` branch anyway.
-  if (app.isPackaged || !app.isReady())
+  if (!app.isReady() || (!regularWindowOpen && trayAvailable))
     return
   try {
-    app.dock?.setIcon(appIcon())
+    app.dock?.setIcon(dockFallbackIcon())
   }
   catch (error) {
     // A Dock icon is cosmetic; never take the app down over it.
     log.error('无法设置 Dock 图标', { error })
   }
 }
+
+if (usesFallbackDockIcon)
+  nativeTheme.on('updated', applyDockIcon)
 
 function sync(): void {
   if (process.platform !== 'darwin')
@@ -59,7 +61,7 @@ function sync(): void {
   }
   // Only meaningful while the policy is `regular`; with `accessory` there is no
   // tile to paint, and the call is a harmless no-op.
-  if (policy === 'regular') {
+  if (usesFallbackDockIcon && policy === 'regular') {
     applyDockIcon()
     // Raising the policy makes macOS rebuild the Dock tile from the bundle, and
     // that rebuild can land a run loop later — which would silently undo the
