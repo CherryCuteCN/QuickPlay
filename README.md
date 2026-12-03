@@ -63,7 +63,7 @@ Track and audio quality availability depend on the provider's catalog and your a
 
 ## Plugins
 
-Install third-party music providers or extensions built with Vue and other web frameworks from **Settings → Plugins**. See the [QuickPlay plugin guide](docs/guide/plugins.md) for extension surfaces, app permissions, and packaging.
+Install third-party music providers or extensions built with Vue and other web frameworks from **Settings → Plugins**. See the [QuickPlay plugin guide](docs/plugins/index.md) for extension surfaces, app permissions, and packaging.
 
 ## Development
 

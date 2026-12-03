@@ -3,14 +3,69 @@ import { fileURLToPath } from 'node:url'
 
 import { BiDirectionalLinks } from '@nolebase/markdown-it-bi-directional-links'
 import { InlineLinkPreviewElementTransform } from '@nolebase/vitepress-plugin-inline-link-preview/markdown-it'
-import { calculateSidebar } from '@nolebase/vitepress-plugin-sidebar'
 import UnoCSS from 'unocss/vite'
-import { defineConfig } from 'vitepress'
+import { defineConfig, type DefaultTheme } from 'vitepress'
 
 const configDir = dirname(fileURLToPath(import.meta.url))
 // Markdown sources live next to `.vitepress`. Bi-directional links resolve
 // file names against this directory.
 const contentDir = resolve(configDir, '..')
+
+// The site is split into stable sections: the guide for listeners, `plugins/`
+// for plugin authors, and `development/` for contributors. Sidebars are
+// declared explicitly so each section keeps the order the pages are written
+// in instead of being sorted by heading text.
+const guideSidebar: DefaultTheme.SidebarItem[] = [
+  { text: 'Getting started', link: '/guide/' },
+  { text: 'Features', link: '/guide/features' },
+  { text: 'Music providers', link: '/guide/providers' },
+]
+
+const pluginsSidebar: DefaultTheme.SidebarItem[] = [
+  { text: 'Overview', link: '/plugins/' },
+  { text: 'Framework UI (v3)', link: '/plugins/framework-ui' },
+  { text: 'Declarative extensions (v2)', link: '/plugins/declarative' },
+  { text: 'Music providers (v1)', link: '/plugins/music-provider' },
+  { text: 'Sandbox and network', link: '/plugins/security' },
+  { text: 'Packaging and release checks', link: '/plugins/packaging' },
+]
+
+const developmentSidebar: DefaultTheme.SidebarItem[] = [
+  { text: 'Local development', link: '/development/' },
+  { text: 'Project structure', link: '/development/project-structure' },
+]
+
+const sidebar: DefaultTheme.Sidebar = {
+  '/guide/': guideSidebar,
+  '/plugins/': pluginsSidebar,
+  '/development/': developmentSidebar,
+}
+
+const zhGuideSidebar: DefaultTheme.SidebarItem[] = [
+  { text: '快速开始', link: '/zh/guide/' },
+  { text: '功能一览', link: '/zh/guide/features' },
+  { text: '音乐提供商', link: '/zh/guide/providers' },
+]
+
+const zhPluginsSidebar: DefaultTheme.SidebarItem[] = [
+  { text: '概览', link: '/zh/plugins/' },
+  { text: '框架界面 (v3)', link: '/zh/plugins/framework-ui' },
+  { text: '声明式扩展 (v2)', link: '/zh/plugins/declarative' },
+  { text: '歌曲提供商 (v1)', link: '/zh/plugins/music-provider' },
+  { text: '沙箱与网络', link: '/zh/plugins/security' },
+  { text: '打包与验收', link: '/zh/plugins/packaging' },
+]
+
+const zhDevelopmentSidebar: DefaultTheme.SidebarItem[] = [
+  { text: '本地开发', link: '/zh/development/' },
+  { text: '目录结构', link: '/zh/development/project-structure' },
+]
+
+const zhSidebar: DefaultTheme.Sidebar = {
+  '/zh/guide/': zhGuideSidebar,
+  '/zh/plugins/': zhPluginsSidebar,
+  '/zh/development/': zhDevelopmentSidebar,
+}
 
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
@@ -58,12 +113,11 @@ export default defineConfig({
       themeConfig: {
         nav: [
           { text: '首页', link: '/zh/' },
-          { text: '示例', link: '/zh/guide/markdown-examples' },
-          { text: 'API', link: '/zh/guide/api-examples' },
+          { text: '指南', link: '/zh/guide/' },
+          { text: '插件', link: '/zh/plugins/' },
+          { text: '开发', link: '/zh/development/' },
         ],
-        // `base` strips the `zh` segment from the generated links so the
-        // Chinese tree mirrors the English one without an extra "zh" group.
-        sidebar: calculateSidebar(['zh/guide'], 'zh'),
+        sidebar: zhSidebar,
         outline: {
           level: [2, 3],
           label: '本页目录',
@@ -130,12 +184,14 @@ export default defineConfig({
 
     nav: [
       { text: 'Home', link: '/' },
-      { text: 'Examples', link: '/guide/markdown-examples' },
-      { text: 'API', link: '/guide/api-examples' },
+      { text: 'Guide', link: '/guide/' },
+      { text: 'Plugins', link: '/plugins/' },
+      { text: 'Development', link: '/development/' },
     ],
 
-    // Auto-generated from `guide/` by the Nolebase sidebar plugin.
-    sidebar: calculateSidebar(['guide']),
+    // Declared once at the top of this file; the Chinese tree mirrors it under
+    // `/zh/` with its own translated labels.
+    sidebar,
 
     socialLinks: [
       { icon: 'github', link: 'https://github.com/CherryCuteCN/QuickPlay' },

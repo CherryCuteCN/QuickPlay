@@ -11,11 +11,11 @@ hero:
     alt: QuickPlay
   actions:
     - theme: brand
-      text: Markdown 示例
-      link: /zh/guide/markdown-examples
+      text: 快速开始
+      link: /zh/guide/
     - theme: alt
-      text: API 示例
-      link: /zh/guide/api-examples
+      text: 插件文档
+      link: /zh/plugins/
     - theme: alt
       text: GitHub
       link: https://github.com/CherryCuteCN/QuickPlay

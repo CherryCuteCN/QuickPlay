@@ -30,8 +30,9 @@ const footerStrings: Record<string, FooterStrings> = {
     social: 'Social',
     siteLinks: [
       { label: 'Home', path: '/' },
-      { label: 'Markdown Examples', path: '/guide/markdown-examples' },
-      { label: 'API Examples', path: '/guide/api-examples' },
+      { label: 'Guide', path: '/guide/' },
+      { label: 'Plugins', path: '/plugins/' },
+      { label: 'Development', path: '/development/' },
     ],
     socialLinks: [
       { label: 'GitHub', href: 'https://github.com/CherryCuteCN/QuickPlay' },
@@ -52,8 +53,9 @@ const footerStrings: Record<string, FooterStrings> = {
     social: '社交',
     siteLinks: [
       { label: '首页', path: '/' },
-      { label: 'Markdown 示例', path: '/guide/markdown-examples' },
-      { label: 'API 示例', path: '/guide/api-examples' },
+      { label: '指南', path: '/guide/' },
+      { label: '插件', path: '/plugins/' },
+      { label: '开发', path: '/development/' },
     ],
     socialLinks: [
       { label: 'GitHub', href: 'https://github.com/CherryCuteCN/QuickPlay' },
