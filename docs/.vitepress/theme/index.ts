@@ -30,8 +30,8 @@ export const Theme: ThemeConfig = {
       'nav-bar-content-after': () => h(NolebaseEnhancedReadabilitiesMenu),
       // The same controls, condensed, for narrow screens.
       'nav-screen-content-after': () => h(NolebaseEnhancedReadabilitiesScreenMenu),
-      // Replaces the default `themeConfig.footer` block: brand lockup, links,
-      // appearance switch, and copyright on every page.
+      // Brand lockup, links, appearance switch, and copyright. Rendered on
+      // landing pages only; article pages opt in with `footer: true`.
       'layout-bottom': () => h(SiteFooter),
     })
   },

@@ -38,13 +38,23 @@ const copyrightText = computed(() =>
   strings.value.copyright.replace('{year}', String(year.value)),
 )
 
+// The footer belongs to landing pages only. Article pages end with the
+// previous/next navigation, so they skip it unless a page opts in with
+// `footer: true`; `footer: false` still forces it off anywhere.
+const showFooter = computed(() => {
+  if (frontmatter.value.footer === false) {
+    return false
+  }
+  return frontmatter.value.footer === true || frontmatter.value.layout === 'home'
+})
+
 const linkClass = '-ml-2 w-fit self-start rounded-md px-2 py-1.5 text-sm text-zinc-600 transition-colors hover:text-zinc-900 hover:underline active:bg-zinc-100 dark:text-zinc-400 dark:hover:text-zinc-100 dark:active:bg-zinc-800'
 const legalClass = '-my-2 inline-block w-fit py-2 text-[0.8125rem] text-zinc-500 transition-colors hover:text-zinc-900 sm:text-sm sm:text-zinc-600 dark:text-zinc-400 dark:hover:text-zinc-100'
 </script>
 
 <template>
   <footer
-    v-if="frontmatter.footer !== false"
+    v-if="showFooter"
     class="w-full mt-16 border-t border-zinc-200/80 dark:border-zinc-800"
   >
     <div class="mx-auto w-full px-4 py-14 sm:px-8 sm:py-16 lg:px-10 lg:py-20">
