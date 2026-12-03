@@ -60,6 +60,56 @@ describe('extension packages and output', () => {
     expect(store.activeMusic(id)).toBeNull()
   })
 
+  it('validates new surfaces and grants, including window-only packages', () => {
+    const entry = 'document.title = "Window";'
+    const packageFor = (apiVersion: number, surfaces: string[], permissions: string[]) => ({
+      ...raw, apiVersion, entry, capabilities: { extension: { surfaces, permissions } },
+    })
+    expect(parseManifest(packageFor(3, ['search', 'library', 'settings.quality'], ['storage', 'playback.read']))).not.toBeNull()
+    expect(parseManifest(packageFor(3, [], ['window.open']))).not.toBeNull()
+    expect(parseManifest(packageFor(3, [], []))).toBeNull()
+    expect(parseManifest(packageFor(3, ['window'], ['window.open']))).toBeNull()
+    expect(parseManifest(packageFor(2, ['search'], ['window.open']))).toBeNull()
+  })
+
+  it('persists bounded private data, denies disabled plugins and removes data on uninstall', () => {
+    const root = join(directory, 'data-store')
+    let store = new PluginStore(root)
+    const install = (id: string, permissions: string[]) => {
+      const path = join(directory, id + '.quickplay-plugin.json')
+      writeFileSync(path, JSON.stringify({
+        ...raw, id, apiVersion: 3, entry: 'document.title = "Storage";',
+        capabilities: { extension: { surfaces: ['settings.plugins'], permissions } },
+      }))
+      expect(store.install(path).status).toBe('ok')
+      return path
+    }
+    const first = 'plugin-storage'
+    const second = 'plugin-storage-other'
+    const firstPath = install(first, ['storage'])
+    install(second, ['storage'])
+    const save = { type: 'storage.set', key: 'prefs', value: 'hello' }
+    const read = { type: 'storage.get', key: 'prefs' }
+    expect(store.data(first, save)).toBeNull()
+    expect(store.setEnabled(first, true).status).toBe('ok')
+    expect(store.setEnabled(second, true).status).toBe('ok')
+    expect(store.data(first, save)).toBe(true)
+    expect(store.data(first, { ...save, key: '../escape' })).toBeNull()
+    for (let index = 0; index < 7; index++)
+      expect(store.data(first, { ...save, key: `item-${index}`, value: 'x'.repeat(2048) })).toBe(true)
+    expect(store.data(first, { ...save, key: 'over-quota', value: 'x'.repeat(2048) })).toBe(false)
+
+    store = new PluginStore(root)
+    expect(store.data(first, read)).toBe('hello')
+    expect(store.data(second, read)).toBeNull()
+    expect(store.setEnabled(first, false).status).toBe('ok')
+    expect(store.data(first, read)).toBeNull()
+    expect(store.remove(first).status).toBe('ok')
+    expect(store.install(firstPath).status).toBe('ok')
+    expect(store.setEnabled(first, true).status).toBe('ok')
+    expect(store.data(first, read)).toBeNull()
+  })
+
   it('rejects raw markup blocks, commands without permission, and effects on page open', () => {
     expect(parseExtensionOutput('{"blocks":[{"type":"html","html":"<script></script>"}]}', [], false)).toBeNull()
     expect(parseExtensionOutput('{"blocks":[{"type":"button","label":"x","action":"y","href":"file:///x"}]}', [], false)).toBeNull()

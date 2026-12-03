@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { extensionSurfacePath, extensionSurfaces } from '@quickplay/plugins'
 defineProps<{
   title: string
 }>()
+const path = useRoute().path.replace(/\/$/, '')
+const surface = extensionSurfaces.find(surface => surface !== 'settings.plugins' && extensionSurfacePath(surface) === path)
 </script>
 
 <template>
@@ -14,6 +17,7 @@ defineProps<{
 
     <div class="qp-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-(--qp-gutter) pb-10">
       <slot />
+      <PluginExtensionSurface v-if="surface" :surface="surface" />
     </div>
   </section>
 </template>

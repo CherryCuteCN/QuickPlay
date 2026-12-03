@@ -9,6 +9,7 @@ const busy = ref(false)
 const ready = ref(false)
 const error = ref('')
 const removal = ref<PluginId | null>(null)
+const openingWindow = ref<PluginId | null>(null)
 
 onMounted(async () => {
   const api = window.quickplay?.plugins
@@ -58,6 +59,24 @@ function toggle(plugin: InstalledPlugin): void {
     void mutate(() => api.setEnabled(plugin.id, !plugin.enabled))
 }
 
+async function openWindow(id: PluginId): Promise<void> {
+  const api = window.quickplay?.pluginSurfaces
+  if (!api || openingWindow.value)
+    return
+  openingWindow.value = id
+  error.value = ''
+  try {
+    if (!await api.openPluginWindow(id, 'settings.plugins'))
+      error.value = t('settings.plugins.panelError')
+  }
+  catch {
+    error.value = t('settings.plugins.panelError')
+  }
+  finally {
+    openingWindow.value = null
+  }
+}
+
 function remove(id: PluginId): void {
   const api = window.quickplay?.plugins
   if (api)
@@ -95,15 +114,24 @@ function remove(id: PluginId): void {
                 >
                   {{ t(plugin.enabled ? 'settings.plugins.enabled' : 'settings.plugins.disabled') }}
                 </UButton>
+                <UButton
+                  v-if="plugin.enabled && plugin.extension?.permissions.includes('window.open')"
+                  color="neutral"
+                  variant="outline"
+                  :loading="openingWindow === plugin.id"
+                  @click="openWindow(plugin.id)"
+                >
+                  {{ t('settings.plugins.openWindow') }}
+                </UButton>
                 <UButton color="neutral" variant="ghost" :disabled="busy" @click="removal = plugin.id">
                   {{ t('settings.plugins.remove') }}
                 </UButton>
               </div>
             </div>
             <template v-if="plugin.extension">
-              <p class="text-sm text-muted">
+              <p v-if="plugin.extension.surfaces.length" class="text-sm text-muted">
                 {{ t('settings.plugins.panelLocations', {
-                  pages: plugin.extension.surfaces.map(surface => t(`settings.plugins.surfaces.${surface.split('.')[1]}`)).join(' · '),
+                  pages: plugin.extension.surfaces.map(surface => t(`settings.plugins.surfaces.${surface}`)).join(' · '),
                 }) }}
               </p>
               <p v-if="plugin.extension.network" class="text-sm text-muted">
@@ -111,7 +139,7 @@ function remove(id: PluginId): void {
               </p>
               <p v-if="plugin.extension.permissions.length" class="text-sm text-muted">
                 {{ t('settings.plugins.panelPermissions', {
-                  permissions: plugin.extension.permissions.map(permission => t(`settings.plugins.permissions.${permission.split('.')[0]}`)).join(' · '),
+                  permissions: plugin.extension.permissions.map(permission => t(`settings.plugins.permissions.${permission}`)).join(' · '),
                 }) }}
               </p>
             </template>

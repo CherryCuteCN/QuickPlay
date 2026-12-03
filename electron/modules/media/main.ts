@@ -10,6 +10,7 @@ export type { MediaTransport } from './transport.js'
 let installed = false
 /** The renderer that most recently published playback; OS controls go there. */
 let owner: WebContents | null = null
+let snapshot: MediaState | null = null
 
 /**
  * The slice of playback the tray menu paints from.
@@ -110,6 +111,7 @@ export function installMedia(): void {
     if (!state)
       return
     owner = event.sender
+    snapshot = state
     syncMpris(state)
     publishTransport(state)
     publishState(state)
@@ -118,6 +120,10 @@ export function installMedia(): void {
   listenMpris((command: MediaCommandEvent) => {
     sendMediaCommand(command)
   })
+}
+
+export function mediaSnapshot(): MediaState | null {
+  return owner && !owner.isDestroyed() && owner.getOSProcessId() > 0 ? snapshot : null
 }
 
 /** Sends one control to the renderer that last reported playback. */
@@ -178,6 +184,7 @@ function publishState(state: MediaState): void {
 
 export function disposeMedia(): void {
   owner = null
+  snapshot = null
   transportListeners.clear()
   stateListeners.clear()
   destroyMpris()

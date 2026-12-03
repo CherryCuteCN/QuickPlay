@@ -386,6 +386,7 @@ onScopeDispose(() => {
         </button>
       </div>
     </header>
+    <PluginExtensionSurface surface="library" compact />
 
     <LibraryRail
       v-if="!inPlaylist && !catalogTrail.length"

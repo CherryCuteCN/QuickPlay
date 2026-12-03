@@ -1,6 +1,6 @@
-import { EXTENSION_PLUGIN_API_VERSION, isExtensionSurface, isPluginId, type ExtensionEffect, type ExtensionState, type ExtensionSurface, type ExtensionView } from '@quickplay/plugins'
+import { EXTENSION_PLUGIN_API_VERSION, extensionSurfacePath, isExtensionSurface, isPluginId, type ExtensionEffect, type ExtensionState, type ExtensionSurface, type ExtensionView } from '@quickplay/plugins'
 import { runExtension, type PluginStore } from '@quickplay/plugins/host'
-import type { IpcMainInvokeEvent } from 'electron'
+import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 import { applyThemePreference } from '../chrome/main.js'
 import { handleDesktopRequest } from '../host/ipc.js'
 import { pluginWorkerPath } from '../host/paths.js'
@@ -16,29 +16,27 @@ interface ExtensionSession {
 }
 
 const sessions = new WeakMap<AbortSignal, Map<ExtensionSurface, ExtensionSession>>()
-const routes: Record<ExtensionSurface, string> = {
-  'settings.plugins': '/settings/plugins',
-  'settings.appearance': '/settings/appearance',
-}
-
-export function isOnExtensionSurface(event: IpcMainInvokeEvent, surface: ExtensionSurface): boolean {
-  const settings = heldWindow('settings')
+export function isOnExtensionSurface(event: IpcMainEvent | IpcMainInvokeEvent, surface: ExtensionSurface): boolean {
+  const owner = heldWindow(surface === 'search' || surface === 'library' ? surface : 'settings')
   const frame = event.senderFrame
-  if (!settings || settings.webContents !== event.sender || !frame || frame.detached)
-    return false
-  return isExtensionSurfaceUrl(frame.url, surface)
+  return Boolean(owner && owner.webContents === event.sender && frame && !frame.detached
+    && frame === event.sender.mainFrame && isExtensionSurfaceUrl(frame.url, surface))
 }
 
 export function isExtensionSurfaceUrl(value: string, surface: ExtensionSurface): boolean {
-  return isRendererUrl(value) && URL.parse(value)?.pathname.replace(/\/$/, '') === routes[surface]
+  return isRendererUrl(value) && URL.parse(value)?.pathname.replace(/\/$/, '') === extensionSurfacePath(surface)
 }
 
 export function applyExtensionEffect(effect: ExtensionEffect): boolean {
-  if (effect.type === 'appearance.theme') {
-    applyThemePreference(effect.value)
-    return true
+  switch (effect.type) {
+    case 'appearance.theme':
+      applyThemePreference(effect.value)
+      return true
+    case 'playback.control': return sendMediaCommand({ command: effect.value })
+    case 'playback.seek': return sendMediaCommand({ command: 'seek', positionMs: effect.value })
+    case 'playback.volume': return sendMediaCommand({ command: 'volume', volume: effect.value })
+    case 'playback.mode': return sendMediaCommand({ command: 'setMode', mode: effect.value })
   }
-  return sendMediaCommand({ command: effect.value })
 }
 
 function sessionFor(signal: AbortSignal, surface: ExtensionSurface): ExtensionSession {

@@ -2,7 +2,7 @@ import type { AudioQuality } from '@quickplay/providers/quality'
 import type { ExtensionSurface, ExtensionView, FrameExtensionGrant } from './extensions.js'
 
 export * from './extensions.js'
-export { parsePluginUiMessage } from './frame-messages.js'
+export { parsePluginUiMessage, parsePluginUiRequest } from './frame-messages.js'
 
 export const MUSIC_PLUGIN_API_VERSION = 1
 export const EXTENSION_PLUGIN_API_VERSION = 2
@@ -56,6 +56,12 @@ export interface PluginSettingsBridge {
   install: () => Promise<PluginMutationResult>
   setEnabled: (id: PluginId, enabled: boolean) => Promise<PluginMutationResult>
   remove: (id: PluginId) => Promise<PluginMutationResult>
+}
+
+export interface PluginSurfaceBridge {
+  listExtensions: (surface: ExtensionSurface) => Promise<InstalledPlugin[]>
+  onExtensionsChanged: (listener: () => void) => () => void
+  openPluginWindow: (id: PluginId, surface: ExtensionSurface) => Promise<boolean>
   openExtension: (id: PluginId, surface: ExtensionSurface) => Promise<ExtensionView | null>
   runExtensionAction: (id: PluginId, surface: ExtensionSurface, action: string) => Promise<ExtensionView | null>
   openPluginUi: (id: PluginId, surface: ExtensionSurface) => Promise<string | null>

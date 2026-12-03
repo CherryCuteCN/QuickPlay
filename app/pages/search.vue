@@ -253,6 +253,8 @@ onMounted(() => {
         @composition-end="setComposing(false)"
       />
 
+      <PluginExtensionSurface v-if="!artist" surface="search" compact />
+
       <SearchPanel :open="open">
         <div v-if="sources.length" class="px-4 pt-2">
           <select

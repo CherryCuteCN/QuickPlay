@@ -5,7 +5,7 @@ import type { QQMusicAuthStatus, QQMusicHighlight, QQMusicPlayback, QQMusicPollR
 import type { UpdaterBridge } from './modules/updater/contract.js'
 import type { OnboardingBridge } from './modules/onboarding/contract.js'
 import type { DesktopShell } from './modules/shell/contract.js'
-import type { PluginProviderSource, PluginSettingsBridge, PluginStream } from '@quickplay/plugins'
+import type { PluginProviderSource, PluginSettingsBridge, PluginStream, PluginSurfaceBridge } from '@quickplay/plugins'
 import type { LyricSheet } from '@quickplay/providers'
 import type { LibraryPage, LibraryPageRequest, LibraryPlaylistDetail, LibraryProviderId, LibrarySettings, LibraryView } from '../shared/library.js'
 import type { LyricClock, LyricFaceFile, LyricFacePick, LyricWindowState } from '../shared/lyrics.js'
@@ -19,6 +19,7 @@ export interface QuickPlayDesktop {
   onboarding?: OnboardingBridge
   updater?: UpdaterBridge
   plugins?: PluginSettingsBridge
+  pluginSurfaces?: PluginSurfaceBridge
   pluginSources?: () => Promise<PluginProviderSource[]>
   resolvePluginStream?: (provider: string, songId: string) => Promise<PluginStream | null>
   platform: string

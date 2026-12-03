@@ -59,8 +59,8 @@ export function pluginUiRequestAllowed(
   return inlineAsset || ownCode
 }
 
-export function isDedicatedPluginProcess(pid: number, ownerPid: number, otherPids: Iterable<number>): boolean {
-  if (!Number.isInteger(pid) || pid <= 0 || ownerPid <= 0 || pid === ownerPid)
+export function isDedicatedPluginProcess(pid: number, ownerPid: number | null, otherPids: Iterable<number>): boolean {
+  if (!Number.isInteger(pid) || pid <= 0 || (ownerPid !== null && ownerPid <= 0) || pid === ownerPid)
     return false
   for (const other of otherPids) {
     if (pid === other)

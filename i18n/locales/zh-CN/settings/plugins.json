@@ -26,14 +26,37 @@
       "panelLocations": "可扩展的页面：{pages}",
       "panelPermissions": "启用时授予的应用权限：{permissions}",
       "surfaces": {
-        "plugins": "插件",
-        "appearance": "外观"
+        "search": "搜索",
+        "library": "曲库",
+        "settings": {
+          "plugins": "插件",
+          "appearance": "外观",
+          "quality": "音质",
+          "lyrics": "歌词设置",
+          "library": "曲库设置",
+          "notify": "通知",
+          "shortcuts": "快捷键",
+          "language": "语言",
+          "providers": "提供商",
+          "about": "关于"
+        }
       },
       "permissions": {
-        "appearance": "更改主题",
-        "playback": "控制播放"
+        "storage": "保存插件私有数据",
+        "appearance": {
+          "theme": "更改主题",
+          "read": "读取主题"
+        },
+        "playback": {
+          "control": "控制播放",
+          "read": "读取播放状态及当前歌曲信息"
+        },
+        "window": {
+          "open": "打开插件窗口"
+        }
       },
-      "publicNetwork": "可向公开 HTTPS 服务发起请求。"
+      "publicNetwork": "可向公开 HTTPS 服务发起请求。",
+      "openWindow": "打开窗口"
     }
   }
 }

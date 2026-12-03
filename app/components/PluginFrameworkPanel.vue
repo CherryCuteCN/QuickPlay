@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import type { ExtensionSurface, InstalledPlugin, PluginUiBounds, PluginUiStatus } from '@quickplay/plugins'
 
-const props = defineProps<{ plugin: InstalledPlugin, surface: ExtensionSurface }>()
+const props = defineProps<{ plugin: InstalledPlugin, surface: ExtensionSurface, compact?: boolean }>()
 const { t } = useI18n()
 const slot = ref<HTMLElement | null>(null)
 const token = ref<string | null>(null)
-const height = ref(360)
+const defaultHeight = props.compact ? 150 : 360
+const height = ref(defaultHeight)
 const busy = ref(false)
 const failed = ref(false)
 let frame = 0
 let previousBounds = ''
 let revoked = false
+const openingWindow = ref(false)
 let offStatus: (() => void) | undefined
 let resizeObserver: ResizeObserver | undefined
 
@@ -37,20 +39,20 @@ function scheduleBounds(): void {
     const signature = JSON.stringify(bounds)
     if (signature !== previousBounds) {
       previousBounds = signature
-      window.quickplay?.plugins?.placePluginUi(token.value, bounds)
+      window.quickplay?.pluginSurfaces?.placePluginUi(token.value, bounds)
     }
   })
 }
 
 function clear(): void {
   token.value = null
-  height.value = 360
+  height.value = defaultHeight
   previousBounds = ''
 }
 
 function close(): void {
   if (token.value)
-    window.quickplay?.plugins?.closePluginUi(token.value)
+    window.quickplay?.pluginSurfaces?.closePluginUi(token.value)
   clear()
   failed.value = false
 }
@@ -59,7 +61,7 @@ function statusChanged(status: PluginUiStatus): void {
   if (status.token !== token.value)
     return
   if (status.kind === 'resize') {
-    height.value = status.height
+    height.value = props.compact ? Math.min(status.height, 160) : status.height
     return
   }
   clear()
@@ -67,7 +69,7 @@ function statusChanged(status: PluginUiStatus): void {
 }
 
 async function open(): Promise<void> {
-  const api = window.quickplay?.plugins
+  const api = window.quickplay?.pluginSurfaces
   if (!api || busy.value)
     return
   busy.value = true
@@ -90,6 +92,22 @@ async function open(): Promise<void> {
   }
 }
 
+async function openWindow(): Promise<void> {
+  const api = window.quickplay?.pluginSurfaces
+  if (!api || openingWindow.value)
+    return
+  openingWindow.value = true
+  try {
+    failed.value = !await api.openPluginWindow(props.plugin.id, props.surface)
+  }
+  catch {
+    failed.value = true
+  }
+  finally {
+    openingWindow.value = false
+  }
+}
+
 watch(slot, (element) => {
   resizeObserver?.disconnect()
   if (element && resizeObserver) {
@@ -102,7 +120,7 @@ watch(slot, (element) => {
 })
 
 onMounted(() => {
-  offStatus = window.quickplay?.plugins?.onPluginUiStatus(statusChanged)
+  offStatus = window.quickplay?.pluginSurfaces?.onPluginUiStatus(statusChanged)
   resizeObserver = new ResizeObserver(scheduleBounds)
   window.addEventListener('resize', scheduleBounds)
   window.addEventListener('scroll', scheduleBounds, true)
@@ -125,12 +143,24 @@ onBeforeUnmount(() => {
   <article class="space-y-3 rounded-lg border border-default p-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h3 class="break-all font-medium">{{ plugin.name }}</h3>
-      <UButton v-if="!token" size="sm" color="neutral" variant="outline" :loading="busy" @click="open">
-        {{ t('settings.plugins.openPanel') }}
-      </UButton>
-      <UButton v-else size="sm" color="neutral" variant="ghost" @click="close">
-        {{ t('settings.plugins.closePanel') }}
-      </UButton>
+      <div class="flex flex-wrap gap-2">
+        <UButton v-if="!token" size="sm" color="neutral" variant="outline" :loading="busy" @click="open">
+          {{ t('settings.plugins.openPanel') }}
+        </UButton>
+        <UButton v-else size="sm" color="neutral" variant="ghost" @click="close">
+          {{ t('settings.plugins.closePanel') }}
+        </UButton>
+        <UButton
+          v-if="plugin.extension?.permissions.includes('window.open')"
+          size="sm"
+          color="neutral"
+          variant="outline"
+          :loading="openingWindow"
+          @click="openWindow"
+        >
+          {{ t('settings.plugins.openWindow') }}
+        </UButton>
+      </div>
     </div>
     <div
       v-if="token"

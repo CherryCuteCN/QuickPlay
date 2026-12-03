@@ -5,8 +5,8 @@
   "version": "1.0.0",
   "capabilities": {
     "extension": {
-      "surfaces": ["settings.plugins", "settings.appearance"],
-      "permissions": ["appearance.theme"]
+      "surfaces": ["settings.plugins", "settings.appearance", "search", "library"],
+      "permissions": ["appearance.theme", "playback.read", "window.open", "storage"]
     }
   }
 }

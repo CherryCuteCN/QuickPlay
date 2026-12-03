@@ -26,14 +26,37 @@
       "panelLocations": "Pages this plugin can extend: {pages}",
       "panelPermissions": "App permissions when enabled: {permissions}",
       "surfaces": {
-        "plugins": "Plugins",
-        "appearance": "Appearance"
+        "search": "Search",
+        "library": "Library",
+        "settings": {
+          "plugins": "Plugins",
+          "appearance": "Appearance",
+          "quality": "Sound quality",
+          "lyrics": "Lyrics settings",
+          "library": "Library settings",
+          "notify": "Notifications",
+          "shortcuts": "Shortcuts",
+          "language": "Language",
+          "providers": "Providers",
+          "about": "About"
+        }
       },
       "permissions": {
-        "appearance": "Change theme",
-        "playback": "Control playback"
+        "storage": "Save private plugin data",
+        "appearance": {
+          "theme": "Change theme",
+          "read": "Read theme"
+        },
+        "playback": {
+          "control": "Control playback",
+          "read": "Read current playback and track details"
+        },
+        "window": {
+          "open": "Open a plugin window"
+        }
       },
-      "publicNetwork": "Can make requests to public HTTPS services."
+      "publicNetwork": "Can make requests to public HTTPS services.",
+      "openWindow": "Open window"
     }
   }
 }

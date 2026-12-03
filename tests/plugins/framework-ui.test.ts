@@ -49,6 +49,10 @@ describe('framework plugin isolation', () => {
     expect(parsePluginUiMessage({ type: 'resize', height: Number.NaN })).toBeNull()
     expect(parsePluginUiMessage({ type: 'invoke', id: 1, effect: { type: 'openExternal', value: 'file:///x' } })).toBeNull()
     expect(parseEffect({ type: 'appearance.theme', value: 'dark' }, [])).toBeNull()
+    expect(parseEffect({ type: 'playback.seek', value: 1200 }, ['playback.control'])).toEqual({ type: 'playback.seek', value: 1200 })
+    expect(parseEffect({ type: 'playback.seek', value: -1 }, ['playback.control'])).toBeNull()
+    expect(parseEffect({ type: 'playback.volume', value: 1.01 }, ['playback.control'])).toBeNull()
+    expect(parseEffect({ type: 'playback.mode', value: 'shuffle' }, ['playback.read'])).toBeNull()
   })
 
   it('requires the plugin renderer to have a known process of its own', () => {

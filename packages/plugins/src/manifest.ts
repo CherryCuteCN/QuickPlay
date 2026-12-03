@@ -99,9 +99,11 @@ export function parseManifest(value: unknown): PluginManifest | null {
       || entry.length === 0)
       return null
     const { surfaces, permissions } = extension
-    if (!Array.isArray(surfaces) || surfaces.length === 0 || surfaces.length > extensionSurfaces.length || !surfaces.every(isExtensionSurface)
+    if (!Array.isArray(surfaces) || surfaces.length > extensionSurfaces.length || !surfaces.every(isExtensionSurface)
       || !Array.isArray(permissions) || permissions.length > extensionPermissions.length || !permissions.every(isExtensionPermission)
       || new Set(surfaces).size !== surfaces.length || new Set(permissions).size !== permissions.length)
+      return null
+    if (surfaces.length === 0 && (apiVersion !== FRAME_PLUGIN_API_VERSION || !permissions.includes('window.open')))
       return null
     const grant = { extension: { surfaces, permissions } }
     const { styles } = manifest
@@ -113,7 +115,8 @@ export function parseManifest(value: unknown): PluginManifest | null {
         return null
       return { apiVersion, id, name, version, entry, styles, capabilities: { extension: { surfaces, permissions, network } } }
     }
-    if (styles !== undefined || Buffer.byteLength(entry) > ENTRY_LIMIT)
+    if (styles !== undefined || Buffer.byteLength(entry) > ENTRY_LIMIT
+      || permissions.some(permission => permission !== 'appearance.theme' && permission !== 'playback.control'))
       return null
     return { apiVersion, id, name, version, entry, capabilities: grant }
   }

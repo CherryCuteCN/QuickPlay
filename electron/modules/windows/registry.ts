@@ -78,6 +78,11 @@ function syncDockPresence(): void {
   setRegularWindowOpen(regular)
 }
 
+export function trackRegularWindow(win: BrowserWindow): void {
+  win.once('closed', syncDockPresence)
+  syncDockPresence()
+}
+
 export function bindWindow(win: BrowserWindow, slot: DesktopShell): void {
   remember(win, slot)
 

@@ -1,4 +1,5 @@
 import type { ExtensionBlock, ExtensionEffect, ExtensionOutput, ExtensionPermission, ExtensionState } from './extensions.js'
+import { parsePluginEffect } from './frame-messages.js'
 import { cleanText, hasOnlyKeys, record } from './manifest.js'
 
 export const EXTENSION_OUTPUT_LIMIT = 16 * 1024
@@ -36,17 +37,9 @@ function parseState(value: unknown): ExtensionState | null {
 }
 
 export function parseEffect(value: unknown, permissions: readonly ExtensionPermission[]): ExtensionEffect | null {
-  const effect = record(value)
-  if (!effect || !hasOnlyKeys(effect, ['type', 'value']))
-    return null
-  const { type, value: parameter } = effect
-  if (type === 'appearance.theme' && permissions.includes(type)
-    && (parameter === 'system' || parameter === 'light' || parameter === 'dark'))
-    return { type, value: parameter }
-  if (type === 'playback.control' && permissions.includes(type)
-    && (parameter === 'play' || parameter === 'pause' || parameter === 'toggle' || parameter === 'next' || parameter === 'previous'))
-    return { type, value: parameter }
-  return null
+  const effect = parsePluginEffect(value)
+  const permission = effect?.type === 'appearance.theme' ? 'appearance.theme' : 'playback.control'
+  return permissions.includes(permission) ? effect : null
 }
 
 export function parseExtensionOutput(

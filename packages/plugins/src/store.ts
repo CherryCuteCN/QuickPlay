@@ -5,9 +5,13 @@ import {
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { EXTENSION_PLUGIN_API_VERSION, FRAME_PLUGIN_API_VERSION, MUSIC_PLUGIN_API_VERSION, isPluginId, type InstalledPlugin, type PluginId, type PluginMutationResult } from './index.js'
+import { parsePluginUiRequest } from './frame-messages.js'
 import { FRAME_PACKAGE_LIMIT, MANIFEST_LIMIT, PACKAGE_LIMIT, parseManifest, PLUGIN_LIMIT, record, type MusicPluginManifest, type PluginManifest } from './manifest.js'
 
 const STATE_FILE = 'plugin.json'
+const DATA_FILE = 'data.json'
+const DATA_LIMIT = 16 * 1024
+const DATA_KEYS = 32
 const STATE_LIMIT = FRAME_PACKAGE_LIMIT + 128
 
 function readPluginJson(path: string, limit: number): { data: unknown, size: number } {
@@ -89,10 +93,14 @@ export class PluginStore {
   }
 
   private save(directory: string, manifest: PluginManifest, enabled: boolean): void {
+    this.writeJson(directory, STATE_FILE, JSON.stringify({ manifest, enabled }))
+  }
+
+  private writeJson(directory: string, name: string, json: string): void {
     const temporary = join(directory, `state-${randomUUID()}.tmp`)
     try {
-      writeFileSync(temporary, JSON.stringify({ manifest, enabled }), { flag: 'wx', mode: 0o600 })
-      renameSync(temporary, join(directory, STATE_FILE))
+      writeFileSync(temporary, json, { flag: 'wx', mode: 0o600 })
+      renameSync(temporary, join(directory, name))
     }
     finally {
       try { unlinkSync(temporary) }
@@ -197,9 +205,53 @@ export class PluginStore {
     return { status: 'ok', plugins: this.list() }
   }
 
+  data(id: PluginId, raw: unknown): boolean | string | null {
+    const request = parsePluginUiRequest(raw)
+    const active = this.active(id)
+    if (!request || active?.manifest.apiVersion !== FRAME_PLUGIN_API_VERSION
+      || !active.manifest.capabilities.extension.permissions.includes('storage')
+      || (request.type !== 'storage.get' && request.type !== 'storage.set' && request.type !== 'storage.remove'))
+      return null
+
+    const directory = join(this.root, id)
+    try {
+      this.ensureRoot()
+      if (!lstatSync(directory).isDirectory())
+        return null
+      let stored: Record<string, unknown>
+      try {
+        stored = record(readPluginJson(join(directory, DATA_FILE), DATA_LIMIT).data) ?? {}
+      }
+      catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
+          return null
+        stored = {}
+      }
+      const data = Object.assign(Object.create(null) as Record<string, unknown>, stored)
+      if (request.type === 'storage.get') {
+        const value = data[request.key]
+        return typeof value === 'string' ? value : null
+      }
+      if (request.type === 'storage.set')
+        data[request.key] = request.value
+      else
+        delete data[request.key]
+      const json = JSON.stringify(data)
+      if (Object.keys(data).length > DATA_KEYS || Buffer.byteLength(json) > DATA_LIMIT)
+        return false
+      this.writeJson(directory, DATA_FILE, json)
+      return true
+    }
+    catch {
+      return null
+    }
+  }
+
   private cleanDirectory(directory: string): void {
     try { unlinkSync(join(directory, STATE_FILE)) }
     catch { /* The state may never have been written. */ }
+    try { unlinkSync(join(directory, DATA_FILE)) }
+    catch { /* Plugins may have no stored data. */ }
     try { rmdirSync(directory) }
     catch { /* Leave unrelated files in the directory. */ }
   }

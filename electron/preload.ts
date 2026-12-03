@@ -4,7 +4,7 @@ import { installMediaPreload } from './modules/media/preload.js'
 import { installLyricsPreload } from './modules/lyrics/preload.js'
 import { installLibraryPreload } from './modules/library/preload.js'
 import { installNotifyPreload } from './modules/notify/preload.js'
-import { installPluginSettingsPreload, pluginSources, resolvePluginStream } from './modules/plugins/preload.js'
+import { installPluginSettingsPreload, installPluginSurfacePreload, pluginSources, resolvePluginStream } from './modules/plugins/preload.js'
 import { installPlayerPreload } from './modules/player/preload.js'
 import { installProvidersPreload, installLyricBridgePreload } from './modules/providers/preload.js'
 import { installShellPreload } from './modules/shell/preload.js'
@@ -28,6 +28,7 @@ const api = {
     },
   } : {}),
   ...(shell === 'settings' ? { updater: installUpdaterPreload(), plugins: installPluginSettingsPreload() } : {}),
+  ...(shell === 'settings' || shell === 'search' || shell === 'library' ? { pluginSurfaces: installPluginSurfacePreload() } : {}),
   ...(shell === 'search' ? { pluginSources } : {}),
   ...(shell === 'player' ? { resolvePluginStream } : {}),
   platform: process.platform,

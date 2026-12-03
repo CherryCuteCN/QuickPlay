@@ -13,7 +13,7 @@ function close(): void {
 }
 
 async function update(action?: string): Promise<void> {
-  const api = window.quickplay?.plugins
+  const api = window.quickplay?.pluginSurfaces
   if (!api || busy.value)
     return
   busy.value = true

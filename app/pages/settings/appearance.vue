@@ -113,7 +113,6 @@ function onThemeKey(event: KeyboardEvent) {
         </span>
       </button>
     </div>
-    <PluginExtensionSurface surface="settings.appearance" />
   </SettingsPanel>
 </template>
 
