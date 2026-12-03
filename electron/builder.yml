@@ -36,17 +36,40 @@ mac:
     - zip
 dmg:
   icon: build/icon.icns
+  background: build/installer/background.png
+  iconSize: 104
+  contents:
+    - x: 180
+      y: 203
+      type: file
+    - x: 460
+      y: 203
+      type: link
+      path: /Applications
 win:
   artifactName: ${productName}-${version}-Setup.${ext}
   icon: build/icon.ico
   target:
     - nsis
 nsis:
+  oneClick: false
+  include: electron/installer.nsh
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
-  installerHeaderIcon: build/icon.ico
+  installerHeader: build/installer/header.bmp
+  installerSidebar: build/installer/sidebar.bmp
 linux:
   artifactName: ${productName}-${version}-linux-${arch}.${ext}
   icon: build/icons
+  syncDesktopName: true
+  category: AudioVideo;Audio;Player
+  description: Desktop music player with floating lyrics
+  desktop:
+    entry:
+      GenericName: Music Player
+      GenericName[zh_CN]: 音乐播放器
+      Comment[zh_CN]: 支持悬浮歌词的桌面音乐播放器
+      Keywords: music;audio;player;lyrics;
+      Keywords[zh_CN]: 音乐;音频;播放器;歌词;
   target:
     - AppImage

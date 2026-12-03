@@ -9,6 +9,7 @@
  *
  * What it produces:
  *   build/Icon.icon, icon.icns, icon.ico, icons/*.png electron-builder inputs
+ *   build/installer/*                                 NSIS and DMG artwork
  *   build/theme/*                                     inspectable variants
  *   electron/modules/branding/icons.ts                main-process payloads
  *   public/favicon.ico, apple-touch-icon.png          browser shell
@@ -23,6 +24,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import sharp from 'sharp'
+import { buildInstallerArt } from './build-installer-art.mjs'
 
 const root = process.cwd()
 const SOURCE = path.join(root, 'brand/app-icon-source.png')
@@ -283,6 +285,7 @@ async function main() {
   masters['mono-white'] = await tintToSolid(masters.glyph, [255, 255, 255])
 
   // --- electron-builder -----------------------------------------------------
+  await buildInstallerArt(path.join(BUILD_DIR, 'installer'), masters.light, path.join(PUBLIC_DIR, 'brand/logo.png'))
   const mac = variants['light-mac']
   await writeMacIcon(glyph, CANVAS, mac.plate * mac.glyph)
   await writeFile(path.join(BUILD_DIR, 'icon.png'), masters['light-mac'])
