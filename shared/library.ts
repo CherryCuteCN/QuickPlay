@@ -139,10 +139,8 @@ export interface LibraryPlaylistDetail {
  * playlist was opened on top of it — the playlist, which is also the answer to
  * "which shelf was I browsing" (its `section`).
  *
- * `playlist` is null while browsing shelves. It is deliberately not a page
- * number: reopening a long playlist at the row you stopped on means re-asking
- * for every page before it, so an open playlist is resumed from its first page
- * with the shelf it belongs to already selected.
+ * `playlist` is null while browsing shelves. Each list's scroll offset is
+ * stored by the renderer and restored once enough rows have loaded.
  */
 export interface LibraryView {
   section: LibrarySection

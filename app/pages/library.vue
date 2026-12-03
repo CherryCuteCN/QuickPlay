@@ -60,6 +60,7 @@ const {
   active,
   total,
   hasMore,
+  loadedPage,
   paging,
   pending,
   opened,
@@ -223,6 +224,8 @@ const subhead = computed(() => {
 
 /** Playlist view's own list, in the shape the rows component expects. */
 const detailSongs = computed(() => opened.value?.songs ?? [])
+const shelfScrollKey = computed(() => `shelf:${provider.value}:${shelf.value}`)
+const playlistScrollKey = computed(() => `playlist:${opened.value?.row.provider}:${opened.value?.row.id}`)
 
 /**
  * Whether a settings answer has been applied yet.
@@ -287,7 +290,9 @@ function onKeydown(event: KeyboardEvent): void {
   onKey(event)
   if (event.defaultPrevented && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp'].includes(event.key)) {
     const index = inPlaylist.value ? detailActive.value : active.value
-    document.querySelector<HTMLButtonElement>(`#qp-lib-${index} > button`)?.focus({ preventScroll: true })
+    const row = document.getElementById(`qp-lib-${index}`)
+    row?.querySelector('button')?.focus({ preventScroll: true })
+    row?.scrollIntoView({ block: 'nearest' })
   }
 }
 
@@ -304,8 +309,7 @@ const offShown = bridge?.onShown(() => {
 const offHidden = bridge?.onHidden(() => {
   platformMenuOpen.value = false
   cancelCatalogLookup()
-  // A hidden sheet keeps its scroll so reopening is instant; the active row is
-  // dropped, or a stale highlight would land under the pointer on the next open.
+  // Drop any stale highlight without moving the list.
   active.value = 0
   detailActive.value = 0
 })
@@ -397,6 +401,10 @@ onScopeDispose(() => {
     <LibraryList
       v-if="!inPlaylist"
       v-show="!catalogTrail.length"
+      :key="shelfScrollKey"
+      :scroll-key="shelfScrollKey"
+      :visible="!catalogTrail.length"
+      :page="loadedPage"
       :songs="songs"
       :playlists="playlists"
       :status="status"
@@ -417,6 +425,10 @@ onScopeDispose(() => {
     <LibraryList
       v-else
       v-show="!catalogTrail.length"
+      :key="playlistScrollKey"
+      :scroll-key="playlistScrollKey"
+      :visible="!catalogTrail.length"
+      :page="opened?.page ?? 0"
       :songs="detailSongs"
       :playlists="[]"
       :status="detailStatus"

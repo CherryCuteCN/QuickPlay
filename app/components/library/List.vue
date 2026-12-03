@@ -2,19 +2,20 @@
 /**
  * The list well: rows, the empty/loading/error note, and the footer.
  *
- * Owns the two scroll behaviours, both of which are about this element: the
- * `IntersectionObserver` that asks for the next page as the sentinel comes into
- * view, and the "keep filling" check that runs after a page lands so a short
- * list does not sit half empty with more pages available.
+ * Owns the scrolling element, its saved position, and pagination as the
+ * sentinel comes into view.
  *
  * Two lists share it — the shelf and an opened playlist — because both are the
  * same shape of problem. Which one is painting is the parent's business.
  */
 
-import type { LibraryPlaylistRow, LibrarySong } from '#shared/library'
+import { LIBRARY_MAX_PAGE, type LibraryPlaylistRow, type LibrarySong } from '#shared/library'
 import type { LibraryStatus } from '~/composables/useLibraryPanel'
 
 const props = defineProps<{
+  scrollKey: string
+  visible: boolean
+  page: number
   songs: LibrarySong[]
   playlists: LibraryPlaylistRow[]
   status: LibraryStatus
@@ -41,9 +42,12 @@ const { t, locale } = useI18n()
 
 const list = ref<HTMLElement | null>(null)
 const sentinel = ref<HTMLElement | null>(null)
+const storageKey = computed(() => `quickplay:library:scroll:${props.scrollKey}`)
+let restoreTop = 0
 
 const hasRows = computed(() => props.songs.length > 0 || props.playlists.length > 0)
 const rowCount = computed(() => props.songs.length + props.playlists.length)
+const canLoadMore = computed(() => props.hasMore && props.page < LIBRARY_MAX_PAGE)
 
 const note = computed(() => {
   if (!props.signedIn)
@@ -89,13 +93,56 @@ function acceptRow(index: number): void {
 function continuePage(): void {
   const root = list.value
   const el = sentinel.value
-  if (!root || !el || !props.hasMore || props.paging || props.status === 'loading')
+  if (!props.visible || !root || !el || !canLoadMore.value || props.paging || props.status !== 'ready')
     return
   const rootBox = root.getBoundingClientRect()
   const box = el.getBoundingClientRect()
   if (box.top <= rootBox.bottom + 120)
     emit('more')
 }
+
+function savedTop(): number {
+  try {
+    const top = Number(window.localStorage.getItem(storageKey.value))
+    return Number.isFinite(top) && top > 0 ? top : 0
+  }
+  catch {
+    return 0
+  }
+}
+
+function rememberScroll(event: Event): void {
+  const root = list.value
+  if (!props.visible || !root || event.currentTarget !== root)
+    return
+  restoreTop = 0
+  try {
+    window.localStorage.setItem(storageKey.value, String(Math.max(0, root.scrollTop)))
+  }
+  catch {
+    // Storage may be disabled for this renderer.
+  }
+}
+
+watch([list, () => props.page, () => props.visible], ([root], [previousRoot]) => {
+  if (!root)
+    return
+  if (root !== previousRoot)
+    restoreTop = savedTop()
+  if (!props.visible || !root.clientHeight || !restoreTop)
+    return
+
+  // Reopening starts with page one. Load enough rows before applying the
+  // offset so the browser does not clamp it to the bottom of a partial list.
+  const maxTop = Math.max(0, root.scrollHeight - root.clientHeight)
+  if (restoreTop > maxTop && canLoadMore.value) {
+    if (!props.paging && props.status === 'ready')
+      emit('more')
+    return
+  }
+  root.scrollTop = Math.min(restoreTop, maxTop)
+  restoreTop = 0
+}, { flush: 'post' })
 
 let observer: IntersectionObserver | undefined
 
@@ -106,7 +153,7 @@ watch(sentinel, (el) => {
   if (!el || !root)
     return
   observer = new IntersectionObserver((entries) => {
-    if (entries.some(entry => entry.isIntersecting))
+    if (props.visible && entries.some(entry => entry.isIntersecting))
       emit('more')
   }, { root, rootMargin: '120px' })
   observer.observe(el)
@@ -114,12 +161,6 @@ watch(sentinel, (el) => {
 
 watch(rowCount, () => {
   void nextTick(() => continuePage())
-})
-
-watch(() => props.active, (index) => {
-  if (!import.meta.client)
-    return
-  document.getElementById(`qp-lib-${index}`)?.scrollIntoView({ block: 'nearest' })
 })
 
 onScopeDispose(() => {
@@ -144,6 +185,7 @@ onScopeDispose(() => {
       class="qp-lib-list"
       :class="pending ? 'is-pending' : ''"
       :aria-label="t('library.listLabel')"
+      @scroll.passive="rememberScroll"
     >
       <LibraryRow
         v-for="(song, index) in songs"
@@ -166,7 +208,7 @@ onScopeDispose(() => {
         @accept="acceptRow"
         @hover="emit('hover', $event)"
       />
-      <li v-if="hasMore" ref="sentinel" class="qp-lib-sentinel" aria-hidden="true" />
+      <li v-if="canLoadMore" ref="sentinel" class="qp-lib-sentinel" aria-hidden="true" />
     </ul>
 
     <div v-if="hasRows" class="qp-lib-foot">
@@ -175,7 +217,7 @@ onScopeDispose(() => {
       </span>
       <span v-if="progress" class="qp-lib-count">{{ progress }}</span>
       <button
-        v-if="hasMore"
+        v-if="canLoadMore"
         type="button"
         class="qp-lib-more"
         :disabled="paging"
