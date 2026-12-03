@@ -9,6 +9,26 @@
   margin-right: 0;
 }
 
+/* The enhanced-readabilities layout modes still model the VitePress 1 navbar,
+   where `.content` directly held the search box and the nav items. VitePress 2
+   splits the bar into `.title` and `.content > .content-body`, so the plugin
+   pads `.content` by a whole sidebar width on top of the title column: the
+   search box drifts right and every control after it — including the plugin's
+   own menu trigger — overflows past the right edge of the window. Keep the
+   modes' page-width rules for the document and sidebar, but hand the navbar
+   layout back to the theme. */
+:root:not([data-nolebase-vitepress-theme='voidzero'])
+  body:is(.VPNolebaseEnhancedReadabilitiesLayoutSwitchFullWidth,
+    .VPNolebaseEnhancedReadabilitiesLayoutSwitchSidebarWidthAdjustableOnly,
+    .VPNolebaseEnhancedReadabilitiesLayoutSwitchBothWidthAdjustable)
+  :is(.VPNavBar, .VPNavBar.has-sidebar)
+  > .wrapper
+  > .container
+  > :is(.title, .content) {
+  width: auto !important;
+  padding-inline: 0 !important;
+}
+
 /* The home hero shows the QuickPlay wordmark instead of a square illustration. */
 .VPHero .image-src {
   max-width: min(340px, 62vw);
