@@ -3,8 +3,8 @@
  *
  * Usage: pnpm icons:build
  *
- * Source of truth: `brand/app-icon-source.png` (transparent canvas with
- * the yellow/orange loop mark). Everything below is derived, so re-running this
+ * Source of truth: `brand/app-icon-source.png` (the headphone bunny on a
+ * transparent canvas). Everything below is derived, so re-running this
  * script after replacing the source regenerates the whole set.
  *
  * What it produces:
@@ -79,8 +79,7 @@ async function loadGlyph() {
     .raw()
     .toBuffer({ resolveWithObject: true })
 
-  // Only pixels with meaningful alpha count as content; the source has a wide
-  // transparent canvas plus a soft outer glow we do not want to trim on.
+  // Ignore faint edge pixels when measuring the visible silhouette.
   const threshold = 24
   let left = info.width
   let top = info.height
@@ -101,26 +100,24 @@ async function loadGlyph() {
     }
   }
 
-  const trimmed = await sharp(SOURCE)
+  return sharp(SOURCE)
     .ensureAlpha()
     .extract({ left, top, width: right - left + 1, height: bottom - top + 1 })
     .png()
     .toBuffer()
-
-  return { buffer: trimmed, width: right - left + 1, height: bottom - top + 1 }
 }
 
-/** Draws the mark centred on a square canvas at the requested width. */
-async function placeGlyph(glyph, canvas, glyphWidth) {
-  const scaled = await sharp(glyph.buffer)
-    .resize({ width: Math.round(glyphWidth), fit: 'inside', kernel: 'lanczos3' })
+/** Fits the mark inside a square and centres it on the canvas. */
+async function placeGlyph(glyph, canvas, glyphSize) {
+  const edge = Math.round(glyphSize)
+  const { data, info } = await sharp(glyph)
+    .resize(edge, edge, { fit: 'inside', kernel: 'lanczos3' })
     .png()
-    .toBuffer()
-  const meta = await sharp(scaled).metadata()
+    .toBuffer({ resolveWithObject: true })
   return {
-    buffer: scaled,
-    left: Math.round((canvas - meta.width) / 2),
-    top: Math.round((canvas - meta.height) / 2),
+    buffer: data,
+    left: Math.round((canvas - info.width) / 2),
+    top: Math.round((canvas - info.height) / 2),
   }
 }
 
@@ -139,20 +136,19 @@ async function tintToSolid(buffer, colour) {
 
 const png = options => ({ compressionLevel: 9, effort: 10, adaptiveFiltering: true, ...options })
 
-async function writeMacIcon(glyph, whiteGlyph, canvas, glyphWidth) {
+async function writeMacIcon(glyph, canvas, glyphSize) {
   const iconDir = path.join(BUILD_DIR, 'Icon.icon')
   const assetsDir = path.join(iconDir, 'Assets')
   await mkdir(assetsDir, { recursive: true })
 
-  const light = await placeGlyph(glyph, canvas, glyphWidth)
-  const dark = await placeGlyph({ buffer: whiteGlyph }, canvas, glyphWidth)
+  const colour = await placeGlyph(glyph, canvas, glyphSize)
+  const tinted = await tintToSolid(colour.buffer, [255, 255, 255])
   await Promise.all([
-    writeFile(path.join(assetsDir, 'Loop.png'), light.buffer),
-    writeFile(path.join(assetsDir, 'LoopDark.png'), dark.buffer),
+    writeFile(path.join(assetsDir, 'Bunny.png'), colour.buffer),
+    writeFile(path.join(assetsDir, 'BunnyTinted.png'), tinted),
   ])
 
-  // Keep the loop separate from the background so macOS can render Clear
-  // and Tinted from the layers.
+  // Separate the mark from the background so macOS can render its icon styles.
   const icon = {
     'fill-specializations': [
       { value: { 'automatic-gradient': 'extended-srgb:0.965,0.965,0.980,1' } },
@@ -160,12 +156,12 @@ async function writeMacIcon(glyph, whiteGlyph, canvas, glyphWidth) {
     ],
     'groups': [{
       layers: [{
-        'name': 'QuickPlay loop',
+        'name': 'QuickPlay bunny',
         'glass': true,
         'image-name-specializations': [
-          { value: 'Loop.png' },
-          { appearance: 'dark', value: 'LoopDark.png' },
-          { appearance: 'tinted', value: 'LoopDark.png' },
+          { value: 'Bunny.png' },
+          { appearance: 'dark', value: 'Bunny.png' },
+          { appearance: 'tinted', value: 'BunnyTinted.png' },
         ],
       }],
     }],
@@ -177,14 +173,8 @@ async function writeMacIcon(glyph, whiteGlyph, canvas, glyphWidth) {
 /**
  * Encodes a square PNG.
  *
- * Tiny sizes are rendered at 8x and reduced with Mitchell: a direct Lanczos
- * pass to 16px samples the thin ring at the wrong phase and either closes the
- * counter or eats its edges, which is exactly where a menu bar icon lives.
- *
- * Small sizes also use a palette (with dithering) because the file-size win
- * matters for a 16px tray icon and the gradient is downsampled anyway. Larger
- * sizes stay true-colour: quantising the yellow-to-coral ramp to 256 entries
- * bands it.
+ * Small frames use a dithered palette. Larger frames stay true-colour to
+ * preserve the shading and pencil texture.
  */
 async function encode(buffer, size, options = {}) {
   const palette = size <= 64
@@ -259,30 +249,21 @@ async function main() {
   // the web want the plate to fill the box.
   const CANVAS = 1024
   const variants = {
-    // `mark` picks the glyph colour: on a dark plate the artwork is flattened to
-    // pure white, because the yellow-to-coral ramp loses contrast against black.
-    //
-    // `glyph` is the mark's width as a fraction of the plate. Apple's grid puts
-    // the plate at 824/1024, so the two paddings multiply — at 0.62 the mark
-    // ended up occupying less than half the canvas and read as undersized in the
-    // Dock. ~0.76 matches how much of the tile Apple's own icons use.
-    'light': { theme: 'light', plate: CANVAS, glyph: 0.76, mark: 'colour' },
-    'dark': { theme: 'dark', plate: CANVAS, glyph: 0.76, mark: 'white' },
-    'light-mac': { theme: 'light', plate: 824, glyph: 0.76, mark: 'colour' },
-    'dark-mac': { theme: 'dark', plate: 824, glyph: 0.76, mark: 'white' },
+    // Fit the artwork within this fraction of the plate in both dimensions.
+    'light': { theme: 'light', plate: CANVAS, glyph: 0.76 },
+    'dark': { theme: 'dark', plate: CANVAS, glyph: 0.76 },
+    'light-mac': { theme: 'light', plate: 824, glyph: 0.76 },
+    'dark-mac': { theme: 'dark', plate: 824, glyph: 0.76 },
     // Maskable keeps a wider margin: Android crops to its own shape and the safe
     // zone is a circle inscribed in the middle 80%, so the mark must stay small.
-    'light-maskable': { theme: 'light', plate: CANVAS, glyph: 0.50, mark: 'colour' },
-    'dark-maskable': { theme: 'dark', plate: CANVAS, glyph: 0.50, mark: 'white' },
+    'light-maskable': { theme: 'light', plate: CANVAS, glyph: 0.50 },
+    'dark-maskable': { theme: 'dark', plate: CANVAS, glyph: 0.50 },
   }
-
-  const whiteGlyph = await tintToSolid(glyph.buffer, [255, 255, 255])
 
   const masters = {}
   for (const [name, spec] of Object.entries(variants)) {
     const plate = await renderPlate(CANVAS, spec.plate, spec.theme)
-    const source = spec.mark === 'white' ? { buffer: whiteGlyph } : glyph
-    const mark = await placeGlyph(source, CANVAS, spec.plate * spec.glyph)
+    const mark = await placeGlyph(glyph, CANVAS, spec.plate * spec.glyph)
     masters[name] = await sharp(plate)
       .composite([{ input: mark.buffer, left: mark.left, top: mark.top }])
       .png(png())
@@ -303,7 +284,7 @@ async function main() {
 
   // --- electron-builder -----------------------------------------------------
   const mac = variants['light-mac']
-  await writeMacIcon(glyph, whiteGlyph, CANVAS, mac.plate * mac.glyph)
+  await writeMacIcon(glyph, CANVAS, mac.plate * mac.glyph)
   await writeFile(path.join(BUILD_DIR, 'icon.png'), masters['light-mac'])
   const icoSizes = [16, 24, 32, 48, 64, 128, 256]
   await writeFile(path.join(BUILD_DIR, 'icon.ico'), buildIco(await Promise.all(
