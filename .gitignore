@@ -27,4 +27,9 @@ logs
 .env.*
 !.env.example
 
+# Build
 build
+
+# Docs
+docs/.vitepress/cache
+docs/.vitepress/dist
