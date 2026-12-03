@@ -28,7 +28,7 @@ const themeLabel = computed(() =>
 const themeText = computed(() => (isDark.value ? 'Dark' : 'Light'))
 
 const linkClass = '-ml-2 w-fit self-start rounded-md px-2 py-1.5 text-sm text-zinc-600 transition-colors hover:text-zinc-900 hover:underline active:bg-zinc-100 dark:text-zinc-400 dark:hover:text-zinc-100 dark:active:bg-zinc-800'
-const legalClass = '-my-2 inline-block w-fit py-2 text-xs text-zinc-500 transition-colors hover:text-zinc-900 sm:text-sm sm:text-zinc-600 dark:text-zinc-400 dark:hover:text-zinc-100'
+const legalClass = '-my-2 inline-block w-fit py-2 text-[0.9375rem] text-zinc-500 transition-colors hover:text-zinc-900 sm:text-base sm:text-zinc-600 dark:text-zinc-400 dark:hover:text-zinc-100'
 </script>
 
 <template>
@@ -139,12 +139,12 @@ const legalClass = '-my-2 inline-block w-fit py-2 text-xs text-zinc-500 transiti
             :aria-label="themeLabel"
             :title="themeLabel"
             :aria-pressed="isDark"
-            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-zinc-600 transition-colors hover:bg-white hover:text-zinc-900 active:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[0.9375rem] font-medium text-zinc-600 transition-colors hover:bg-white hover:text-zinc-900 active:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
             @click="isDark = !isDark"
           >
             <svg
               v-if="isDark"
-              class="h-3.5 w-3.5"
+              class="h-4 w-4"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -157,7 +157,7 @@ const legalClass = '-my-2 inline-block w-fit py-2 text-xs text-zinc-500 transiti
             </svg>
             <svg
               v-else
-              class="h-3.5 w-3.5"
+              class="h-4 w-4"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -190,8 +190,8 @@ const legalClass = '-my-2 inline-block w-fit py-2 text-xs text-zinc-500 transiti
           >
             Apache-2.0 License
           </a>
-          <span class="text-xs text-zinc-300 sm:text-sm dark:text-zinc-600" aria-hidden="true">·</span>
-          <span class="text-xs text-zinc-500 sm:text-sm sm:text-zinc-600 dark:text-zinc-400">
+          <span class="text-[0.9375rem] text-zinc-300 sm:text-base dark:text-zinc-600" aria-hidden="true">·</span>
+          <span class="text-[0.9375rem] text-zinc-500 sm:text-base sm:text-zinc-600 dark:text-zinc-400">
             &copy; {{ year }} Cherry Fu and contributors
           </span>
         </div>
