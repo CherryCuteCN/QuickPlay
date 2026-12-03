@@ -11,6 +11,7 @@ import {
 import { SEARCH_CATALOG, SEARCH_COMPOSING, SEARCH_DISMISS, SEARCH_QUERY, SEARCH_RESIZE } from './contract.js'
 import { logger } from '../log/index.js'
 import { concealSearchWindow, isSearchContents, resizeSearchWindow, setSearchImeComposing } from '../windows/search.js'
+import { heldWindow } from '../windows/registry.js'
 
 const log = logger('search')
 
@@ -89,7 +90,7 @@ function parseCatalogRequest(raw: unknown): CatalogRequest | null {
   const { action, id, page } = raw as Record<string, unknown>
   if (typeof id !== 'string' || !/^[0-9A-Za-z]{1,128}$/.test(id))
     return null
-  if (action === 'artist' || action === 'album')
+  if (action === 'artist' || action === 'album' || action === 'song')
     return { action, id }
   if (action !== 'artistSongs' && action !== 'artistAlbums' && action !== 'albumSongs')
     return null
@@ -185,11 +186,12 @@ export function registerSearchIpc(): void {
   const catalog = createMusicApi({ qqmusic: client() })
 
   ipcMain.handle(SEARCH_CATALOG, async (event, rawProvider: unknown, raw: unknown) => {
-    if (!isSearchContents(event.sender))
+    const fromLibrary = heldWindow('library')?.webContents === event.sender
+    if (!fromLibrary && !isSearchContents(event.sender))
       throw new Error('Catalog lookup is unavailable')
     const provider = providerIds.find(id => id === rawProvider)
     const request = parseCatalogRequest(raw)
-    if (!provider || !request)
+    if (!provider || !request || (request.action === 'song' && !fromLibrary))
       throw new Error('Invalid catalog lookup')
     try {
       return await catalog.call(provider, request)

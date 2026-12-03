@@ -14,9 +14,11 @@
  * what makes a Chinese, Japanese, or Korean lyric sheet a syllable count for
  * free — and why counting characters as a rough proxy works at all.
  */
-export const SYLLABIC = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu
+const SYLLABIC_CHAR = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
 
-export const SYLLABIC_GLYPH = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]$/u
+export const SYLLABIC = new RegExp(SYLLABIC_CHAR.source, 'gu')
+
+export const SYLLABIC_LEAD = new RegExp(`^${SYLLABIC_CHAR.source}`, 'u')
 
 export const LATIN_CHAR = /\p{Script=Latin}/gu
 
@@ -54,5 +56,14 @@ export const MARKS: ReadonlyArray<readonly [RegExp, number]> = [
   [/[,，、;；]/, 0.25],
 ]
 
+const LATIN_RUN = String.raw`(?:${LATIN_CHAR.source}\p{M}*)+`
+
 /** One word, one glyph, one number, or one mark — in reading order. */
-export const TOKEN = /[\p{Script=Latin}]+(?:['’][\p{Script=Latin}]+)*|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|\p{Nd}+|[….~～!！?？。.,，、;；—-]+|\S/gu
+export const TOKEN = new RegExp([
+  `${LATIN_RUN}(?:['’]${LATIN_RUN})*`,
+  String.raw`${SYLLABIC_CHAR.source}\p{M}*`,
+  String.raw`(?:(?!${SYLLABIC_CHAR.source}|${LATIN_CHAR.source})\p{L}[\p{M}\u200c\u200d]*)+`,
+  /\p{Nd}+/u.source,
+  /[….~～!！?？。.,，、;；—-]+/.source,
+  /\S/.source,
+].join('|'), 'gu')

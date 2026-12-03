@@ -482,8 +482,16 @@ html.dark.qp-glass .qp-lib-rail-indicator {
 }
 
 .qp-lib-row {
+  position: relative;
   animation: qp-lib-row 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: calc(var(--i, 0) * 14ms);
+}
+
+.qp-lib-row-action {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  cursor: pointer;
 }
 
 .qp-lib-hit {
@@ -503,6 +511,10 @@ html.dark.qp-glass .qp-lib-rail-indicator {
   text-align: start;
   cursor: default;
   transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.qp-lib-hit > :not(button) {
+  pointer-events: none;
 }
 
 .qp-lib-hit.is-active {
@@ -656,6 +668,39 @@ html.dark.qp-glass .qp-lib-member[data-plan='svip'] {
   white-space: nowrap;
 }
 
+.qp-lib-meta:has(button) {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.qp-lib-catalog-link {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  overflow: hidden;
+  pointer-events: auto;
+  cursor: pointer;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qp-lib-catalog-link:is(:hover, :focus-visible) {
+  color: var(--ui-text-highlighted);
+  text-decoration: underline;
+}
+
+.qp-lib-catalog-link:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: -1px;
+}
+
+.qp-lib-catalog-status {
+  margin: 0 18px 8px;
+  color: var(--ui-text-muted);
+  font-size: 12px;
+}
+
 .qp-lib-trailing {
   min-width: 2.6rem;
   color: var(--ui-text-muted);
@@ -741,7 +786,7 @@ html.dark.qp-glass .qp-lib-member[data-plan='svip'] {
 .qp-lib-platform-chip:focus-visible,
 .qp-lib-platform-option:focus-visible,
 .qp-lib-tab:focus-visible,
-.qp-lib-hit:focus-visible,
+.qp-lib-row-action:focus-visible,
 .qp-lib-more:focus-visible {
   outline: 2px solid var(--ui-primary);
   outline-offset: -2px;

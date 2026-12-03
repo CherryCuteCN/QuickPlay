@@ -4,8 +4,8 @@
  *
  * A song and a playlist read differently but occupy one grid: a cover, two lines
  * of copy, and a trailing fact. The plan badge lives on the title line because it
- * is the reason a row can fail to play, and the row as a whole is one button so
- * the pointer and the keyboard agree on what a "row" is.
+ * is the reason a row can fail to play. The play button sits behind the separate
+ * artist and album buttons so each action has its own hit target.
  */
 
 import type { LibraryPlaylistRow, LibrarySong } from '#shared/library'
@@ -22,6 +22,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   hover: [index: number]
   accept: [index: number]
+  catalog: [song: LibrarySong, kind: 'artist' | 'album', name: string, id?: string]
 }>()
 
 const { t, locale } = useI18n()
@@ -43,12 +44,11 @@ const cover = computed(() => {
 
 const title = computed(() => props.song?.name ?? props.playlist?.name ?? '')
 
-/** The meta line: artists · album for a song, owner · count for a playlist. */
+const artists = computed(() => props.song?.artists
+  ?? props.song?.artist.split(' / ').filter(Boolean).map(name => ({ name, id: undefined })) ?? [])
+
+/** The playlist's meta line: owner · count. */
 const meta = computed(() => {
-  if (props.song) {
-    const parts = [props.song.artist, props.song.album].filter(part => part.length > 0)
-    return parts.length > 0 ? parts.join(' · ') : null
-  }
   const row = props.playlist
   if (!row)
     return null
@@ -85,56 +85,77 @@ function formatDuration(seconds: number | null): string {
 </script>
 
 <template>
-  <li role="presentation" class="qp-lib-row" :style="{ '--i': String(order % 10) }">
+  <li
+    :id="`qp-lib-${index}`"
+    class="qp-lib-row qp-lib-hit"
+    :class="active ? 'is-active' : ''"
+    :style="{ '--i': String(order % 10) }"
+    @mouseenter="emit('hover', index)"
+    @focusin="emit('hover', index)"
+  >
     <button
-      :id="`qp-lib-${index}`"
       type="button"
-      role="option"
-      :aria-selected="active"
-      class="qp-lib-hit"
-      :class="active ? 'is-active' : ''"
-      @mouseenter="emit('hover', index)"
+      class="qp-lib-row-action"
+      :aria-label="song ? t('library.playSong', { name: title }) : title"
       @mousedown.prevent
       @click="emit('accept', index)"
-    >
-      <span class="qp-lib-cover" :class="playlist ? 'is-list' : ''">
-        <img
-          v-if="cover"
-          :key="cover"
-          :src="cover"
-          alt=""
-          draggable="false"
-          decoding="async"
-          @error="attempt += 1"
-        >
-        <UIcon
-          v-else
-          :name="playlist ? (playlist.system === 'liked' ? 'i-lucide-heart' : 'i-lucide-list-music') : 'i-lucide-music'"
-          class="qp-lib-cover-icon"
-        />
-        <span v-if="song" class="qp-lib-play" aria-hidden="true">
-          <svg class="qp-lib-play-icon" viewBox="0 0 12 12">
-            <path d="M3.2 1.6v8.8l7.2-4.4-7.2-4.4z" />
-          </svg>
-        </span>
-        <span v-else class="qp-lib-open" aria-hidden="true">
-          <UIcon name="i-lucide-chevron-right" class="qp-lib-open-icon" />
-        </span>
+    />
+    <span class="qp-lib-cover" :class="playlist ? 'is-list' : ''">
+      <img
+        v-if="cover"
+        :key="cover"
+        :src="cover"
+        alt=""
+        draggable="false"
+        decoding="async"
+        @error="attempt += 1"
+      >
+      <UIcon
+        v-else
+        :name="playlist ? (playlist.system === 'liked' ? 'i-lucide-heart' : 'i-lucide-list-music') : 'i-lucide-music'"
+        class="qp-lib-cover-icon"
+      />
+      <span v-if="song" class="qp-lib-play" aria-hidden="true">
+        <svg class="qp-lib-play-icon" viewBox="0 0 12 12">
+          <path d="M3.2 1.6v8.8l7.2-4.4-7.2-4.4z" />
+        </svg>
       </span>
-
-      <span class="qp-lib-copy">
-        <span class="qp-lib-title-row">
-          <span class="qp-lib-title">{{ title }}</span>
-          <span
-            v-if="membership !== 'free'"
-            class="qp-lib-member"
-            :data-plan="membership"
-          >{{ t(`library.memberships.${membership}`) }}</span>
-        </span>
-        <span v-if="meta" class="qp-lib-meta">{{ meta }}</span>
+      <span v-else class="qp-lib-open" aria-hidden="true">
+        <UIcon name="i-lucide-chevron-right" class="qp-lib-open-icon" />
       </span>
+    </span>
 
-      <span v-if="trailing" class="qp-lib-trailing">{{ trailing }}</span>
-    </button>
+    <span class="qp-lib-copy">
+      <span class="qp-lib-title-row">
+        <span class="qp-lib-title">{{ title }}</span>
+        <span
+          v-if="membership !== 'free'"
+          class="qp-lib-member"
+          :data-plan="membership"
+        >{{ t(`library.memberships.${membership}`) }}</span>
+      </span>
+      <span v-if="song && (artists.length || song.album)" class="qp-lib-meta">
+        <template v-for="(artist, offset) in artists" :key="offset">
+          <span v-if="offset" aria-hidden="true"> / </span>
+          <button
+            type="button"
+            class="qp-lib-catalog-link"
+            :title="artist.name"
+            @click="emit('catalog', song, 'artist', artist.name, artist.id)"
+          >{{ artist.name }}</button>
+        </template>
+        <span v-if="artists.length && song.album" aria-hidden="true"> · </span>
+        <button
+          v-if="song.album"
+          type="button"
+          class="qp-lib-catalog-link"
+          :title="song.album"
+          @click="emit('catalog', song, 'album', song.album, song.albumRef?.id)"
+        >{{ song.album }}</button>
+      </span>
+      <span v-else-if="meta" class="qp-lib-meta">{{ meta }}</span>
+    </span>
+
+    <span v-if="trailing" class="qp-lib-trailing">{{ trailing }}</span>
   </li>
 </template>

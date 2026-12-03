@@ -328,6 +328,10 @@
     "title": "音乐库",
     "close": "关闭音乐库",
     "back": "返回歌单列表",
+    "playSong": "播放{name}",
+    "catalogBack": "返回",
+    "catalogLoading": "正在查找歌手或专辑…",
+    "catalogFailed": "暂时无法打开详情，点击名称重试。",
     "shelvesLabel": "音乐库分类",
     "listLabel": "音乐库歌曲",
     "shelves": {

@@ -99,6 +99,42 @@ describe('word-timed lines', () => {
 })
 
 describe('aligning timed words with drawn tokens', () => {
+  it.each([
+    ['晚安，朋友', ['晚安', '朋友']],
+    ['きみのこと', ['きみ', 'のこと']],
+    ['너를 사랑해', ['너를', '사랑해']],
+  ] as const)('sweeps through grouped markers in %s', (text, [first, second]) => {
+    const plan = timelineFromLyrics([
+      timedLine(0, text, [[first, 0, 1], [second, 1.5, 3]]),
+    ], { duration: 5 })
+    const { tokens, end } = plan.frames[0]!
+
+    expect(tokens[1]).toMatchObject({ at: 0.5, until: 1 })
+    expect(tokens[2]!.at).toBe(1.5)
+    expect(end).toBe(3)
+    expect(plan.stateAt(0.75)).toMatchObject({ token: 1, progress: 0.5 })
+    expect(plan.stateAt(1.25)).toMatchObject({ token: 1, progress: 1 })
+    expect(plan.stateAt(2).fill).toBeGreaterThan(plan.stateAt(1.25).fill)
+    expect(plan.stateAt(2).fill).toBeLessThan(1)
+  })
+
+  it('estimates a line when a matching prefix leaves sung text untimed', () => {
+    const plan = timelineFromLyrics([
+      timedLine(0, '我爱你', [['我', 0, 0.25]]),
+    ], { duration: 3, rate: 2 })
+
+    expect(plan.frames[0]!.tokens.map(token => token.at)).toEqual([0, 0.5, 1])
+    expect(plan.stateAt(0.75)).toMatchObject({ token: 1, progress: 0.5 })
+  })
+
+  it('matches precomposed timestamps to decomposed accented text', () => {
+    const plan = timelineFromLyrics([
+      timedLine(0, 'Cafe\u0301', [['Café', 0.5, 2]]),
+    ], { duration: 4 })
+
+    expect(plan.frames[0]!.tokens).toMatchObject([{ text: 'Cafe\u0301', at: 0.5, until: 2 }])
+  })
+
   it('joins a word the sheet split across two markers', () => {
     // A sheet can time a syllable inside a drawn word. The token must cover all
     // of its markers rather than collapsing to the first.

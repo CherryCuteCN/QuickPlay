@@ -329,6 +329,10 @@
     "title": "Library",
     "close": "Close library",
     "back": "Back to playlists",
+    "playSong": "Play {name}",
+    "catalogBack": "Back",
+    "catalogLoading": "Looking up artist or album…",
+    "catalogFailed": "Could not open the page. Click the name to try again.",
     "shelvesLabel": "Library shelves",
     "listLabel": "Library songs",
     "shelves": {

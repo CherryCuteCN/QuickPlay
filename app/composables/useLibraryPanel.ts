@@ -255,7 +255,7 @@ export function useLibraryPanel(options: LibraryPickOptions) {
     void load(section, 1, 'replace')
   }
 
-  /** Steps the shelf rail, for Tab / Shift+Tab. */
+  /** Steps the shelf rail with the left and right arrow keys. */
   function step(backward: boolean): void {
     const order: LibrarySection[] = ['recent', 'liked', 'playlists']
     const index = order.indexOf(shelf.value)
@@ -490,10 +490,9 @@ export function useLibraryPanel(options: LibraryPickOptions) {
         options.dismiss()
       return
     }
-    if (event.key === 'Tab') {
+    if (!inPlaylist.value && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
       event.preventDefault()
-      if (!inPlaylist.value)
-        step(event.shiftKey)
+      step(event.key === 'ArrowLeft')
       return
     }
     if (event.key === 'Backspace' && inPlaylist.value) {

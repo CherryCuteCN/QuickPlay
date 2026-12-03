@@ -20,7 +20,7 @@ const SEGMENTER = typeof Intl !== 'undefined' && 'Segmenter' in Intl
   ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
   : null
 
-function graphemes(text: string): string[] {
+export function graphemes(text: string): string[] {
   if (!SEGMENTER)
     return [...text]
   return [...SEGMENTER.segment(text)].map(part => part.segment)
@@ -42,7 +42,8 @@ function graphemes(text: string): string[] {
 export function glyphsOf(token: LyricToken): LyricGlyph[] {
   if (token.text.length === 0)
     return []
-  if (token.script === 'symbol')
+  // Keep the shaping context of scripts with joined or reordered glyphs.
+  if (token.script === 'symbol' || token.script === 'other')
     return [{ text: token.text }]
   const parts = graphemes(token.text)
   if (parts.length <= 1)

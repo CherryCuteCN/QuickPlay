@@ -24,6 +24,7 @@
  */
 
 import type { LyricScript, LyricWeight } from './model'
+import { graphemes } from './glyph'
 import {
   DIGIT_GLYPH,
   LATIN_CHAR,
@@ -31,7 +32,7 @@ import {
   MARKS,
   MARK_RUN,
   SYLLABIC,
-  SYLLABIC_GLYPH,
+  SYLLABIC_LEAD,
   TOKEN,
 } from './pattern'
 
@@ -62,6 +63,9 @@ export interface Piece {
 export function scriptOf(text: string): LyricScript {
   const syllabic = text.match(SYLLABIC)?.length ?? 0
   const latin = text.match(LATIN_CHAR)?.length ?? 0
+  const other = /\p{L}/u.test(text.replace(SYLLABIC, '').replace(LATIN_CHAR, ''))
+  if (other)
+    return syllabic > 0 || latin > 0 ? 'mixed' : 'other'
   if (syllabic === 0 && latin === 0)
     return 'symbol'
   if (latin === 0)
@@ -79,7 +83,7 @@ export function scriptOf(text: string): LyricScript {
  * correction that pays for itself ("love" is one beat, not two).
  */
 function latinSyllables(word: string): number {
-  const runs = word.toLowerCase().match(/[aeiouy]+/g)
+  const runs = word.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[aeiouy]+/g)
   if (!runs)
     return 1
   if (runs.length > 1 && /[^aeiouy]e$/i.test(word))
@@ -107,7 +111,7 @@ export function scan(text: string): Piece[] {
   const pieces: Piece[] = []
   for (const match of text.matchAll(TOKEN)) {
     const value = match[0]
-    if (SYLLABIC_GLYPH.test(value)) {
+    if (SYLLABIC_LEAD.test(value)) {
       pieces.push({ text: value, weight: 1, silent: false })
       continue
     }
@@ -115,9 +119,14 @@ export function scan(text: string): Piece[] {
       pieces.push({ text: value, weight: latinSyllables(value), silent: false })
       continue
     }
+    if (/^\p{L}/u.test(value)) {
+      // Estimate beats from graphemes when the writing system has no syllable model.
+      pieces.push({ text: value, weight: Math.max(1, graphemes(value).length / 2), silent: false })
+      continue
+    }
     if (DIGIT_GLYPH.test(value)) {
       // Read one digit at a time, which is how a lyric sheet prints them.
-      pieces.push({ text: value, weight: value.length, silent: false })
+      pieces.push({ text: value, weight: [...value].length, silent: false })
       continue
     }
     const beats = MARK_RUN.test(value) ? markBeats(value) : 0

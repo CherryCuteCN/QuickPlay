@@ -21,6 +21,25 @@ function catalogWithPayloads(payloads: Record<string, unknown>) {
 }
 
 describe('QQ Music catalog', () => {
+  it('resolves each artist and the album from a recently played song ID', async () => {
+    const guest = { mid: 'Artist2', name: '客席歌手' }
+    const { api, calls } = catalogWithPayloads({
+      get_song_detail_yqq: {
+        track_info: {
+          ...track,
+          singer: [singer, guest],
+          album: { mid: album.albumMid, name: album.albumName },
+        },
+      },
+    })
+
+    await expect(api.call('qqmusic', { action: 'song', id: track.mid })).resolves.toMatchObject({
+      artists: [singer, guest].map(entry => ({ provider: 'qqmusic', id: entry.mid, name: entry.name })),
+      album: { provider: 'qqmusic', id: album.albumMid, name: album.albumName },
+    })
+    expect(calls[0]?.param).toMatchObject({ song_mid: track.mid })
+  })
+
   it('returns artist details and pages songs with the upstream num parameter', async () => {
     const { api, calls } = catalogWithPayloads({
       GetSingerDetail: { singer_list: [{

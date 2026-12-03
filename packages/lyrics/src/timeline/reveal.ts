@@ -2,10 +2,8 @@
  * Turning a line's tokens into reveal windows — the two ways a line can be
  * performed.
  *
- * - **Timed** — the platform shipped a window per word, so the reveal *is*
- *   those windows. Nothing is estimated, no punctuation is re-priced, and the
- *   sheet's own silences are kept as silence because each word stops where the
- *   platform said it stops. This is the plan a word-timed sheet exists for.
+ * - **Timed** — provider windows define the reveal, with time divided among
+ *   drawn tokens when their boundaries fall inside a marker.
  * - **Estimated** — line starts only, so each token gets a reveal window sized
  *   to its sung weight and then a gap sized to its punctuation.
  *
@@ -46,78 +44,60 @@ export function reveal(
 }
 
 /**
- * Lines the platform's own word windows up with the tokens a renderer draws.
+ * Maps provider windows onto the rendered text. A marker can span several
+ * tokens, and several markers can cover one token. Split a marker's time
+ * across the characters it covers while keeping its original endpoints.
  *
- * The two lists are not the same list. A timed sheet splits by its own rules —
- * `Is ` and `it ` arrive as separate words with the space attached, karaoke-style
- * — while the renderer draws what a reader sees, which is a word per token and a
- * gap between words rather than a trailing space. So each platform word is
- * matched to the token whose text it starts, and a word that a token only
- * *starts* (a sheet splitting a token in two) keeps the last window it touched.
- *
- * The result is one window per token, in token order, each covering the platform
- * words it accounts for. A token the sheet never timed collapses to a zero-length
- * window at the previous word's end, which draws as a word that appears with the
- * one before it — the honest reading of a sheet that skipped it.
- *
- * An empty answer means the two lists could not be lined up at all, and the
- * caller should estimate instead.
+ * If any sung text is unmatched, estimate the whole line so its remaining
+ * tokens still have room to reveal.
  */
 export function alignWords(
   tokens: readonly LyricToken[],
   words: readonly LyricSourceWord[],
   start: number,
 ): LyricTokenFrame[] {
-  const frames: LyricTokenFrame[] = []
-  let cursor = 0
-
-  for (let index = 0; index < tokens.length; index += 1) {
-    const token = tokens[index]!
-    // Whitespace is not a beat; the renderer supplies the gaps between words,
-    // so the sheet's own spacing is dropped from the comparison.
-    const key = tokenKey(token.text)
-    let first: LyricSourceWord | null = null
-    let last: LyricSourceWord | null = null
-    let matched = 0
-
-    // Words are consumed from where the previous token stopped, so a sheet that
-    // splits one drawn word across several markers ("Wan" + "derlust") still
-    // yields one window for "Wanderlust". A marker has to continue the current
-    // token from exactly where the last one ended; anything else belongs to a
-    // later token, or to nothing.
-    while (cursor < words.length && matched < key.length) {
-      const word = words[cursor]!
-      const wordKey = tokenKey(word.text)
-      if (wordKey.length === 0) {
-        cursor += 1
-        continue
-      }
-      if (!key.startsWith(wordKey, matched))
-        break
-      first ??= word
-      last = word
-      matched += wordKey.length
-      cursor += 1
-    }
-
-    // A token the sheet never timed lands with the word before it rather than
-    // disappearing: a zero-length window draws the glyph already lit, which is
-    // the honest reading of a sheet that skipped it.
-    const previous = frames.at(-1)
-    const at = first ? first.start : (previous ? previous.until : start)
-    const until = last ? last.end : at
-    frames.push({ ...token, at, until: Math.max(at, until) })
-  }
-
-  // A line whose words do not line up with its tokens at all — a translation
-  // slot, a sheet written in a different normalisation — falls back rather than
-  // rendering a line of simultaneous words.
-  if (frames.length > 0 && frames.every(frame => frame.until <= frame.at))
+  const keys = tokens.map(token => tokenKey(token.text))
+  const markers = words
+    .map((word) => {
+      const key = tokenKey(word.text)
+      return { word, key, length: [...key].length }
+    })
+    .filter(marker => marker.length > 0)
+  if (markers.length === 0 || keys.join('') !== markers.map(marker => marker.key).join(''))
     return []
-  return frames
+
+  let cursor = 0
+  let offset = 0
+  let end = start
+  const frames = tokens.map((token, index) => {
+    let remaining = [...keys[index]!].length
+    if (remaining === 0)
+      return { ...token, at: end, until: end }
+
+    const first = markers[cursor]!
+    const at = offset === 0 ? first.word.start : end
+    while (remaining > 0) {
+      const { word, length } = markers[cursor]!
+      const consumed = Math.min(remaining, length - offset)
+      offset += consumed
+      remaining -= consumed
+
+      if (offset === length) {
+        end = word.end
+        cursor += 1
+        offset = 0
+      }
+      else {
+        end = word.start + (word.end - word.start) * (offset / length)
+      }
+    }
+    return { ...token, at, until: Math.max(at, end) }
+  })
+
+  return frames.some(frame => frame.until > frame.at) ? frames : []
 }
 
-/** Text as it should be compared: whitespace out, case folded. */
+/** Compare sung text independently of spacing, punctuation, and accent encoding. */
 function tokenKey(text: string): string {
-  return text.replace(/\s+/gu, '').toLowerCase()
+  return text.toLowerCase().normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]/gu, '')
 }

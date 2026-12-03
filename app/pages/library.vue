@@ -18,7 +18,8 @@
  *   goes through the host and waits for its answer instead of only repainting.
  */
 
-import type { LibraryProviderId, LibrarySection, LibrarySettings, LibrarySong, LibraryView } from '#shared/library'
+import { isLibraryProviderId, LIBRARY_ID_PATTERN, type LibraryProviderId, type LibrarySection, type LibrarySettings, type LibrarySong, type LibraryView } from '#shared/library'
+import type { CatalogTarget } from '#shared/search'
 import { libraryShelves } from '~/utils/library-icons'
 import { useLibraryPanel } from '~/composables/useLibraryPanel'
 
@@ -61,7 +62,6 @@ const {
   hasMore,
   paging,
   pending,
-  rows,
   opened,
   detailStatus,
   detailActive,
@@ -86,31 +86,65 @@ const side = ref<LibrarySettings['side']>('right')
 /** The platform chip, so Escape can close its menu before dismissing the sheet. */
 const platformSwitch = ref<{ close: () => boolean } | null>(null)
 
-/**
- * Takes focus back off any control the sheet is holding unasked.
- *
- * No control here is meant to keep the keyboard: Tab steps the shelves and Enter
- * plays the row under the cursor, both captured on the window, and every tab and
- * row prevents its own mousedown so a press cannot leave focus behind either. The
- * one way focus can still land is the browser's own placement — the sheet is
- * presented without taking the keyboard (`showInactive`), so the press that makes
- * the window key also gives focus to the first control in the document, the
- * platform chip in the header. The chip then draws its `:focus-visible` ring, and
- * because every later press on a shelf is answered by a tab whose default was
- * prevented, nothing ever takes the focus back: a switch nobody touched kept a
- * selection ring beside whichever shelf was actually being read.
- *
- * Declining the focus as it arrives clears the ring before the frame paints and
- * costs the keys nothing, since they never needed an owner. `focusin` bubbles, so
- * one listener on the sheet covers every control inside it, whichever route the
- * focus took — the window becoming key, or a click on one of the few controls that
- * does not prevent its own mousedown.
- */
-function dropControlFocus(event: FocusEvent): void {
-  const focused = event.target
-  if (focused instanceof HTMLElement)
-    focused.blur()
+const catalogTrail = shallowRef<{ target: CatalogTarget, returnFocus: HTMLElement | null }[]>([])
+const catalogStatus = ref<'idle' | 'loading' | 'error'>('idle')
+let catalogRequest = 0
+
+function cancelCatalogLookup(): void {
+  catalogRequest += 1
+  catalogStatus.value = 'idle'
 }
+
+function openCatalog(target: CatalogTarget): void {
+  cancelCatalogLookup()
+  const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  catalogTrail.value = [...catalogTrail.value, { target, returnFocus }]
+}
+
+function backFromCatalog(): void {
+  const entry = catalogTrail.value.at(-1)
+  catalogTrail.value = catalogTrail.value.slice(0, -1)
+  void nextTick(() => entry?.returnFocus?.focus({ preventScroll: true }))
+}
+
+async function openSongCatalog(song: LibrarySong, kind: CatalogTarget['kind'], name: string, id?: string): Promise<void> {
+  const { provider } = song
+  if (!isLibraryProviderId(provider))
+    return
+
+  const cover = kind === 'album' ? song.artwork : null
+  if (id && LIBRARY_ID_PATTERN.test(id)) {
+    openCatalog({ kind, provider, id, name, cover })
+    return
+  }
+
+  const request = ++catalogRequest
+  catalogStatus.value = 'loading'
+  try {
+    const detail = await window.quickplay.search.catalog(provider, { action: 'song', id: song.id })
+    if (request !== catalogRequest)
+      return
+
+    const artistName = name.trim().normalize()
+    const entry = kind === 'album'
+      ? detail?.album
+      : detail?.artists.find(artist => artist.name.trim().normalize() === artistName)
+    if (entry && LIBRARY_ID_PATTERN.test(entry.id)) {
+      openCatalog({ kind, provider: entry.provider, id: entry.id, name: entry.name, cover })
+      return
+    }
+  }
+  catch {
+    // A later click can retry once the catalog is available.
+  }
+  if (request === catalogRequest)
+    catalogStatus.value = 'error'
+}
+
+watch([provider, shelf, () => opened.value?.row.id], () => {
+  cancelCatalogLookup()
+  catalogTrail.value = []
+}, { flush: 'sync' })
 
 /**
  * Hands the pick to the capsule.
@@ -247,7 +281,25 @@ function onKeydown(event: KeyboardEvent): void {
     event.stopImmediatePropagation()
     return
   }
+  if (event.isComposing)
+    return
+  if (catalogTrail.value.length || (catalogStatus.value === 'loading' && event.key === 'Escape')) {
+    if (event.key === 'Escape' || event.key === 'Backspace') {
+      event.preventDefault()
+      if (catalogTrail.value.length)
+        backFromCatalog()
+      else
+        cancelCatalogLookup()
+    }
+    return
+  }
+  if (event.key === 'Enter' && event.target instanceof HTMLButtonElement)
+    return
   onKey(event)
+  if (event.defaultPrevented && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp'].includes(event.key)) {
+    const index = inPlaylist.value ? detailActive.value : active.value
+    document.querySelector<HTMLButtonElement>(`#qp-lib-${index} > button`)?.focus({ preventScroll: true })
+  }
 }
 
 const offShown = bridge?.onShown(() => {
@@ -262,6 +314,7 @@ const offShown = bridge?.onShown(() => {
 })
 const offHidden = bridge?.onHidden(() => {
   platformSwitch.value?.close()
+  cancelCatalogLookup()
   // A hidden sheet keeps its scroll so reopening is instant; the active row is
   // dropped, or a stale highlight would land under the pointer on the next open.
   active.value = 0
@@ -288,12 +341,11 @@ onScopeDispose(() => {
   <article
     class="qp-lib-sheet"
     :data-side="side"
-    @focusin="dropControlFocus"
   >
     <header class="qp-lib-head">
       <div class="qp-lib-head-copy">
         <button
-          v-if="inPlaylist"
+          v-if="inPlaylist && !catalogTrail.length"
           type="button"
           class="qp-lib-back"
           :aria-label="t('library.back')"
@@ -343,14 +395,19 @@ onScopeDispose(() => {
     </header>
 
     <LibraryRail
-      v-if="!inPlaylist"
+      v-if="!inPlaylist && !catalogTrail.length"
       :shelf="shelf as LibrarySection"
-      :disabled="inPlaylist"
+      :disabled="false"
       @select="select"
     />
 
+    <p v-if="catalogStatus !== 'idle'" class="qp-lib-catalog-status" role="status">
+      {{ t(catalogStatus === 'loading' ? 'library.catalogLoading' : 'library.catalogFailed') }}
+    </p>
+
     <LibraryList
       v-if="!inPlaylist"
+      v-show="!catalogTrail.length"
       :songs="songs"
       :playlists="playlists"
       :status="status"
@@ -362,6 +419,7 @@ onScopeDispose(() => {
       :signed-in="signedIn"
       :journal="source === 'journal'"
       @accept="accept"
+      @catalog="openSongCatalog"
       @hover="active = $event"
       @open="open"
       @more="loadMore"
@@ -369,6 +427,7 @@ onScopeDispose(() => {
 
     <LibraryList
       v-else
+      v-show="!catalogTrail.length"
       :songs="detailSongs"
       :playlists="[]"
       :status="detailStatus"
@@ -380,9 +439,21 @@ onScopeDispose(() => {
       :signed-in="signedIn"
       :journal="false"
       @accept="accept"
+      @catalog="openSongCatalog"
       @hover="detailActive = $event"
       @open="() => {}"
       @more="openMore"
+    />
+    <SearchCatalogDetail
+      v-for="(entry, index) in catalogTrail"
+      v-show="index === catalogTrail.length - 1"
+      :key="index"
+      :target="entry.target"
+      :back-label="t('library.catalogBack')"
+      embedded
+      @back="backFromCatalog"
+      @album="album => openCatalog({ ...album, kind: 'album', cover: album.cover ?? null })"
+      @artist="artist => openCatalog({ ...artist, kind: 'artist', cover: null })"
     />
   </article>
 </template>

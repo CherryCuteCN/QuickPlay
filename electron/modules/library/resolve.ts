@@ -168,6 +168,8 @@ export function toLibrarySong(song: Song): LibrarySong {
     name: song.name,
     artist: song.artists.map(artist => artist.name).join(' / '),
     album: song.album?.name ?? '',
+    artists: song.artists,
+    albumRef: song.album,
     duration: song.duration,
     artwork: songArtwork(song),
     membership: song.membership,

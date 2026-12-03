@@ -33,6 +33,7 @@ const emit = defineEmits<{
   accept: [index: number]
   hover: [index: number]
   open: [row: LibraryPlaylistRow]
+  catalog: [song: LibrarySong, kind: 'artist' | 'album', name: string, id?: string]
   more: []
 }>()
 
@@ -140,7 +141,6 @@ onScopeDispose(() => {
       v-else
       id="qp-lib-list"
       ref="list"
-      role="listbox"
       class="qp-lib-list"
       :class="pending ? 'is-pending' : ''"
       :aria-label="t('library.listLabel')"
@@ -154,6 +154,7 @@ onScopeDispose(() => {
         :active="index === active"
         @accept="acceptRow"
         @hover="emit('hover', $event)"
+        @catalog="(song, kind, name, id) => emit('catalog', song, kind, name, id)"
       />
       <LibraryRow
         v-for="(row, offset) in playlists"

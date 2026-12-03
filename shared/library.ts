@@ -1,6 +1,7 @@
 // Shared by the library panel, the settings page, and the Electron main
 // process. No DOM, Node, or Electron imports: both typechecks have to accept it.
 
+import type { AlbumRef, ArtistRef } from '@quickplay/providers'
 import { DEFAULT_MEMBERSHIP, isMembership, type Membership } from './membership'
 
 /**
@@ -62,6 +63,8 @@ export interface LibrarySong {
   artist: string
   /** Album name, empty when unknown. */
   album: string
+  artists?: ArtistRef[]
+  albumRef?: AlbumRef | null
   /** Seconds, null when the provider did not report one. */
   duration: number | null
   /** Absolute cover url, null when the provider has none. */

@@ -7,7 +7,7 @@
  */
 
 /** The writing systems the timing model treats differently. */
-export const lyricScripts = ['cjk', 'latin', 'mixed', 'symbol'] as const
+export const lyricScripts = ['cjk', 'latin', 'other', 'mixed', 'symbol'] as const
 
 export type LyricScript = (typeof lyricScripts)[number]
 

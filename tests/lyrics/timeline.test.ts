@@ -233,6 +233,21 @@ describe('timelineFromLyrics frameAt', () => {
 })
 
 describe('timelineFromLyrics stateAt', () => {
+  it.each(['Привет мир', 'Γεια σου', 'नमस्ते दुनिया', 'مرحبا بالعالم', 'สวัสดี โลก'])(
+    'reveals line-timed lyrics in %s',
+    (text) => {
+      const plan = timelineFromLyrics(sheet([0, text]), { duration: 4, rate: 2 })
+      const { kind, tokens } = plan.frames[0]!
+      const midway = plan.stateAt(tokens[0]!.until / 2)
+
+      expect(kind).toBe('line')
+      expect(tokens.map(token => token.text)).toEqual(text.split(' '))
+      expect(midway).toMatchObject({ phase: 'revealing', token: 0, progress: 0.5 })
+      expect(midway.fill).toBeGreaterThan(0)
+      expect(midway.fill).toBeLessThan(1)
+    },
+  )
+
   // Six glyphs in a ten second slot at two beats a second: three seconds of
   // reveal, seven seconds of pause — long enough to be a rest.
   const plan = timelineFromLyrics(

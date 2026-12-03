@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import type { Album, AlbumRef, Artist, Song } from '@quickplay/providers'
+import type { Album, AlbumRef, Artist, ArtistRef, Song } from '@quickplay/providers'
 import { QUEUE_LIMIT, type PlayPayload } from '#shared/player'
 import type { CatalogTarget } from '#shared/search'
 
 const props = defineProps<{
   target: CatalogTarget
+  embedded?: boolean
+  backLabel?: string
 }>()
 
 const emit = defineEmits<{
   back: []
   album: [album: AlbumRef & { cover?: string | null }]
+  artist: [artist: ArtistRef]
 }>()
 
 const { t } = useI18n()
@@ -134,11 +137,16 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="qp-catalog" :style="{ maxHeight: `${maxHeight}px` }" :aria-label="detail?.name || target.name">
+  <section
+    class="qp-catalog"
+    :class="{ 'qp-catalog-embedded': embedded }"
+    :style="embedded ? undefined : { maxHeight: `${maxHeight}px` }"
+    :aria-label="detail?.name || target.name"
+  >
     <div class="qp-catalog-toolbar">
       <button ref="backButton" type="button" class="qp-catalog-button" @click="emit('back')">
         <UIcon name="i-lucide-arrow-left" aria-hidden="true" />
-        {{ t(isArtist ? 'search.catalog.backToSearch' : 'search.catalog.backToArtist') }}
+        {{ backLabel ?? t(isArtist ? 'search.catalog.backToSearch' : 'search.catalog.backToArtist') }}
       </button>
     </div>
     <div class="qp-catalog-scroll">
@@ -148,10 +156,17 @@ onMounted(() => {
           <h1>{{ detail?.name || target.name }}</h1>
           <div class="qp-catalog-meta">
             <span class="qp-catalog-provider">
-              <span v-if="target.provider === 'qqmusic'" class="qp-search-mark" aria-hidden="true"><QQIcon /></span>
+              <QQIcon v-if="target.provider === 'qqmusic'" class="qp-catalog-mark" aria-hidden="true" />
               {{ t('search.catalog.platform', { name: t(`search.providers.${target.provider}`) }) }}
             </span>
-            <span v-if="artistNames">{{ artistNames }}</span>
+            <span v-if="embedded && albumInfo?.artists.length" class="qp-catalog-artists">
+              <template v-for="(artist, index) in albumInfo.artists" :key="index">
+                <span v-if="index" aria-hidden="true"> / </span>
+                <button v-if="artist.id" type="button" class="qp-lib-catalog-link" @click="emit('artist', artist)">{{ artist.name }}</button>
+                <span v-else>{{ artist.name }}</span>
+              </template>
+            </span>
+            <span v-else-if="artistNames">{{ artistNames }}</span>
             <time v-if="albumInfo?.releaseDate" :datetime="albumInfo.releaseDate">{{ albumInfo.releaseDate }}</time>
           </div>
         </div>
@@ -208,10 +223,17 @@ onMounted(() => {
                   {{ membershipBadge(song.membership) }}
                 </span>
               </span>
-              <span>{{ song.artists.map(artist => artist.name).join(' / ') }}</span>
+              <span v-if="!embedded">{{ song.artists.map(artist => artist.name).join(' / ') }}</span>
             </span>
             <span v-if="song.duration !== null">{{ formatDuration(song.duration) }}</span>
           </button>
+          <span v-if="embedded && song.artists.length" class="qp-catalog-artists qp-catalog-track-artists">
+            <template v-for="(artist, offset) in song.artists" :key="offset">
+              <span v-if="offset" aria-hidden="true"> / </span>
+              <span v-if="!artist.id || (isArtist && artist.id === target.id)">{{ artist.name }}</span>
+              <button v-else type="button" class="qp-lib-catalog-link" @click="emit('artist', artist)">{{ artist.name }}</button>
+            </template>
+          </span>
           <button
             v-if="isArtist && song.album"
             type="button"
@@ -241,3 +263,5 @@ onMounted(() => {
     </div>
   </section>
 </template>
+
+<style src="~/assets/css/catalog.css"></style>

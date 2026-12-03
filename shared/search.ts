@@ -19,7 +19,7 @@ export interface CatalogTarget {
 }
 
 export type CatalogRequest = Extract<MusicRequest, {
-  action: 'artist' | 'artistSongs' | 'artistAlbums' | 'album' | 'albumSongs'
+  action: 'artist' | 'artistSongs' | 'artistAlbums' | 'album' | 'albumSongs' | 'song'
 }>
 
 export type CatalogLookup = <R extends CatalogRequest>(provider: ProviderId, request: R) => Promise<MusicResult<R>>
