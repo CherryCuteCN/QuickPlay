@@ -2,7 +2,11 @@
 import { computed, onMounted, ref } from 'vue'
 import { useData, withBase } from 'vitepress'
 
-const { frontmatter, isDark } = useData()
+import { useFooterStrings } from '../i18n'
+import LanguageSelect from './LanguageSelect.vue'
+
+const { frontmatter, isDark, localeIndex, site } = useData()
+const strings = useFooterStrings()
 
 // Render the build year first, then refresh it on the client so the footer
 // shows the reader's own year instead of the deploy date.
@@ -11,21 +15,28 @@ onMounted(() => {
   year.value = new Date().getFullYear()
 })
 
-const siteLinks = [
-  { label: 'Home', href: withBase('/') },
-  { label: 'Markdown Examples', href: withBase('/guide/markdown-examples') },
-  { label: 'API Examples', href: withBase('/guide/api-examples') },
-]
+// Active locale root (`''` for the default locale, `'/zh'` for Chinese), used
+// to keep footer links inside the locale the reader is browsing.
+const localeRoot = computed(() => {
+  const link = site.value.locales[localeIndex.value]?.link
+  if (link) {
+    return link.replace(/\/$/, '')
+  }
+  return localeIndex.value === 'root' ? '' : `/${localeIndex.value}`
+})
 
-const socialLinks = [
-  { label: 'GitHub', href: 'https://github.com/CherryCuteCN/QuickPlay' },
-  { label: 'Bilibili', href: 'https://space.bilibili.com/1486590453' },
-]
+function localeHref(path: string) {
+  return withBase(`${localeRoot.value}${path}`)
+}
 
 const themeLabel = computed(() =>
-  isDark.value ? 'Switch to light theme' : 'Switch to dark theme',
+  isDark.value ? strings.value.switchToLight : strings.value.switchToDark,
 )
-const themeText = computed(() => (isDark.value ? 'Dark' : 'Light'))
+const themeText = computed(() => (isDark.value ? strings.value.dark : strings.value.light))
+
+const copyrightText = computed(() =>
+  strings.value.copyright.replace('{year}', String(year.value)),
+)
 
 const linkClass = '-ml-2 w-fit self-start rounded-md px-2 py-1.5 text-sm text-zinc-600 transition-colors hover:text-zinc-900 hover:underline active:bg-zinc-100 dark:text-zinc-400 dark:hover:text-zinc-100 dark:active:bg-zinc-800'
 const legalClass = '-my-2 inline-block w-fit py-2 text-[0.9375rem] text-zinc-500 transition-colors hover:text-zinc-900 sm:text-base sm:text-zinc-600 dark:text-zinc-400 dark:hover:text-zinc-100'
@@ -36,21 +47,33 @@ const legalClass = '-my-2 inline-block w-fit py-2 text-[0.9375rem] text-zinc-500
     v-if="frontmatter.footer !== false"
     class="w-full mt-16 border-t border-zinc-200/80 dark:border-zinc-800"
   >
-    <div class="mx-auto w-full px-4 py-10 sm:px-8 sm:py-12 lg:px-10 lg:py-14">
-      <div class="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-3 lg:grid-cols-12">
+    <div class="mx-auto w-full px-4 py-14 sm:px-8 sm:py-16 lg:px-10 lg:py-20">
+      <div class="grid grid-cols-2 gap-x-8 gap-y-12 sm:grid-cols-3 lg:grid-cols-12">
+        <!-- Language -->
+        <div
+          class="col-span-2 flex flex-col gap-4 sm:col-span-3 lg:col-span-4"
+          role="group"
+          aria-labelledby="footer-language"
+        >
+          <p id="footer-language" class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            {{ strings.language }}
+          </p>
+          <LanguageSelect :label="strings.language" />
+        </div>
+
         <!-- Site -->
         <nav
-          class="flex flex-col gap-4 lg:col-span-3"
+          class="flex flex-col gap-4 lg:col-span-3 lg:col-start-6"
           aria-labelledby="footer-site"
         >
           <p id="footer-site" class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            Site
+            {{ strings.site }}
           </p>
           <div class="flex flex-col gap-1">
             <a
-              v-for="item in siteLinks"
-              :key="item.href"
-              :href="item.href"
+              v-for="item in strings.siteLinks"
+              :key="item.path"
+              :href="localeHref(item.path)"
               :class="linkClass"
             >
               {{ item.label }}
@@ -64,11 +87,11 @@ const legalClass = '-my-2 inline-block w-fit py-2 text-[0.9375rem] text-zinc-500
           aria-labelledby="footer-social"
         >
           <p id="footer-social" class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            Social
+            {{ strings.social }}
           </p>
           <div class="flex flex-col gap-1">
             <a
-              v-for="item in socialLinks"
+              v-for="item in strings.socialLinks"
               :key="item.href"
               :href="item.href"
               :class="linkClass"
@@ -87,7 +110,7 @@ const legalClass = '-my-2 inline-block w-fit py-2 text-[0.9375rem] text-zinc-500
          block is pushed to the right edge. -->
     <div>
       <div
-        class="mx-auto flex w-full flex-col gap-3 px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:flex-row sm:flex-wrap sm:items-center sm:gap-4 sm:px-8 sm:py-8 lg:px-10"
+        class="mx-auto flex w-full flex-col gap-3 px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:flex-row sm:flex-wrap sm:items-center sm:gap-4 sm:px-8 sm:py-10 lg:px-10"
       >
         <div class="flex w-full items-center justify-between gap-3 sm:w-auto sm:flex-1">
           <div class="flex shrink-0 items-center gap-3">
@@ -97,7 +120,7 @@ const legalClass = '-my-2 inline-block w-fit py-2 text-[0.9375rem] text-zinc-500
               target="_blank"
               rel="noopener noreferrer"
               class="flex items-center transition-opacity hover:opacity-80"
-              aria-label="CherryCuteCN home"
+              :aria-label="strings.authorHomeLabel"
             >
               <img
                 :src="withBase('/brand/cherryzzz-logo-white.webp')"
@@ -120,9 +143,9 @@ const legalClass = '-my-2 inline-block w-fit py-2 text-[0.9375rem] text-zinc-500
             ></span>
             <!-- Product logo stays on this site. -->
             <a
-              :href="withBase('/')"
+              :href="localeHref('/')"
               class="flex items-center transition-opacity hover:opacity-80"
-              aria-label="QuickPlay home"
+              :aria-label="strings.productHomeLabel"
             >
               <img
                 :src="withBase('/brand/logo.png')"
@@ -188,11 +211,11 @@ const legalClass = '-my-2 inline-block w-fit py-2 text-[0.9375rem] text-zinc-500
             rel="noopener noreferrer"
             :class="legalClass"
           >
-            Apache-2.0 License
+            {{ strings.license }}
           </a>
           <span class="text-[0.9375rem] text-zinc-300 sm:text-base dark:text-zinc-600" aria-hidden="true">·</span>
           <span class="text-[0.9375rem] text-zinc-500 sm:text-base sm:text-zinc-600 dark:text-zinc-400">
-            &copy; {{ year }} Cherry Fu and contributors
+            {{ copyrightText }}
           </span>
         </div>
       </div>

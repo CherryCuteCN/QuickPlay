@@ -24,6 +24,71 @@ export default defineConfig({
     ['meta', { name: 'theme-color', content: '#181818' }],
   ],
 
+  // https://vitepress.dev/guide/i18n
+  // English lives at the site root, Chinese under `/zh/`. Each entry layers
+  // over the root config, so shared chrome (logo, social links, search) is
+  // declared once in `themeConfig` below. The default theme renders the
+  // locale menu in the navigation bar as soon as more than one entry exists.
+  locales: {
+    root: {
+      label: 'English',
+      lang: 'en-US',
+    },
+    zh: {
+      label: '简体中文',
+      lang: 'zh-CN',
+      link: '/zh/',
+      description: '一个开源桌面音乐播放器，支持同步歌词。',
+      markdown: {
+        container: {
+          infoLabel: '信息',
+          noteLabel: '笔记',
+          tipLabel: '提示',
+          warningLabel: '警告',
+          dangerLabel: '危险',
+          importantLabel: '重要',
+          cautionLabel: '注意',
+          detailsLabel: '详细信息',
+        },
+        codeCopyButton: {
+          tooltipText: '复制代码',
+          copiedText: '已复制',
+        },
+      },
+      themeConfig: {
+        nav: [
+          { text: '首页', link: '/zh/' },
+          { text: '示例', link: '/zh/guide/markdown-examples' },
+          { text: 'API', link: '/zh/guide/api-examples' },
+        ],
+        // `base` strips the `zh` segment from the generated links so the
+        // Chinese tree mirrors the English one without an extra "zh" group.
+        sidebar: calculateSidebar(['zh/guide'], 'zh'),
+        outline: {
+          level: [2, 3],
+          label: '本页目录',
+        },
+        docFooter: {
+          prev: '上一页',
+          next: '下一页',
+        },
+        editLink: {
+          text: '在 GitHub 上编辑此页',
+        },
+        // Accessibility labels kept in sync with the Chinese UI; the English
+        // locale falls back to the default theme's text.
+        langMenuLabel: '切换语言',
+        navMenuLabel: '主导航',
+        mobileMenuLabel: '菜单',
+        sidebarMenuLabel: '菜单',
+        extraMenuLabel: '更多选项',
+        returnToTopLabel: '回到顶部',
+        darkModeSwitchLabel: '切换深色模式',
+        skipToContentLabel: '跳到主要内容',
+      },
+    },
+  },
+
   vite: {
     plugins: [
       // UnoCSS reads `uno.config.ts` from the site root and exposes the
@@ -99,11 +164,42 @@ export default defineConfig({
       text: 'Edit this page on GitHub',
     },
 
+    // Accessible name of the navigation-bar locale menu.
+    langMenuLabel: 'Change language',
+
     // The site footer is a custom component (see `theme/components/SiteFooter.vue`),
     // so `themeConfig.footer` stays unset to avoid rendering two footers.
 
     search: {
       provider: 'local',
+      options: {
+        // Only the non-root locale needs overrides; the defaults are English.
+        locales: {
+          zh: {
+            translations: {
+              button: {
+                buttonText: '搜索',
+                buttonAriaLabel: '搜索',
+              },
+              modal: {
+                displayDetails: '显示详细列表',
+                resetButtonTitle: '重置搜索',
+                backButtonTitle: '关闭搜索',
+                noResultsText: '没有找到与以下内容相关的结果：',
+                footer: {
+                  selectText: '选择',
+                  selectKeyAriaLabel: '回车',
+                  navigateText: '切换',
+                  navigateUpKeyAriaLabel: '上箭头',
+                  navigateDownKeyAriaLabel: '下箭头',
+                  closeText: '关闭',
+                  closeKeyAriaLabel: 'ESC',
+                },
+              },
+            },
+          },
+        },
+      },
     },
   },
 })
