@@ -42,10 +42,10 @@
 
 ### 歌词
 
-可选接口，接收 `id`，返回 HTTP 200 和 `application/json`。返回 `lines` 数组，无歌词时返回空数组。每行必填秒数 `time` 和文本 `text`，可选 `translation`。最多 1000 行，每段文本最长 1024 个字符。
+可选接口，接收 `id`，返回 HTTP 200 和 `application/json`。返回 `lines` 数组，无歌词时返回空数组。每行必填秒数 `time` 和原文 `text`，可选同一时间戳的翻译 `translation` 和发音注音 `romanization`，两者可独立显示。最多 1000 行，每段文本最长 1024 个字符。
 
 ```json
-{"lines": [{"time": 4.5, "text": "First line", "translation": "第一行"}]}
+{"lines": [{"time": 4.5, "text": "おやすみ", "translation": "晚安", "romanization": "oyasumi"}]}
 ```
 
 ## 响应示例

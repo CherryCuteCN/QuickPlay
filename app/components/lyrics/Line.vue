@@ -8,7 +8,7 @@
  * once into `span`s means the frame loop only ever writes styles onto nodes that
  * already exist.
  *
- * The frames that drive those writes need the two row elements directly. They are
+ * The frames that drive those writes need the row elements directly. They are
  * handed to the parent through a stable `rows` object rather than through a template
  * ref: while a line swaps, both the leaving and the entering block are briefly in the
  * DOM, and a single `ref` would be cleared by the departing copy — losing the element
@@ -28,26 +28,38 @@ const props = defineProps<{
   /** True where a space belongs between this token and the next. */
   gaps: readonly boolean[]
   translation: string
+  romanization: string
   /** Written on mount and cleared on unmount, for the frame loop's measurements. */
   rows: LyricRows
 }>()
 
 const lineEl = ref<HTMLElement | null>(null)
 const translationEl = ref<HTMLElement | null>(null)
+const romanizationEl = ref<HTMLElement | null>(null)
 
 onMounted(() => {
   props.rows.line = lineEl.value
-  props.rows.translation = translationEl.value
+  registerSupplements()
 })
+
+function registerSupplements(): void {
+  if (props.rows.line === lineEl.value) {
+    props.rows.translation = translationEl.value
+    props.rows.romanization = romanizationEl.value
+  }
+}
+
+watch([translationEl, romanizationEl], registerSupplements, { flush: 'post' })
 
 // A new line mounts before the old one unmounts with a keyed transition, so this
 // clears only the elements it still owns — otherwise the leaving copy would blank the
 // node the entering copy just registered.
 onBeforeUnmount(() => {
-  if (props.rows.line === lineEl.value)
+  if (props.rows.line === lineEl.value) {
     props.rows.line = null
-  if (props.rows.translation === translationEl.value)
     props.rows.translation = null
+    props.rows.romanization = null
+  }
 })
 </script>
 
@@ -69,7 +81,10 @@ onBeforeUnmount(() => {
         </span>
       </span>
     </p>
-    <p v-if="translation" ref="translationEl" class="qp-lyrics-translation">
+    <p v-if="romanization" ref="romanizationEl" class="qp-lyrics-supplement">
+      <span class="qp-lyrics-run">{{ romanization }}</span>
+    </p>
+    <p v-if="translation" ref="translationEl" class="qp-lyrics-supplement">
       <span class="qp-lyrics-run">{{ translation }}</span>
     </p>
   </div>

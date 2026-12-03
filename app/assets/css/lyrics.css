@@ -349,7 +349,7 @@ html.dark .qp-lyrics-body {
 .qp-lyrics-line,
 .qp-lyrics-token,
 .qp-lyrics-glyph,
-.qp-lyrics-translation,
+.qp-lyrics-supplement,
 .qp-lyrics-message {
   /* No stroke, no per-glyph shadow at rest: the lift is the hero filter. The
      crest's halo is written inline per glyph while it is sung, which outranks
@@ -431,7 +431,7 @@ html.dark .qp-lyrics-body {
   transform-origin: 50% 76%;
 }
 
-.qp-lyrics-translation {
+.qp-lyrics-supplement {
   padding: 0.1em 0;
   margin: 0.16em 0 -0.1em;
   overflow: hidden;

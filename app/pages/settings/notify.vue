@@ -100,26 +100,13 @@ onScopeDispose(() => {
 <template>
   <SettingsPanel :title="t('settings.notify.title')">
     <SettingsSection>
-      <button
-        type="button"
-        role="switch"
-        class="qp-notify-row"
-        :aria-checked="ready && enabled"
-        :aria-label="t('settings.notify.enabled')"
-        @click="choose(!enabled)"
+      <SettingsSwitch
+        :model-value="ready && enabled"
+        :label="t('settings.notify.enabled')"
+        @update:model-value="choose(!enabled)"
       >
-        <span class="qp-notify-copy">
-          <span class="qp-notify-name">{{ t('settings.notify.enabled') }}</span>
-          <span class="qp-notify-hint" :class="{ 'is-warning': hintWarning }">{{ hint }}</span>
-        </span>
-        <span
-          class="qp-notify-switch"
-          :data-on="ready && enabled"
-          aria-hidden="true"
-        >
-          <span class="qp-notify-knob" />
-        </span>
-      </button>
+        <span class="qp-notify-hint" :class="{ 'is-warning': hintWarning }">{{ hint }}</span>
+      </SettingsSwitch>
     </SettingsSection>
 
     <SettingsSection class="qp-notify-section">
@@ -143,39 +130,6 @@ onScopeDispose(() => {
 </template>
 
 <style scoped>
-.qp-notify-row {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 16px 20px;
-  border: 0;
-  background: transparent;
-  color: var(--ui-text-highlighted);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-  user-select: none;
-}
-
-.qp-notify-row:focus-visible {
-  outline: 2px solid var(--ui-primary);
-  outline-offset: -2px;
-}
-
-.qp-notify-copy {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.qp-notify-name {
-  font-size: 14.5px;
-  font-weight: 600;
-}
-
 .qp-notify-hint {
   color: var(--ui-text-muted);
   font-size: 12.5px;
@@ -184,40 +138,6 @@ onScopeDispose(() => {
 
 .qp-notify-hint.is-warning {
   color: var(--ui-warning);
-}
-
-/* A switch rather than a checkbox: the row is a single on/off, and the knob
-   position is legible at a glance in a list of similar rows. */
-.qp-notify-switch {
-  position: relative;
-  display: block;
-  width: 40px;
-  height: 24px;
-  flex: none;
-  border-radius: 999px;
-  background: var(--ui-border-accented);
-  transition: background-color 0.18s ease;
-}
-
-.qp-notify-switch[data-on='true'] {
-  background: var(--ui-primary);
-}
-
-.qp-notify-knob {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--ui-text-highlighted);
-  box-shadow: 0 1px 2px var(--qp-shadow);
-  transition: transform 0.18s ease;
-}
-
-.qp-notify-switch[data-on='true'] .qp-notify-knob {
-  background: var(--ui-text-inverted);
-  transform: translateX(16px);
 }
 
 .qp-notify-section {

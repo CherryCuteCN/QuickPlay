@@ -42,10 +42,10 @@ Supported types are `audio/mpeg`, `audio/mp4`, `audio/aac`, `audio/flac`, `audio
 
 ### Lyrics
 
-An optional endpoint that receives `id` and returns HTTP 200 with `application/json`. It returns a `lines` array, empty when no lyrics exist. Each line requires `time` in seconds and `text`, with an optional `translation`. Up to 1000 lines, with at most 1024 characters per text segment.
+An optional endpoint that receives `id` and returns HTTP 200 with `application/json`. It returns a `lines` array, empty when no lyrics exist. Each line requires `time` in seconds and the original `text`. The optional `translation` and `romanization` strings share the same timestamp and can be shown independently. Up to 1000 lines, with at most 1024 characters per text segment.
 
 ```json
-{"lines": [{"time": 4.5, "text": "First line", "translation": "第一行"}]}
+{"lines": [{"time": 4.5, "text": "おやすみ", "translation": "Good night", "romanization": "oyasumi"}]}
 ```
 
 ## Response example

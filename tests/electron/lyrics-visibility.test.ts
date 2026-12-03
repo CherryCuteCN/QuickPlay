@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { LYRICS_HIDE, LYRICS_READY, LYRICS_STATE } from '../../electron/modules/lyrics/contract'
+import { LYRICS_DISPLAY, LYRICS_HIDE, LYRICS_READY, LYRICS_STATE } from '../../electron/modules/lyrics/contract'
 
 const app = new EventEmitter()
 const ipcMain = new EventEmitter()
@@ -20,6 +20,7 @@ vi.mock('electron', () => {
     dialog: {},
     screen: {
       getCursorScreenPoint: () => ({ x: 0, y: 0 }),
+      getAllDisplays: () => [{ bounds: display, workArea: display }],
       getDisplayNearestPoint: () => ({ bounds: display, workArea: display }),
     },
   }
@@ -145,4 +146,37 @@ it('saves reopening during the hide animation', async () => {
   expect(win.isVisible()).toBe(true)
   await start()
   expect(overlay).toBeDefined()
+})
+
+it('saves the two supplemental lyric preferences independently', async () => {
+  writeFileSync(join(profile, 'lyrics.json'), JSON.stringify({ open: true }))
+  await start()
+  const win = overlay!
+  const event = win.ipcEvent()
+  ipcMain.emit(LYRICS_READY, event)
+  const expectDisplay = (translation: boolean, romanization: boolean) => {
+    expect(overlay!.webContents.send).toHaveBeenLastCalledWith(LYRICS_STATE, expect.objectContaining({
+      showTranslation: translation,
+      showRomanization: romanization,
+    }))
+  }
+  // The initial show cue follows the state broadcast.
+  expect(win.webContents.send).toHaveBeenCalledWith(LYRICS_STATE, expect.objectContaining({
+    showTranslation: true,
+    showRomanization: false,
+  }))
+  ipcMain.emit(LYRICS_DISPLAY, event, 'showRomanization', true)
+  expectDisplay(true, true)
+  ipcMain.emit(LYRICS_DISPLAY, event, 'showTranslation', false)
+  expectDisplay(false, true)
+  ipcMain.emit(LYRICS_DISPLAY, event, 'showRomanization', false)
+  expectDisplay(false, false)
+  ipcMain.emit(LYRICS_DISPLAY, event, 'showRomanization', true)
+
+  await start()
+  ipcMain.emit(LYRICS_READY, overlay!.ipcEvent())
+  expect(overlay!.webContents.send).toHaveBeenCalledWith(LYRICS_STATE, expect.objectContaining({
+    showTranslation: false,
+    showRomanization: true,
+  }))
 })

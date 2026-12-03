@@ -2,6 +2,8 @@
   "settings": {
     "lyrics": {
       "title": "悬浮歌词",
+      "showTranslation": "显示翻译",
+      "showRomanization": "显示注音",
       "size": "字号",
       "smaller": "减小字号",
       "larger": "增大字号",

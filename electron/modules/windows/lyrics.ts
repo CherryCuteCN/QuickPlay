@@ -21,8 +21,6 @@ import { app, BrowserWindow, screen, type WebContents } from 'electron'
 import {
   clampLyricFont,
   isLyricClock,
-  LYRIC_FONT_DEFAULT,
-  LYRIC_FONT_FAMILY_DEFAULT,
   sanitizeLyricFontFamily,
   type LyricClock,
   type LyricFaceFile,
@@ -33,6 +31,7 @@ import { bestDisplay, cardArea, clampOrigin } from '../lyrics/geometry.js'
 import { clearFaceFile, hasFaceFile, pickFaceFile, readFaceFile } from '../lyrics/fonts.js'
 import {
   LYRICS_CLOCK,
+  LYRICS_DISPLAY,
   LYRICS_FACE,
   LYRICS_FACE_CHANGED,
   LYRICS_FACE_CLEAR,
@@ -49,7 +48,7 @@ import {
   LYRICS_SYNC,
   LYRICS_TOGGLE,
 } from '../lyrics/contract.js'
-import { readLyricPlacement, writeLyricPlacement, type LyricPlacement } from '../lyrics/store.js'
+import { defaultLyricPlacement, readLyricPlacement, writeLyricPlacement } from '../lyrics/store.js'
 import { loadRenderer } from '../host/load.js'
 import { attachLyrics, heldWindow, webPreferences } from './registry.js'
 
@@ -87,15 +86,7 @@ let installed = false
 /** The last playback sample. Kept across hides, so reopening is already in time. */
 let latest: LyricClock | null = null
 /** Overlay preferences. Read once, written as they change. */
-let placement: LyricPlacement = {
-  x: null,
-  y: null,
-  fontSize: LYRIC_FONT_DEFAULT,
-  fontFamily: LYRIC_FONT_FAMILY_DEFAULT,
-  faceFile: '',
-  locked: false,
-  open: false,
-}
+let placement = defaultLyricPlacement()
 /** Whether the page has mounted and registered its handlers. */
 let pageReady = false
 /** Set while the card is animating out, so a second press can reverse it. */
@@ -171,6 +162,15 @@ export function installLyrics(restoreWindow = true): void {
     if (!isStylist(event.sender) || typeof raw !== 'number')
       return
     applyFontSize(raw)
+  })
+
+  onDesktopMessage(LYRICS_DISPLAY, (event, option: unknown, enabled: unknown) => {
+    if (!isStylist(event.sender) || typeof enabled !== 'boolean'
+      || (option !== 'showTranslation' && option !== 'showRomanization')
+      || placement[option] === enabled)
+      return
+    placement = { ...placement, [option]: enabled }
+    saveAndResizeCard()
   })
 
   onDesktopMessage(LYRICS_FACE, (event, raw: unknown) => {
@@ -404,6 +404,8 @@ function publish(): void {
     fontSize: placement.fontSize,
     fontFamily: placement.fontFamily,
     faceFile: placement.faceFile,
+    showTranslation: placement.showTranslation,
+    showRomanization: placement.showRomanization,
   }
   for (const slot of ['player', 'lyrics', 'settings'] as const) {
     const win = heldWindow(slot)
@@ -442,10 +444,14 @@ function applyFontSize(raw: number): void {
   if (fontSize === placement.fontSize)
     return
   placement = { ...placement, fontSize }
+  saveAndResizeCard()
+}
+
+function saveAndResizeCard(): void {
   writeLyricPlacement(placement)
   const win = heldWindow('lyrics')
   if (win && !win.isDestroyed())
-    resizeCard(win, fontSize)
+    resizeCard(win)
   publish()
 }
 
@@ -568,26 +574,20 @@ function sendHover(win: BrowserWindow, hot: boolean): void {
  * out from under the pointer. A short display clamps the height and, if the
  * card would leave the screen, shifts it up rather than clipping the line.
  */
-function resizeCard(win: BrowserWindow, fontSize: number): void {
+function resizeCard(win: BrowserWindow): void {
   const bounds = win.getContentBounds()
   const area = areaFor(bounds)
-  const height = fittedHeight(fontSize, area.height)
+  const height = fittedHeight(area.height)
   if (height === bounds.height)
     return
   const origin = clampOrigin(bounds, { width: bounds.width, height }, area, EDGE_MARGIN)
   win.setContentBounds({ ...bounds, y: origin.y, height }, false)
 }
 
-/** Chrome plus the current line and its translation, in the page's own ems. */
-function heightFor(fontSize: number): number {
-  // The bar (40), then the line box (1.42em, tall enough for this face's
-  // ascenders), the 0.16em gap, and the 0.5em translation at 1.4 leading.
-  // The last 20px is breathing room so a rounded glyph never touches an edge.
-  return Math.round(76 + fontSize * 2.62)
-}
-
-function fittedHeight(fontSize: number, areaHeight: number): number {
-  const wanted = heightFor(fontSize)
+function fittedHeight(areaHeight: number): number {
+  // Reserve the supplemental rows so the card stays still between lines.
+  const rows = Number(placement.showTranslation) + Number(placement.showRomanization)
+  const wanted = Math.round(76 + placement.fontSize * (1.84 + 0.78 * rows))
   const room = Math.max(160, areaHeight - EDGE_MARGIN)
   return Math.min(wanted, room)
 }
@@ -642,7 +642,7 @@ function place(win: BrowserWindow): void {
 
 function fit(x: number, y: number, area: Electron.Rectangle): Electron.Rectangle {
   const width = fittedWidth(area.width)
-  const height = fittedHeight(placement.fontSize, area.height)
+  const height = fittedHeight(area.height)
   const origin = clampOrigin({ x, y }, { width, height }, area, EDGE_MARGIN)
   return {
     x: origin.x,

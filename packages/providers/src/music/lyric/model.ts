@@ -7,8 +7,8 @@
  * platform, and that difference stops at the readers in `formats/`.
  *
  * A lyric view has to draw the same thing whatever platform the words came from:
- * lines, when each starts, when each stops, a translation that shares the line's
- * timing, and — on the platforms that ship it — a window per word. Everything
+ * lines, their start and end times, optional translations and pronunciation
+ * guides, and — on the platforms that ship it — a window per word. Everything
  * below that differs between platforms (QRC, LRC, KRC, YRC, an API that returns
  * JSON) is a *reader*'s problem, not the view's.
  *
@@ -33,6 +33,8 @@ export interface LyricLine {
   text: string
   /** A translation sharing this line's timestamp, when the platform ships one. */
   translation: string | null
+  /** A provider-supplied pronunciation guide sharing this line's timestamp. */
+  romanization?: string | null
   /**
    * Line end in seconds, when the platform declared one.
    *

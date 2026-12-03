@@ -2,6 +2,8 @@
   "settings": {
     "lyrics": {
       "title": "Floating lyrics",
+      "showTranslation": "Show translation",
+      "showRomanization": "Show pronunciation guide",
       "size": "Text size",
       "smaller": "Smaller text",
       "larger": "Larger text",

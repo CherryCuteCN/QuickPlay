@@ -64,16 +64,19 @@ describe('clampLyricFont', () => {
 
 describe('isLyricWindowState', () => {
   it('accepts the broadcast the capsule paints its button from', () => {
-    expect(isLyricWindowState({ open: true, locked: false, fontSize: 34, fontFamily: '', faceFile: '' })).toBe(true)
-    expect(isLyricWindowState({
+    const state = {
       open: true,
       locked: false,
       fontSize: 34,
       fontFamily: '"Songti SC", serif',
       faceFile: 'MyFace.otf',
-    })).toBe(true)
-    expect(isLyricWindowState({ open: true, locked: false, fontSize: 34, fontFamily: '' })).toBe(false)
-    expect(isLyricWindowState({ open: true, locked: false, fontFamily: '', faceFile: '' })).toBe(false)
+      showTranslation: false,
+      showRomanization: true,
+    }
+    expect(isLyricWindowState(state)).toBe(true)
+    expect(isLyricWindowState({ ...state, faceFile: undefined })).toBe(false)
+    expect(isLyricWindowState({ ...state, fontSize: undefined })).toBe(false)
+    expect(isLyricWindowState({ ...state, showRomanization: 'false' })).toBe(false)
   })
 })
 

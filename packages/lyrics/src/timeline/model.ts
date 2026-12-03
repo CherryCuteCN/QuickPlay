@@ -43,6 +43,7 @@ export interface LyricSourceLine {
   text: string
   /** A translation sharing this line's timestamp, when the provider ships one. */
   translation?: string | null
+  romanization?: string | null
   /**
    * Line end, in seconds, when the platform declared one.
    *
@@ -140,6 +141,7 @@ export interface LyricFrame {
   kind: LyricFrameKind
   text: string
   translation: string | null
+  romanization: string | null
   script: LyricScript
   /** Reveal windows, in order. Empty for an interlude. */
   tokens: LyricTokenFrame[]

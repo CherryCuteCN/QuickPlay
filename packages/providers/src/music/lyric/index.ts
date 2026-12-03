@@ -15,7 +15,7 @@
  *   `[start,duration]` word-timed family). Each is a `SheetReader`, so a new
  *   platform is one reader pushed into the list.
  * - `read` — the pipeline that picks the best reader for a body and joins the
- *   translation track onto it.
+ *   translation and pronunciation tracks onto it.
  *
  * A provider adds lyrics by exporting a reader and letting `readSheet` rank it.
  * It does not need to know how a sheet is drawn, and the view does not need to

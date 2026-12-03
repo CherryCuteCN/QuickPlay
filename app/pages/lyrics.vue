@@ -34,8 +34,8 @@ const viewport = ref<HTMLElement | null>(null)
 const hero = ref<HTMLElement | null>(null)
 const dots = ref<HTMLElement | null>(null)
 
-/** The two rows the frame loop writes to. Mutated by `LyricLine`, not by a ref. */
-const rows: LyricRows = { line: null, translation: null }
+/** The rows the frame loop writes to, registered by `LyricsLine`. */
+const rows: LyricRows = { line: null, translation: null, romanization: null }
 
 const overlay = useLyricOverlay({
   fetchSheet: (provider, songId) => {
@@ -53,14 +53,14 @@ const overlay = useLyricOverlay({
   },
 })
 
-const { clock, lines, status, fontSize, fontFamily, faceStack, locked, hot, duration, stepFont, setLocked, hide } = overlay
+const { clock, lines, status, fontSize, display, faceStack, locked, hot, duration, stepFont, setLocked, hide } = overlay
 
 /* ---- what the card shows ------------------------------------------------- */
 
 /** The playhead the template renders. Only written when the structure changes. */
 const playhead = shallowRef<LyricPlayhead>(timelineFromLyrics([]).stateAt(0))
 
-const lyricCard = useLyricCard({ clock, lines, status, duration, playhead })
+const lyricCard = useLyricCard({ clock, lines, status, duration, playhead, display })
 
 /* ---- the overlay's own clock --------------------------------------------- */
 
@@ -75,8 +75,7 @@ const motion = useLyricMotion({
   seconds: lyricClock.seconds,
   head: lyricClock.head,
   paint: lyricClock.paint,
-  lineRow: () => rows.line,
-  translationRow: () => rows.translation,
+  rows,
   hero: () => hero.value,
 })
 
@@ -201,6 +200,10 @@ watch(lyricCard.frameIndex, () => {
   void nextTick(() => {
     motion.seat()
   })
+})
+
+watch([() => display.value.showTranslation, () => display.value.showRomanization], () => {
+  void nextTick(motion.reseat)
 })
 
 // A new type size or face changes every glyph's advance and the row's viewport width,
@@ -333,6 +336,7 @@ onScopeDispose(() => {
                 :glyphs="lyricCard.glyphs.value"
                 :gaps="gaps"
                 :translation="lyricCard.translation.value"
+                :romanization="lyricCard.romanization.value"
                 :rows="rows"
               />
               <div

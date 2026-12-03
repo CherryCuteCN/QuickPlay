@@ -351,21 +351,13 @@ function mapAlbumRef(id: string, name: string): AlbumRef {
 /**
  * The provider's sheet in the catalogue's own shape.
  *
- * Both are the neutral lyric line now — the reader already answers in the shape
- * the view draws — but `Lyric` carries the catalog identity a caller may not
- * have kept, so the fields are copied across explicitly rather than spread.
+ * The catalogue keeps the provider identity and reuses the neutral lyric lines.
  */
 function mapLyric(lyric: QQMusicLyric): Lyric {
   return {
     provider: PROVIDER,
     songId: lyric.songId,
-    lines: lyric.lines.map(line => ({
-      time: line.time,
-      text: line.text,
-      translation: line.translation,
-      end: line.end,
-      words: line.words,
-    })),
+    lines: lyric.lines,
   }
 }
 

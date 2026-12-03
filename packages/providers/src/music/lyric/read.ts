@@ -69,6 +69,8 @@ function earnedRank(reader: SheetReader, lines: readonly SheetLine[]): number {
 export interface ReadOptions {
   /** The translation track, in any format the readers understand, or null. */
   translation?: string | null
+  /** The pronunciation track, in any format the readers understand. */
+  romanization?: string | null
   /** Ordered readers. First match at the highest rank wins. */
   readers: readonly SheetReader[]
 }
@@ -99,23 +101,33 @@ export function readSheet(body: string, options: ReadOptions): ReadResult {
   if (!best)
     return { format: 'none', lines: [] }
 
-  const glosses = readGlosses(options.translation ?? null, options.readers)
-  const paired = pairTranslations(best.lines, glosses, line => line.start)
+  const lines = best.lines.slice().sort((left, right) => left.start - right.start)
+  const startOf = (line: SheetLine) => line.start
+  const translations = pairTranslations(lines, readGlosses(options.translation, options.readers), startOf)
+  const romanizations = pairTranslations(lines, readGlosses(options.romanization, options.readers), startOf)
   return {
     format: best.format,
-    lines: best.lines.map((line, index) => toLyricLine(line, paired[index] ?? null)),
+    lines: lines.map((line, index) => {
+      const romanization = romanizations[index]
+      return {
+        time: line.start,
+        text: line.text,
+        translation: translations[index] ?? null,
+        ...(romanization ? { romanization } : {}),
+        end: line.end,
+        words: line.words,
+      }
+    }),
   }
 }
 
 /**
- * Glosses from a translation body.
+ * Text and timestamps from a supplemental track.
  *
- * A translation track is the same format as the lyrics on the platform that
- * ships it, so it goes through the same readers. Its lines carry no words of
- * their own worth keeping — a gloss is one string per line — so only the start
- * and the text survive.
+ * Supplemental tracks go through the same readers as the original. Only the
+ * line starts and text are needed for pairing.
  */
-function readGlosses(body: string | null, readers: readonly SheetReader[]): GlossLine[] {
+function readGlosses(body: string | null | undefined, readers: readonly SheetReader[]): GlossLine[] {
   if (!body)
     return []
   let best: SheetLine[] = []
@@ -133,17 +145,7 @@ function readGlosses(body: string | null, readers: readonly SheetReader[]): Glos
     if (text)
       out.push({ time: line.start, text })
   }
-  return out
-}
-
-function toLyricLine(line: SheetLine, translation: string | null): LyricLine {
-  return {
-    time: line.start,
-    text: line.text,
-    translation,
-    end: line.end,
-    words: line.words,
-  }
+  return out.sort((left, right) => left.time - right.time)
 }
 
 /**
@@ -158,7 +160,9 @@ export function usableLines(lines: readonly LyricLine[]): LyricLine[] {
   return lines.filter((line) => {
     if (!Number.isFinite(line.time) || line.time < 0)
       return false
-    return line.text.trim().length > 0 || usableGloss(line.translation) !== null
+    return line.text.trim().length > 0
+      || usableGloss(line.translation) !== null
+      || usableGloss(line.romanization) !== null
   })
 }
 

@@ -28,6 +28,7 @@ export interface Prepared {
   start: number
   text: string
   translation: string | null
+  romanization: string | null
   script: LyricScript
   weight: number
   singable: boolean
@@ -66,16 +67,16 @@ export function prepare(lines: readonly LyricSourceLine[]): Prepared[] {
   for (const line of ordered) {
     const text = line.text.trim()
     const translation = line.translation?.trim() || null
-    if (!text && !translation)
+    const romanization = line.romanization?.trim() || null
+    if (!text && !translation && !romanization)
       continue
     if (text && CREDIT_LINE.test(text))
       continue
 
     const previous = prepared.at(-1)
     if (previous && Math.abs(previous.start - line.time) < 0.001) {
-      // Keep the words, fill in the translation the duplicate carried.
-      if (!previous.translation)
-        previous.translation = translation
+      previous.translation ??= translation
+      previous.romanization ??= romanization
       // A duplicate can be the richer of the two — the provider sometimes ships
       // the same line twice, once with word timings and once without.
       if (previous.words.length === 0 && line.words && line.words.length > 0)
@@ -89,6 +90,7 @@ export function prepare(lines: readonly LyricSourceLine[]): Prepared[] {
       start: line.time,
       text,
       translation,
+      romanization,
       script: weight.script,
       weight: weight.weight,
       singable: weight.syllables > 0,

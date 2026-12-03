@@ -13,6 +13,7 @@ import { lrcReader, parseLrc } from '../../../../packages/providers/src/music/ly
 import { lineSpanReader } from '../../../../packages/providers/src/music/lyric/formats/span'
 import { isWordTimed, readSheet, usableLines } from '../../../../packages/providers/src/music/lyric/read'
 import { readLyric } from '../../../../packages/providers/src/qqmusic/lyric/sheet'
+import { getLyric } from '../../../../packages/providers/src/qqmusic/api/song'
 
 const WORD_TIMED
   = '<?xml version="1.0" encoding="utf-8"?><QrcInfos><LyricInfo><Lyric_1 LyricContent="[ti:Test]\n[1000,2000]Is (1000,130)it (1130,120)so (1250,104)hard (1354,281)\n[4000,1500]And (4000,200)you\'re (4200,290)so (4490,192)weak(4682,408)\n"/></LyricInfo></QrcInfos>'
@@ -73,6 +74,27 @@ describe('readLyric', () => {
     })
     expect(sheet.lines[0]!.translation).toBe('真难')
     expect(sheet.lines[1]!.translation).toBe('你太脆弱')
+  })
+
+  it('requests and aligns the QQ pronunciation track independently of the translation', async () => {
+    const fetchImpl: typeof fetch = async (_url, init) => {
+      expect(JSON.parse(String(init?.body))).toMatchObject({
+        req_0: { param: { songMID: 'song1', qrc: 1, trans: 1, roma: 1 } },
+      })
+      return Response.json({
+        req_0: { code: 0, data: {
+          lyric: LINE_SPANS,
+          trans: '[00:05.00]The little yellow flower',
+          roma: '[00:08.00]cong chu sheng na nian jiu piao zhe\n[00:05.00]gu shi de xiao huang hua',
+          crypt: 0,
+        } },
+      })
+    }
+    const sheet = await getLyric({ credential: null, timeoutMs: 5000, fetchImpl }, 'song1')
+    expect(sheet.lines.map(({ translation, romanization }) => [translation, romanization])).toEqual([
+      ['The little yellow flower', 'gu shi de xiao huang hua'],
+      [null, 'cong chu sheng na nian jiu piao zhe'],
+    ])
   })
 
   it('drops a line with neither words nor a gloss', async () => {

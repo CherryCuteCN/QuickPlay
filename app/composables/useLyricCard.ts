@@ -14,7 +14,7 @@ import {
   type LyricPlayhead,
   type LyricSourceLine,
 } from '@quickplay/lyrics'
-import type { LyricClock } from '#shared/lyrics'
+import type { LyricClock, LyricDisplayOptions } from '#shared/lyrics'
 
 export type SheetStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'failed'
 
@@ -26,6 +26,7 @@ export function useLyricCard(input: {
   status: Ref<SheetStatus>
   duration: Ref<number>
   playhead: Ref<LyricPlayhead>
+  display: Readonly<Ref<LyricDisplayOptions>>
 }) {
   const { t } = useI18n()
 
@@ -60,7 +61,10 @@ export function useLyricCard(input: {
   const glyphs = computed<LyricGlyph[][]>(() => tokens.value.map(token => glyphsOf(token)))
 
   const translation = computed(() => (
-    mode.value === 'line' ? input.playhead.value.frame?.translation?.trim() || '' : ''
+    mode.value === 'line' && input.display.value.showTranslation ? input.playhead.value.frame?.translation ?? '' : ''
+  ))
+  const romanization = computed(() => (
+    mode.value === 'line' && input.display.value.showRomanization ? input.playhead.value.frame?.romanization ?? '' : ''
   ))
 
   const message = computed(() => {
@@ -76,7 +80,7 @@ export function useLyricCard(input: {
   /** What a screen reader announces: the line being sung, or why there is none. */
   const spoken = computed(() => {
     if (mode.value === 'line')
-      return input.playhead.value.frame?.text ?? ''
+      return [input.playhead.value.frame?.text, romanization.value, translation.value].filter(Boolean).join('\n')
     if (mode.value === 'message')
       return message.value
     return ''
@@ -91,6 +95,7 @@ export function useLyricCard(input: {
     tokens,
     glyphs,
     translation,
+    romanization,
     message,
     spoken,
     songName,

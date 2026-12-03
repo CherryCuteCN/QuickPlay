@@ -35,6 +35,7 @@ export interface LyricPayload {
   /** Hex cipher, or a plain body when the request asked for no encryption. */
   lyric: string | null
   translation: string | null
+  romanization?: string | null
   /** True when the bodies are hex rather than readable text. */
   encrypted: boolean
 }
@@ -57,19 +58,19 @@ async function open(body: string | null, encrypted: boolean): Promise<string | n
 /**
  * Builds the sheet from whichever bodies came back.
  *
- * Both the original and the translation are decrypted first, then handed to the
- * shared reader — the translation is a body in the same format, so it goes
- * through the same readers and pairs on line starts, which is the only timestamp
- * the two tracks share.
+ * The shared reader pairs the supplemental tracks with the original by line start.
  */
 export async function readLyric(songId: string, payload: LyricPayload): Promise<LyricSheet> {
   const body = await open(payload.lyric, payload.encrypted)
   if (!body) {
     return { provider: 'qqmusic', songId, format: 'none', wordTimed: false, lines: [] }
   }
-  const translation = await open(payload.translation, payload.encrypted)
+  const [translation, romanization] = await Promise.all([
+    open(payload.translation, payload.encrypted),
+    open(payload.romanization ?? null, payload.encrypted),
+  ])
 
-  const read = readSheet(body, { readers: READERS, translation })
+  const read = readSheet(body, { readers: READERS, translation, romanization })
   const lines: LyricLine[] = usableLines(read.lines)
   return {
     provider: 'qqmusic',

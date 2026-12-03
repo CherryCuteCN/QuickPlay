@@ -69,7 +69,13 @@ export function parseProviderLyrics(body: unknown, provider: string, songId: str
     const text = cleanText(line?.text, 1024)
     if (time === null || !text)
       throw new Error('Invalid plugin lyric line')
-    return { time, text, translation: cleanText(line?.translation, 1024) }
+    const romanization = cleanText(line?.romanization, 1024)
+    return {
+      time,
+      text,
+      translation: cleanText(line?.translation, 1024),
+      ...(romanization ? { romanization } : {}),
+    }
   }).sort((left, right) => left.time - right.time)
   return { provider, songId, format: 'plugin', wordTimed: false, lines }
 }

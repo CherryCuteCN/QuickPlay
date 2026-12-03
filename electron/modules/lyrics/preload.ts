@@ -3,12 +3,14 @@ import {
   isLyricClock,
   isLyricWindowState,
   type LyricClock,
+  type LyricDisplayOptions,
   type LyricFaceFile,
   type LyricFacePick,
   type LyricWindowState,
 } from '../../../shared/lyrics.js'
 import {
   LYRICS_CLOCK,
+  LYRICS_DISPLAY,
   LYRICS_FACE,
   LYRICS_FACE_CHANGED,
   LYRICS_FACE_CLEAR,
@@ -51,6 +53,7 @@ export function installLyricsPreload(): {
   sync: () => void
   lock: (locked: boolean) => void
   setFont: (size: number) => void
+  setDisplay: (option: keyof LyricDisplayOptions, enabled: boolean) => void
   /** Sets the lyric face; an empty string restores the app's own face. */
   setFace: (family: string) => void
   /** Opens a native font picker; the adopted file's name comes back, or null. */
@@ -87,6 +90,9 @@ export function installLyricsPreload(): {
     },
     setFont(size: number): void {
       ipcRenderer.send(LYRICS_FONT, size)
+    },
+    setDisplay(option: keyof LyricDisplayOptions, enabled: boolean): void {
+      ipcRenderer.send(LYRICS_DISPLAY, option, enabled)
     },
     setFace(family: string): void {
       ipcRenderer.send(LYRICS_FACE, family)

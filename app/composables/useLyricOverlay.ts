@@ -11,6 +11,7 @@
 import type { LyricSourceLine } from '@quickplay/lyrics'
 import {
   clampLyricFont,
+  LYRIC_DISPLAY_DEFAULTS,
   LYRIC_FONT_DEFAULT,
   LYRIC_FONT_FAMILY_DEFAULT,
   LYRIC_FONT_STEP,
@@ -32,6 +33,7 @@ export function useLyricOverlay(options: {
   const lines = shallowRef<LyricSourceLine[]>([])
   const status = ref<SheetStatus>('idle')
   const fontSize = ref(LYRIC_FONT_DEFAULT)
+  const display = shallowRef(LYRIC_DISPLAY_DEFAULTS)
   /**
    * The face, as a font-family list. Empty is a real value: the card inherits the
    * document's face, which is the app's own — so a fresh install has no face pinned
@@ -95,6 +97,10 @@ export function useLyricOverlay(options: {
 
   const offState = bridge?.onState((incoming) => {
     fontSize.value = incoming.fontSize
+    display.value = {
+      showTranslation: incoming.showTranslation,
+      showRomanization: incoming.showRomanization,
+    }
     fontFamily.value = incoming.fontFamily
     locked.value = incoming.locked
     // The name is all the overlay gets from the broadcast; the bytes arrive through
@@ -144,6 +150,7 @@ export function useLyricOverlay(options: {
     lines,
     status,
     fontSize,
+    display,
     fontFamily,
     faceFile,
     faceStack,

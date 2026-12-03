@@ -9,6 +9,16 @@ export const LYRIC_FONT_MAX = 64
 export const LYRIC_FONT_DEFAULT = 34
 /** How far one press of the size buttons moves the type. */
 export const LYRIC_FONT_STEP = 2
+
+export interface LyricDisplayOptions {
+  showTranslation: boolean
+  showRomanization: boolean
+}
+
+export const LYRIC_DISPLAY_DEFAULTS: Readonly<LyricDisplayOptions> = {
+  showTranslation: true,
+  showRomanization: false,
+}
 /**
  * The typeface a fresh overlay opens with: the app's own face, inherited from the
  * document rather than named here, so the card follows `font.css` instead of
@@ -94,7 +104,7 @@ export interface LyricClock {
 }
 
 /** What both windows need to paint the lyrics button and the overlay chrome. */
-export interface LyricWindowState {
+export interface LyricWindowState extends LyricDisplayOptions {
   /** The overlay is on screen (or on its way there). */
   open: boolean
   /**
@@ -230,4 +240,6 @@ export function isLyricWindowState(value: unknown): value is LyricWindowState {
     && Number.isFinite(body.fontSize)
     && typeof body.fontFamily === 'string'
     && typeof body.faceFile === 'string'
+    && typeof body.showTranslation === 'boolean'
+    && typeof body.showRomanization === 'boolean'
 }

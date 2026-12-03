@@ -23,6 +23,7 @@
 
 import {
   clampLyricFont,
+  LYRIC_DISPLAY_DEFAULTS,
   LYRIC_FONT_DEFAULT,
   LYRIC_FONT_FAMILY_DEFAULT,
   LYRIC_FONT_MAX,
@@ -45,6 +46,8 @@ const bridge = import.meta.client ? window.quickplay?.lyrics : undefined
 /** False until the native value has been read, so the first pass matches the server. */
 const ready = ref(false)
 const fontSize = ref(LYRIC_FONT_DEFAULT)
+const showTranslation = ref(LYRIC_DISPLAY_DEFAULTS.showTranslation)
+const showRomanization = ref(LYRIC_DISPLAY_DEFAULTS.showRomanization)
 const fontFamily = ref(LYRIC_FONT_FAMILY_DEFAULT)
 /** The installed font file's name, or empty. Presence is what puts it first in the list. */
 const faceFile = ref('')
@@ -240,6 +243,8 @@ const fileNote = computed(() => {
 
 const offState = bridge?.onState((incoming) => {
   fontSize.value = incoming.fontSize
+  showTranslation.value = incoming.showTranslation
+  showRomanization.value = incoming.showRomanization
   fontFamily.value = incoming.fontFamily
   // A preset writes its own sample into the rows, so a field still showing the
   // previous custom stack would claim there is one applied. Half-typed text is left
@@ -289,7 +294,22 @@ onScopeDispose(() => {
 
 <template>
   <SettingsPanel :title="t('settings.lyrics.title')">
-    <SettingsSection>
+    <SettingsSection class="qp-lyric-display">
+      <SettingsSwitch
+        v-model="showTranslation"
+        :disabled="!ready || !bridge"
+        :label="t('settings.lyrics.showTranslation')"
+        @update:model-value="bridge?.setDisplay('showTranslation', $event)"
+      />
+      <SettingsSwitch
+        v-model="showRomanization"
+        :disabled="!ready || !bridge"
+        :label="t('settings.lyrics.showRomanization')"
+        @update:model-value="bridge?.setDisplay('showRomanization', $event)"
+      />
+    </SettingsSection>
+
+    <SettingsSection class="qp-lyric-section">
       <div class="qp-lyric-size">
         <span class="qp-lyric-size-head">
           <span class="qp-lyric-size-label">{{ t('settings.lyrics.size') }}</span>
@@ -461,6 +481,10 @@ onScopeDispose(() => {
 </template>
 
 <style scoped>
+.qp-lyric-display > button + button {
+  border-top: 1px solid var(--ui-border);
+}
+
 .qp-lyric-section {
   margin-top: 12px;
 }

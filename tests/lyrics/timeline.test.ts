@@ -185,12 +185,14 @@ describe('timelineFromLyrics', () => {
       [
         { time: 0, text: 'Goodnight' },
         { time: 0, text: '', translation: '晚安' },
+        { time: 0, text: '', romanization: ' good night ' },
         { time: 5, text: 'Goodbye' },
       ],
       { rate: 2, duration: 10 },
     )
     expect(plan.frames).toHaveLength(2)
     expect(plan.frames[0]!.translation).toBe('晚安')
+    expect(plan.frames[0]!.romanization).toBe('good night')
   })
 
   it('sorts an out-of-order sheet', () => {

@@ -1,8 +1,8 @@
 /**
  * Song detail and lyrics.
  *
- * Lyrics come from `GetPlayLyricInfo` with the translation track and the
- * word-timed sheet requested at once. The platform answers with whichever lyric
+ * The original, translation, and pronunciation tracks come from `GetPlayLyricInfo`.
+ * The platform answers with whichever lyric
  * format it has for the track — QRC when the words are timed, LRC otherwise —
  * and `readLyric` ranks them, so a track with word timings is never drawn from
  * line starts alone.
@@ -79,12 +79,11 @@ export async function getLyric(ctx: QQRequestContext, songmid: string): Promise<
       param: {
         songMID: songmid,
         songID: 0,
-        // The translation track, and the word-timed sheet. `crypt: 1` is what
-        // unlocks QRC: with it off the platform answers line-timed LRC only,
-        // which is the format the view had to guess a rhythm from. `qrc: 1`
-        // asks for the word level explicitly, and a track without one still
-        // answers — with LRC inside the same encrypted envelope.
+        // Request translations and pronunciation guides alongside word-timed QRC.
+        // When word timings are unavailable, QQ returns LRC in the same envelope.
         trans: 1,
+        roma: 1,
+        roma_t: 0,
         crypt: 1,
         lrc_t: 0,
         qrc: 1,
@@ -95,8 +94,9 @@ export async function getLyric(ctx: QQRequestContext, songmid: string): Promise<
   )
   const lyric = asString(data.lyric)
   const translation = asString(data.trans)
+  const romanization = asString(data.roma)
   // `crypt` is echoed back on every payload, so a platform that stops encrypting
   // does not turn every track into a failed decode.
   const encrypted = Number(data.crypt) === 1
-  return readLyric(songmid, {lyric, translation, encrypted})
+  return readLyric(songmid, {lyric, translation, romanization, encrypted})
 }

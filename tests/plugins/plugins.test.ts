@@ -120,6 +120,10 @@ describe('provider boundary', () => {
     expect(() => parseProviderSearch({ items: [{ ...song, id: 'A/12' }], hasMore: false }, 20)).toThrow()
     expect(parseProviderLyrics({ lines: [{ time: 2, text: 'Second' }, { time: 1, text: 'First' }] }, manifest.id, 'A12').lines)
       .toEqual([{ time: 1, text: 'First', translation: null }, { time: 2, text: 'Second', translation: null }])
+    expect(parseProviderLyrics({
+      lines: [{ time: 1, text: 'おやすみ', translation: 'Good night', romanization: ' oyasumi ' }],
+    }, manifest.id, 'A12').lines)
+      .toEqual([{ time: 1, text: 'おやすみ', translation: 'Good night', romanization: 'oyasumi' }])
     expect(() => parseProviderLyrics({ lines: [{ time: -1, text: 'Invalid' }] }, manifest.id, 'A12')).toThrow()
   })
 

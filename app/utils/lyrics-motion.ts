@@ -20,7 +20,7 @@ export interface Box {
 }
 
 /**
- * The two row elements the lyric frame loop writes to.
+ * The row elements the lyric frame loop writes to.
  *
  * A stable object mutated by `LyricsLine` rather than a template ref, because while a
  * line swaps both the leaving and the entering block are briefly in the DOM and a single
@@ -29,6 +29,7 @@ export interface Box {
 export interface LyricRows {
   line: HTMLElement | null
   translation: HTMLElement | null
+  romanization: HTMLElement | null
 }
 
 /* ---- pan ----------------------------------------------------------------- */

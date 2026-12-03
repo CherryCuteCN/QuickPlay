@@ -26,6 +26,8 @@ export const LYRICS_LOCK = 'quickplay:lyrics:lock'
 export const LYRICS_HOVER = 'quickplay:lyrics:hover'
 /** Renderer → main: the lyric type, in CSS pixels. */
 export const LYRICS_FONT = 'quickplay:lyrics:font'
+/** Renderer → main: change one supplemental lyric display preference. */
+export const LYRICS_DISPLAY = 'quickplay:lyrics:display'
 /**
  * Renderer → main: the lyric face, as a CSS font-family list.
  *

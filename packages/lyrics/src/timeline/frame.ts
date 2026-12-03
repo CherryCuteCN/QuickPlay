@@ -67,6 +67,7 @@ export function frameOf(line: Prepared, index: number, context: FrameContext): L
     kind: line.singable ? 'line' : 'interlude',
     text: line.text,
     translation: line.translation,
+    romanization: line.romanization,
     script: line.script,
     tokens: timed.length > 0 ? timed : reveal(tokens, line.start, span),
   }

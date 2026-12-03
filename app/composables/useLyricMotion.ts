@@ -45,6 +45,7 @@ import {
   sweepAt,
   type Box,
   type Breath,
+  type LyricRows,
   type Spring,
 } from '~/utils/lyrics-motion'
 
@@ -67,29 +68,26 @@ export function useLyricMotion(input: {
    * that just left otherwise, and the row would be placed at the old line's syllable.
    */
   paint: () => void
-  /** The two rows the frame loop writes to; null while a line is swapping. */
-  lineRow: () => HTMLElement | null
-  translationRow: () => HTMLElement | null
+  rows: LyricRows
   hero: () => HTMLElement | null
 }) {
   /* ---- rows -------------------------------------------------------------- */
 
-  /** True when either row is wider than the card, which is when a drag pans text. */
+  /** True when any row is wider than the card, which is when a drag pans text. */
   const overflow = ref(false)
   /** True while a drag is in progress; auto-follow stands down. */
   const dragging = ref(false)
 
-  /** The two rows' horizontal offsets, in pixels. Positive centres a short row.
+  /** The main row's horizontal offset, in pixels. Positive centres a short row.
    *
    * Plain numbers, not refs. They are rewritten on every animation frame, and a ref
    * write for a number nobody else renders reconciles the line's whole subtree sixty
    * times a second to move one transform.
    */
   let lineShift = 0
-  let translationShift = 0
 
   /**
-   * The two rows, and the four widths the follow is computed from.
+   * The main row and the widths the follow is computed from.
    *
    * All of it is layout, and layout only changes when the words, the type size, or the
    * card does — so it is measured at exactly those moments and read from the cache in
@@ -98,26 +96,28 @@ export function useLyricMotion(input: {
    * budget.
    */
   let lineRun: HTMLElement | null = null
-  let transRun: HTMLElement | null = null
   let lineRunWidth = 0
   let lineViewWidth = 0
-  let transRunWidth = 0
-  let transViewWidth = 0
   /** Offsets as last written to the DOM, so a sub-pixel chase is not a style write. */
   let lineWritten = Number.NaN
-  let transWritten = Number.NaN
-
-  /** Where the auto-follow wants the two rows. A drag writes these directly. */
+  /** Where the auto-follow wants the main row. A drag writes this directly. */
   let shiftTarget = 0
-  let translationTarget = 0
   /** Auto-follow stays out until this timestamp, so a manual pan can be read. */
   let userUntil = 0
   let dragOriginX = 0
   let dragOriginLine = 0
-  let dragOriginTrans = 0
 
   const lineSpring: Spring = { x: 0, v: 0 }
-  const transSpring: Spring = { x: 0, v: 0 }
+  const supplements = (['translation', 'romanization'] as const).map(key => ({
+    key,
+    run: null as HTMLElement | null,
+    runWidth: 0,
+    viewWidth: 0,
+    written: Number.NaN,
+    target: 0,
+    dragOrigin: 0,
+    spring: { x: 0, v: 0 },
+  }))
 
   function runOf(el: HTMLElement | null): HTMLElement | null {
     const run = el?.querySelector('.qp-lyrics-run')
@@ -131,35 +131,33 @@ export function useLyricMotion(input: {
    * is recomputed sixty times a second and never read by anything but the compositor.
    * The inline style is cleared only when the row settles at exactly zero.
    */
-  function writeRun(run: HTMLElement | null, value: number, which: 'line' | 'trans'): void {
-    if (!run)
+  function writeLine(): void {
+    if (!lineRun)
       return
-    const shift = Math.round(value * 10) / 10
-    const last = which === 'line' ? lineWritten : transWritten
-    if (shift === last)
+    const shift = Math.round(lineShift * 10) / 10
+    if (shift === lineWritten)
       return
-    if (which === 'line') {
-      lineWritten = shift
-      for (let index = 0; index < glyphNodes.length; index += 1) {
-        const node = glyphNodes[index]!
-        const paint = glyphPaints[index]!
-        const opacity = Math.round(glyphExitOpacity(glyphBoxes[index]!, shift) * 100) / 100
-        if (opacity !== paint.opacity) {
-          paint.opacity = opacity
-          node.style.opacity = opacity === 1 ? '' : String(opacity)
-        }
+    lineWritten = shift
+    for (let index = 0; index < glyphNodes.length; index += 1) {
+      const node = glyphNodes[index]!
+      const paint = glyphPaints[index]!
+      const opacity = Math.round(glyphExitOpacity(glyphBoxes[index]!, shift) * 100) / 100
+      if (opacity !== paint.opacity) {
+        paint.opacity = opacity
+        node.style.opacity = opacity === 1 ? '' : String(opacity)
       }
     }
-    else {
-      transWritten = shift
-    }
-    run.style.transform = shift === 0 ? '' : `translate3d(${shift}px,0,0)`
+    lineRun.style.transform = shift === 0 ? '' : `translate3d(${shift}px,0,0)`
   }
 
-  /** Forget what the rows were last written to, so the next write lands. */
-  function resetRunWrite(): void {
-    lineWritten = Number.NaN
-    transWritten = Number.NaN
+  function writeSupplements(): void {
+    for (const row of supplements) {
+      const shift = Math.round(row.spring.x * 10) / 10
+      if (!row.run || row.written === shift)
+        continue
+      row.written = shift
+      row.run.style.transform = shift === 0 ? '' : `translate3d(${shift}px,0,0)`
+    }
   }
 
   /* ---- glyph cache -------------------------------------------------------- */
@@ -225,22 +223,24 @@ export function useLyricMotion(input: {
    * the row before it can paint.
    */
   function measure(): void {
-    const line = input.lineRow()
-    const trans = input.translationRow()
+    const line = input.rows.line
     const nextLineRun = runOf(line)
-    const nextTransRun = runOf(trans)
     const lineChanged = nextLineRun !== lineRun
-    if (nextTransRun !== transRun)
-      transWritten = Number.NaN
     lineRun = nextLineRun
-    transRun = nextTransRun
     lineRunWidth = lineRun?.scrollWidth ?? 0
     lineViewWidth = line?.clientWidth ?? 0
-    transRunWidth = transRun?.scrollWidth ?? 0
-    transViewWidth = trans?.clientWidth ?? 0
-    const lineWide = !!line && !!lineRun && lineRunWidth > lineViewWidth + 1
-    const transWide = !!trans && !!transRun && transRunWidth > transViewWidth + 1
-    overflow.value = input.mode() === 'line' && (lineWide || transWide)
+    let wide = lineRunWidth > lineViewWidth + 1
+    for (const row of supplements) {
+      const element = input.rows[row.key]
+      const run = runOf(element)
+      if (run !== row.run)
+        row.written = Number.NaN
+      row.run = run
+      row.runWidth = run?.scrollWidth ?? 0
+      row.viewWidth = element?.clientWidth ?? 0
+      wide ||= row.runWidth > row.viewWidth + 1
+    }
+    overflow.value = input.mode() === 'line' && wide
     // Only re-lay the glyph cache when the *words* or the *type size* changed.
     //
     // `layoutGlyphs` rewrites every glyph's inline transform and clears its halo, and it
@@ -286,7 +286,8 @@ export function useLyricMotion(input: {
       return
     if (!lineRun || input.mode() !== 'line') {
       shiftTarget = 0
-      translationTarget = 0
+      for (const row of supplements)
+        row.target = 0
       return
     }
     // A line whose sweep has not been seeded yet — the frame after the line changed —
@@ -308,10 +309,6 @@ export function useLyricMotion(input: {
     // carried to the row's end, which lets the follow reach its own floor.
     if (live.phase !== 'revealing' && live.frame)
       shiftTarget = contentShift(lineRunWidth, lineViewWidth, lineRunWidth)
-    if (!transRun) {
-      translationTarget = 0
-      return
-    }
     // The gloss rides the same swept position, mapped onto its own width.
     //
     // It used to count tokens (`index + progress` over the token total), which is a step
@@ -326,34 +323,42 @@ export function useLyricMotion(input: {
     // is exactly what a fixed anchor would leave clipped.
     const sung = live.phase !== 'revealing'
     const along = sung ? 1 : lineRunWidth > 0 ? Math.min(1, Math.max(0, fillSweep / lineRunWidth)) : 0
-    translationTarget = contentShift(transRunWidth, transViewWidth, transRunWidth * along)
+    for (const row of supplements)
+      row.target = contentShift(row.runWidth, row.viewWidth, row.runWidth * along)
   }
 
-  function easeShift(): void {
+  function easeShift(immediate = dragging.value || motionReduced()): void {
     const dt = input.frameDelta()
-    if (dragging.value || motionReduced()) {
+    if (immediate) {
       lineSpring.x = shiftTarget
       lineSpring.v = 0
-      transSpring.x = translationTarget
-      transSpring.v = 0
     }
-    else {
+    else
       stepSpring(lineSpring, shiftTarget, dt)
-      stepSpring(transSpring, translationTarget, dt)
+    for (const row of supplements) {
+      if (immediate) {
+        row.spring.x = row.target
+        row.spring.v = 0
+      }
+      else
+        stepSpring(row.spring, row.target, dt)
     }
     lineShift = lineSpring.x
-    translationShift = transSpring.x
-    writeRun(lineRun, lineShift, 'line')
-    writeRun(transRun, translationShift, 'trans')
+    writeLine()
+    writeSupplements()
   }
 
   /* ---- dragging ---------------------------------------------------------- */
 
-  function shiftBy(baseLine: number, baseTrans: number, delta: number): void {
+  function shiftBy(delta: number, from: 'drag' | 'target' | 'current'): void {
+    const baseLine = from === 'drag' ? dragOriginLine : from === 'target' ? shiftTarget : lineShift
     if (lineRun && lineViewWidth > 0)
       shiftTarget = clampShift(baseLine, delta, lineViewWidth, lineRunWidth)
-    if (transRun && transViewWidth > 0)
-      translationTarget = clampShift(baseTrans, delta, transViewWidth, transRunWidth)
+    for (const row of supplements) {
+      const base = from === 'drag' ? row.dragOrigin : from === 'target' ? row.target : row.spring.x
+      if (row.run && row.viewWidth > 0)
+        row.target = clampShift(base, delta, row.viewWidth, row.runWidth)
+    }
     userUntil = Date.now() + PAN_HOLD_MS
     if (dragging.value || motionReduced())
       easeShift()
@@ -365,16 +370,18 @@ export function useLyricMotion(input: {
     dragging.value = true
     dragOriginX = event.clientX
     dragOriginLine = lineShift
-    dragOriginTrans = translationShift
     shiftTarget = lineShift
-    translationTarget = translationShift
+    for (const row of supplements) {
+      row.dragOrigin = row.spring.x
+      row.target = row.spring.x
+    }
     viewport?.setPointerCapture(event.pointerId)
   }
 
   function onPanMove(event: PointerEvent): void {
     if (!dragging.value)
       return
-    shiftBy(dragOriginLine, dragOriginTrans, event.clientX - dragOriginX)
+    shiftBy(event.clientX - dragOriginX, 'drag')
   }
 
   function onPanUp(event: PointerEvent, viewport: HTMLElement | null): void {
@@ -391,7 +398,7 @@ export function useLyricMotion(input: {
     if (!overflow.value || dragging.value || delta === 0)
       return
     const held = Date.now() < userUntil
-    shiftBy(held ? shiftTarget : lineShift, held ? translationTarget : translationShift, -delta)
+    shiftBy(-delta, held ? 'target' : 'current')
   }
 
   /* ---- sweep ------------------------------------------------------------- */
@@ -635,13 +642,14 @@ export function useLyricMotion(input: {
     userUntil = 0
     dragging.value = false
     lineShift = 0
-    translationShift = 0
     shiftTarget = 0
-    translationTarget = 0
     lineSpring.x = 0
     lineSpring.v = 0
-    transSpring.x = 0
-    transSpring.v = 0
+    for (const row of supplements) {
+      row.target = 0
+      row.spring.x = 0
+      row.spring.v = 0
+    }
     // A new line starts its sweep at the point being sung. Carrying the previous line's
     // position over would glide the wave in from wherever the old line ended, which is a
     // different length and a different set of glyphs.
@@ -668,18 +676,7 @@ export function useLyricMotion(input: {
    */
   function seat(): void {
     input.paint()
-    measure()
-    advanceSweep()
-    follow()
-    lineSpring.x = shiftTarget
-    lineSpring.v = 0
-    transSpring.x = translationTarget
-    transSpring.v = 0
-    lineShift = shiftTarget
-    translationShift = translationTarget
-    resetRunWrite()
-    writeRun(lineRun, shiftTarget, 'line')
-    writeRun(transRun, translationTarget, 'trans')
+    reseat()
     applyLine()
   }
 
@@ -688,15 +685,10 @@ export function useLyricMotion(input: {
     measure()
     advanceSweep()
     follow()
-    lineSpring.x = shiftTarget
-    lineSpring.v = 0
-    transSpring.x = translationTarget
-    transSpring.v = 0
-    lineShift = shiftTarget
-    translationShift = translationTarget
-    resetRunWrite()
-    writeRun(lineRun, shiftTarget, 'line')
-    writeRun(transRun, translationTarget, 'trans')
+    lineWritten = Number.NaN
+    for (const row of supplements)
+      row.written = Number.NaN
+    easeShift(true)
   }
 
   /* ---- one frame --------------------------------------------------------- */
