@@ -13,13 +13,11 @@ for platform in mac-universal windows-x64 linux-x64 linux-arm64; do
   fi
   assets+=(assets/release-"$platform"/*)
 done
-if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft); then
-  if [[ "$draft" != true ]]; then
-    echo "Release $TAG is already published."
-    exit 0
-  fi
-else
+if ! draft=$(gh release view "$TAG" --json isDraft --jq .isDraft); then
   gh release create "$TAG" --verify-tag --draft --title "QuickPlay $TAG" --generate-notes
+  draft=true
 fi
 gh release upload "$TAG" "${assets[@]}" --clobber
-gh release edit "$TAG" --verify-tag --draft=false --prerelease=false --latest
+if [[ "$draft" == true ]]; then
+  gh release edit "$TAG" --verify-tag --draft=false --prerelease=false --latest
+fi

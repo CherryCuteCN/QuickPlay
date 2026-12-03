@@ -143,4 +143,5 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
           COMMIT: ${{ needs.version.outputs.commit }}
+          PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: 'false'
         run: pnpm exec bash .github/scripts/publish-release.sh
