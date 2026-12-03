@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DEFAULT_LOCALE, LANGUAGE_OPTIONS, rememberLocaleChoice, type LocaleCode } from '~/utils/i18n'
+import { LANGUAGE_OPTIONS, rememberLocaleChoice, type LocaleCode } from '~/utils/i18n'
 
 definePageMeta({ layout: 'settings' })
 
@@ -8,19 +8,6 @@ const { t, locale, setLocale } = useI18n()
 const options = LANGUAGE_OPTIONS
 const order = options.map(option => option.code)
 const group = ref<HTMLElement | null>(null)
-
-// The chosen locale lives in a cookie, which the prerendered HTML can never
-// know: the server always renders the configured default. Binding the
-// selection straight to `locale` would make hydration compare two different
-// selections, so render the default on the first pass — server and client
-// agree — and apply the real one after mount. A tab stop always exists, so
-// the group stays keyboard reachable.
-const ready = ref(false)
-const selected = computed(() => (ready.value ? locale.value : DEFAULT_LOCALE))
-
-onMounted(() => {
-  ready.value = true
-})
 
 async function selectLanguage(code: LocaleCode, focus = false) {
   if (locale.value !== code)
@@ -62,13 +49,13 @@ function onLanguageKey(event: KeyboardEvent) {
           role="radio"
           class="qp-language-row"
           :data-locale="option.code"
-          :aria-checked="selected === option.code"
-          :tabindex="selected === option.code ? 0 : -1"
+          :aria-checked="locale === option.code"
+          :tabindex="locale === option.code ? 0 : -1"
           @click="selectLanguage(option.code)"
         >
           <span class="text-[15px]">{{ option.name }}</span>
           <UIcon
-            v-if="selected === option.code"
+            v-if="locale === option.code"
             name="i-lucide-check"
             class="size-4 text-primary"
             aria-hidden="true"

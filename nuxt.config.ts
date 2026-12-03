@@ -78,6 +78,9 @@ export default defineNuxtConfig({
   routeRules: {
     // The hidden first-run window resolves the desktop locale before it is revealed.
     '/onboarding': { ssr: false },
+    // Settings renders with the desktop's saved locale and theme.
+    '/settings': { ssr: false },
+    '/settings/**': { ssr: false },
   },
   // Fully static: prerender linked routes and emit only `.output/public`.
   // Applies to both `nuxt build` and `nuxt generate`.
@@ -90,7 +93,7 @@ export default defineNuxtConfig({
     prerender: {
       crawlLinks: true,
       failOnError: true,
-      routes: [...settingsNav.map(item => item.to), '/onboarding', '/search', '/player', '/lyrics', '/library'],
+      routes: ['/settings', ...settingsNav.map(item => item.to), '/onboarding', '/search', '/player', '/lyrics', '/library'],
     },
   },
 })
