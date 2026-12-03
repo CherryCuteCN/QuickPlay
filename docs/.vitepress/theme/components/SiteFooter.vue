@@ -90,37 +90,49 @@ const legalClass = '-my-2 inline-block w-fit py-2 text-xs text-zinc-500 transiti
         class="mx-auto flex w-full flex-col gap-3 px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:flex-row sm:flex-wrap sm:items-center sm:gap-4 sm:px-8 sm:py-8 lg:px-10"
       >
         <div class="flex w-full items-center justify-between gap-3 sm:w-auto sm:flex-1">
-          <a
-            :href="withBase('/')"
-            class="flex shrink-0 items-center gap-3 transition-opacity hover:opacity-80"
-            aria-label="QuickPlay home"
-          >
-            <img
-              :src="withBase('/brand/cherryzzz-logo-white.webp')"
-              alt=""
-              width="1455"
-              height="286"
-              class="h-7 w-auto object-contain sm:h-8 dark:hidden"
+          <div class="flex shrink-0 items-center gap-3">
+            <!-- Author brand mark links out to the umbrella site. -->
+            <a
+              href="https://home.dgct.cc"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="flex items-center transition-opacity hover:opacity-80"
+              aria-label="CherryCuteCN home"
             >
-            <img
-              :src="withBase('/brand/cherryzzz-logo-dark.webp')"
-              alt=""
-              width="1455"
-              height="286"
-              class="hidden h-7 w-auto object-contain sm:h-8 dark:block"
-            >
+              <img
+                :src="withBase('/brand/cherryzzz-logo-white.webp')"
+                alt=""
+                width="1455"
+                height="286"
+                class="h-7 w-auto object-contain sm:h-8 dark:hidden"
+              >
+              <img
+                :src="withBase('/brand/cherryzzz-logo-dark.webp')"
+                alt=""
+                width="1455"
+                height="286"
+                class="hidden h-7 w-auto object-contain sm:h-8 dark:block"
+              >
+            </a>
             <span
               class="inline-block h-6 w-[3px] shrink-0 rounded-full bg-zinc-300 sm:h-7 dark:bg-zinc-700"
               aria-hidden="true"
             ></span>
-            <img
-              :src="withBase('/brand/logo.png')"
-              alt=""
-              width="1200"
-              height="353"
-              class="h-7 w-auto object-contain sm:h-8 dark:invert dark:grayscale dark:brightness-110"
+            <!-- Product logo stays on this site. -->
+            <a
+              :href="withBase('/')"
+              class="flex items-center transition-opacity hover:opacity-80"
+              aria-label="QuickPlay home"
             >
-          </a>
+              <img
+                :src="withBase('/brand/logo.png')"
+                alt=""
+                width="1200"
+                height="353"
+                class="h-7 w-auto object-contain sm:h-8 dark:invert dark:grayscale dark:brightness-110"
+              >
+            </a>
+          </div>
 
           <button
             type="button"
