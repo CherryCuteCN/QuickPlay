@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  QuickPlay是一款开源桌面音乐播放器。<br>
-  用桌面小窗切歌、调音量，悬浮歌词跟着播放进度走。
+  QuickPlay 是一款开源桌面音乐播放器。<br>
+  搜索 QQ 音乐，用桌面小窗控制播放，悬浮歌词随歌曲进度同步显示。
 </p>
 
 <p align="center">
@@ -22,34 +22,37 @@
 
 <p align="center">
   <a href="https://github.com/CherryCuteCN/QuickPlay/releases"><strong>下载 QuickPlay</strong></a>
-  · <a href="#兼容性">兼容性</a>
+  · <a href="#快速上手">快速上手</a>
+  · <a href="#插件">插件</a>
   · <a href="#开发">开发</a>
   · <a href="#赞助">赞助</a>
 </p>
 
-## 兼容性
+## 下载与安装
 
-### 桌面平台
+在 GitHub Releases 中选择与系统和处理器架构对应的安装包。 [QuickPlay 发行版](https://github.com/CherryCuteCN/QuickPlay/releases)
 
-| 平台 | 架构 | 安装包 | 系统入口与控制 |
+| 平台 | 架构 | 安装包文件名 | 系统入口与控制 |
 | --- | --- | --- | --- |
-| macOS | 通用版（Apple芯片与Intel处理器） | DMG | 菜单栏 |
-| Windows | x64，ARM设备可通过x64模拟运行 | NSIS安装程序（`.exe`） | 系统托盘 |
-| Linux | x64和ARM64 | AppImage | 在支持系统托盘的桌面环境中显示托盘图标，并通过MPRIS接入系统媒体控制 |
+| macOS | 通用版（Apple 芯片与 Intel 处理器） | `QuickPlay-<version>-mac-universal.dmg` | 菜单栏 |
+| Windows | x64，ARM 设备可通过 x64 模拟运行 | `QuickPlay-<version>-Setup.exe` | 系统托盘 |
+| Linux | x64 或 ARM64 | `QuickPlay-<version>-linux-<arch>.AppImage` | 在支持的桌面环境中显示托盘图标，通过 MPRIS 接入系统媒体控制 |
 
-### 音乐服务
+- macOS 打开 DMG，将 QuickPlay 拖入「应用程序」文件夹。
+- Windows 运行安装程序，按提示完成安装。
+- Linux 在文件属性中允许执行 AppImage，或用 `chmod +x` 添加执行权限，然后打开文件。
 
-| 提供商 |
-| --- |
-| QQ音乐 |
+在**设置 → 关于 → 软件更新**中检查更新。
 
 ## 快速上手
 
-1. 下载对应系统的安装包，按提示安装或直接运行。
-2. 打开**搜索**，查找歌曲、歌手和歌单。
-3. 想听收藏的歌曲或打开自己的歌单，在**设置 → 提供商**里按提示扫码登录。
+1. 启动 QuickPlay，从菜单栏或系统托盘打开**搜索**，查找歌曲、歌手和歌单。
+2. 选择歌曲开始播放，在桌面播放胶囊中管理队列、调整音量。
+3. 想查看 QQ 音乐账号里的收藏和歌单，在**设置 → 提供商**中扫码登录，再打开**音乐库**。
 
-能听哪些歌、能选哪些音质，取决于音乐服务的曲库和账号权限。
+QuickPlay 内置 QQ 音乐提供商。歌曲和音质的可用范围取决于服务曲库和账号权限。 [音乐提供商指南](docs/zh/guide/providers.md)
+
+也可以用默认快捷键打开搜索，macOS 为 **⌘⇧Space**，Windows 和 Linux 为 **Ctrl+Shift+Space**。当前生效的按键可在**设置 → 快捷键**中查看或修改。
 
 ## 功能
 
@@ -57,13 +60,17 @@
 | --- | --- |
 | 播放胶囊 | 在小窗里管理播放队列、调音量、切换播放模式。小窗配色随歌曲封面变化，有副歌标记时可以直接跳到副歌。 |
 | 搜索与音乐库 | 查看歌手、专辑和歌单详情。音乐库里可以翻看本机播放记录和账号收藏，面板可以贴在屏幕左边或右边。 |
-| 悬浮歌词 | 歌词跟随播放进度，可换字体、调字号。锁定歌词后，仍可点击歌词下方的窗口。 |
+| 悬浮歌词 | 歌词跟随播放进度。歌曲提供翻译或读音时，可分别开关显示。支持换字体、调字号，锁定后仍可点击歌词下方的窗口。 |
 | 音质 | 自动选用可用的最高音质，也可以指定偏好的档位。播放器会显示当前歌曲实际使用的音质。 |
 | 桌面体验 | 自定义全局快捷键、切换主题，界面支持简体中文和英文。 |
 
 ## 插件
 
-在「设置 → 插件」中安装第三方歌曲提供商或使用 Vue 等框架编写的界面插件。支持的界面位置、应用权限和打包方式见 [QuickPlay 插件开发文档](docs/plugins/index.md)。
+插件可以接入新的音乐服务、添加声明式面板，或用 Vue、React、Svelte 和原生 DOM 构建自定义界面。
+
+在**设置 → 插件 → 安装插件**中选择 `.quickplay-plugin.json` 文件。新安装的插件默认停用，可在设置页查看权限后启用。
+
+接口和打包方式见 [插件开发指南](docs/zh/plugins/index.md)，示例源码见 [`examples/plugins/`](examples/plugins/)。
 
 ## 开发
 
@@ -129,7 +136,15 @@ pnpm electron:pack --publish never
 | [`packages/player`](packages/player/) | 播放引擎、队列和音频流的加载、缓冲与预加载 |
 | [`packages/providers`](packages/providers/) | 接入音乐服务，处理登录、搜索、曲库读取和音频流 |
 | [`packages/lyrics`](packages/lyrics/) | 歌词分段及播放时间同步 |
+| [`packages/plugins`](packages/plugins/) | 插件接口、描述文件校验和运行环境 |
 | [`packages/notify`](packages/notify/)、[`packages/log`](packages/log/) 和 [`packages/updater`](packages/updater/) | 播放通知、诊断日志及脱敏、应用更新 |
+| [`docs/`](docs/) | 使用指南、插件文档与开发说明 |
+
+## 反馈与贡献
+
+反馈故障时，请附上 QuickPlay 版本、操作系统和架构、复现步骤及预期表现。遇到播放问题时，可以一并注明音乐提供商和相关歌曲。 [GitHub 问题模板](https://github.com/CherryCuteCN/QuickPlay/issues/new/choose)
+
+提交 PR 前，请运行 `pnpm lint` 和 `pnpm test`。涉及界面改动时，请附上截图或短录屏。 [PR 模板](.github/PULL_REQUEST_TEMPLATE.md)
 
 ## 赞助
 

@@ -11,7 +11,7 @@
 
 <p align="center">
   QuickPlay is an open-source desktop music player.<br>
-  Skip tracks and adjust the volume from a small window, with synced lyrics in a separate overlay.
+  Search QQ Music, control playback from a compact desktop window, and follow synced lyrics in a separate overlay.
 </p>
 
 <p align="center">
@@ -22,34 +22,37 @@
 
 <p align="center">
   <a href="https://github.com/CherryCuteCN/QuickPlay/releases"><strong>Download QuickPlay</strong></a>
-  · <a href="#compatibility">Compatibility</a>
+  · <a href="#getting-started">Getting started</a>
+  · <a href="#plugins">Plugins</a>
   · <a href="#development">Development</a>
   · <a href="#sponsor">Sponsor</a>
 </p>
 
-## Compatibility
+## Download and install
 
-### Desktop platforms
+Choose the installer for your system from GitHub Releases. [QuickPlay releases](https://github.com/CherryCuteCN/QuickPlay/releases)
 
-| Platform | Architecture | Download | Desktop integration |
+| Platform | Architecture | Installer filename | Desktop integration |
 | --- | --- | --- | --- |
-| macOS | Universal (Apple Silicon and Intel) | DMG | Menu bar |
-| Windows | x64, including Windows on ARM via x64 emulation | NSIS installer (`.exe`) | System tray |
-| Linux | x64 and ARM64 | AppImage | System tray where supported by the desktop environment, with media controls through MPRIS |
+| macOS | Universal (Apple Silicon and Intel) | `QuickPlay-<version>-mac-universal.dmg` | Menu bar |
+| Windows | x64, including Windows on ARM via x64 emulation | `QuickPlay-<version>-Setup.exe` | System tray |
+| Linux | x64 or ARM64 | `QuickPlay-<version>-linux-<arch>.AppImage` | System tray where supported, plus MPRIS media controls |
 
-### Music providers
+- On macOS, open the DMG and drag QuickPlay into Applications.
+- On Windows, run the installer and follow the prompts.
+- On Linux, make the AppImage executable in its file properties or with `chmod +x`, then open it.
 
-| Provider |
-| --- |
-| QQ Music |
+Check for updates in **Settings → About → Software updates**.
 
 ## Getting started
 
-1. Download and open the package for your desktop platform.
-2. Open **Search** to find songs, artists, and playlists.
-3. To access liked songs and playlists from your account, open **Settings → Providers** and follow the QR sign-in instructions.
+1. Launch QuickPlay and open **Search** from the menu bar or system tray to find songs, artists, and playlists.
+2. Select a song to play it. Use the playback capsule to manage the queue and adjust the volume.
+3. To access liked songs and playlists from your QQ Music account, go to **Settings → Providers** and scan the sign-in QR code. Open **Library** to browse your collections.
 
-Track and audio quality availability depend on the provider's catalog and your account permissions.
+QQ Music is the built-in provider. Track and audio quality availability depend on the provider's catalog and your account permissions. [Music provider guide](docs/guide/providers.md)
+
+You can also open Search with the default shortcut, **⌘⇧Space** on macOS or **Ctrl+Shift+Space** on Windows and Linux. View or change the active binding in **Settings → Shortcuts**.
 
 ## Features
 
@@ -57,13 +60,17 @@ Track and audio quality availability depend on the provider's catalog and your a
 | --- | --- |
 | Playback capsule | Control the queue, volume, and playback mode from a compact window tinted by the current track's artwork. Jump to the chorus when a marker is available. |
 | Catalog and library | Browse artist, album, and playlist details. Open local play history and account collections in a panel that docks to either edge of the screen. |
-| Floating lyrics | Follow lyrics in sync with playback. Resize the text, choose a custom font, or lock the overlay so clicks pass through. |
+| Floating lyrics | Follow lyrics in sync with playback. Toggle translations and pronunciation guides independently when available. Resize the text, choose a custom font, or lock the overlay so clicks pass through. |
 | Audio quality | Use the best available quality or choose a preferred tier. The player shows the quality actually being streamed. |
 | Desktop controls | Customize global shortcuts, select a theme, and switch between English and Simplified Chinese. |
 
 ## Plugins
 
-Install third-party music providers or extensions built with Vue and other web frameworks from **Settings → Plugins**. See the [QuickPlay plugin guide](docs/plugins/index.md) for extension surfaces, app permissions, and packaging.
+Plugins can add music providers, declarative panels, or custom interfaces built with Vue, React, Svelte, or plain DOM.
+
+In **Settings → Plugins → Install plugin**, select a `.quickplay-plugin.json` file. New plugins start disabled. Review the permissions shown in Settings, then enable the plugin there.
+
+Plugin authors can find the APIs and packaging instructions in the [plugin guide](docs/plugins/index.md) and working source examples in [`examples/plugins/`](examples/plugins/).
 
 ## Development
 
@@ -129,7 +136,15 @@ This generates the app icons and static renderer, compiles Electron, and writes 
 | [`packages/player`](packages/player/) | Playback engine, queue, streaming, buffering, and prefetching |
 | [`packages/providers`](packages/providers/) | Provider interfaces and integrations for sign-in, search, library access, and streaming |
 | [`packages/lyrics`](packages/lyrics/) | Timing and text segmentation for synchronized lyrics |
+| [`packages/plugins`](packages/plugins/) | Plugin APIs, manifest validation, and the plugin runtime |
 | [`packages/notify`](packages/notify/), [`packages/log`](packages/log/), and [`packages/updater`](packages/updater/) | Now-playing notifications, diagnostic logging and redaction, and updates |
+| [`docs/`](docs/) | User guides, plugin documentation, and development notes |
+
+## Feedback and contributions
+
+For bug reports, include the QuickPlay version, OS and architecture, steps to reproduce, and what you expected to happen. For playback issues, include the provider and affected track if relevant. [GitHub issue templates](https://github.com/CherryCuteCN/QuickPlay/issues/new/choose)
+
+Run `pnpm lint` and `pnpm test` before opening a pull request. Include screenshots or a short recording for visible changes. [Pull request template](.github/PULL_REQUEST_TEMPLATE.md)
 
 ## Sponsor
 
