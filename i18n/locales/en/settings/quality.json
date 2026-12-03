@@ -1,0 +1,52 @@
+{
+  "settings": {
+    "quality": {
+      "title": "Audio quality",
+      "group": "Preferred level",
+      "hint": "Each platform names its tiers differently. When your plan or the song itself does not reach a tier, playback drops to the best one that is available.",
+      "accountPlan": "Current plan · {plan}",
+      "accountFree": "Not signed in · Free tiers",
+      "requiresPlan": "Requires {plan}",
+      "platformPlans": {
+        "free": "Free",
+        "vip": "VIP",
+        "svip": "Super VIP"
+      },
+      "levels": {
+        "auto": "Follow the platform",
+        "low": "Low",
+        "standard": "Standard",
+        "high": "High",
+        "lossless": "Lossless",
+        "hires": "Hi-Res",
+        "master": "Master",
+        "atmos": "Spatial"
+      },
+      "rungs": {
+        "auto": "The song's own ceiling",
+        "low": "96 kbps AAC",
+        "standard": "128 kbps MP3",
+        "high": "320 kbps MP3",
+        "lossless": "CD-quality FLAC",
+        "hires": "24-bit hi-res FLAC",
+        "master": "24-bit/192 kHz master",
+        "atmos": "Spatial audio mix"
+      },
+      "plans": {
+        "free": "Free",
+        "vip": "VIP",
+        "svip": "Super VIP"
+      },
+      "locked": {
+        "missing": "Not on this track",
+        "unknown": "Not reported by the platform",
+        "unavailable": "Unavailable",
+        "vip": "Needs VIP",
+        "svip": "Needs Super VIP"
+      },
+      "tiers": "Platform tiers",
+      "tiersEmpty": "Sign in and play a track to see its tiers",
+      "current": "Playing"
+    }
+  }
+}

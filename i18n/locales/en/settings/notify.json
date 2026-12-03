@@ -1,0 +1,15 @@
+{
+  "settings": {
+    "notify": {
+      "title": "Notifications",
+      "enabled": "Notify when the song changes",
+      "hint": "A system notification with the song and artist appears whenever a new song starts — whether you picked it or the queue moved on.",
+      "denied": "QuickPlay is not allowed to send notifications. Allow it in System Settings → Notifications, then restart the app.",
+      "unsupported": "This system cannot show desktop notifications.",
+      "preview": "Preview",
+      "previewTitle": "晴天",
+      "previewBody": "周杰伦 · 叶惠美",
+      "note": "Every play surface notifies: search, the library, and the capsule. Resuming a paused song does not notify again."
+    }
+  }
+}

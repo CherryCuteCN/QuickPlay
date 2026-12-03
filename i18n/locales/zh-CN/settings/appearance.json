@@ -1,0 +1,13 @@
+{
+  "settings": {
+    "appearance": {
+      "title": "外观",
+      "colorGroup": "界面颜色",
+      "themes": {
+        "light": "浅色",
+        "dark": "深色",
+        "system": "跟随系统"
+      }
+    }
+  }
+}

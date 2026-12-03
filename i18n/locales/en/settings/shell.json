@@ -1,0 +1,19 @@
+{
+  "settings": {
+    "shell": {
+      "title": "QuickPlay Settings",
+      "nav": "Settings"
+    },
+    "nav": {
+      "appearance": "Appearance",
+      "lyrics": "Floating lyrics",
+      "library": "Library",
+      "notify": "Notifications",
+      "language": "Language",
+      "quality": "Audio quality",
+      "shortcuts": "Shortcuts",
+      "providers": "Providers",
+      "about": "About"
+    }
+  }
+}

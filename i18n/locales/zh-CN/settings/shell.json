@@ -1,0 +1,19 @@
+{
+  "settings": {
+    "shell": {
+      "title": "QuickPlay设置",
+      "nav": "设置"
+    },
+    "nav": {
+      "appearance": "外观",
+      "lyrics": "悬浮歌词",
+      "library": "音乐库",
+      "notify": "通知",
+      "language": "语言",
+      "quality": "音质",
+      "shortcuts": "快捷键",
+      "providers": "提供商",
+      "about": "关于"
+    }
+  }
+}

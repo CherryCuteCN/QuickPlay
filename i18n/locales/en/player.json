@@ -1,0 +1,78 @@
+{
+  "player": {
+    "title": "Player",
+    "play": "Play",
+    "pause": "Pause",
+    "previous": "Previous",
+    "next": "Next",
+    "close": "Hide player",
+    "progress": "Playback position",
+    "highlight": "Chorus starts here",
+    "loading": "Loading",
+    "buffering": "Buffering",
+    "failed": "Can't play this",
+    "empty": "Nothing playing",
+    "hint": "Pick a song in search",
+    "unknownArtist": "Unknown artist",
+    "mode": {
+      "title": "Play mode",
+      "modes": {
+        "order": "Play in order, then stop",
+        "all": "Loop the queue",
+        "one": "Loop this song",
+        "shuffle": "Shuffle"
+      }
+    },
+    "quality": {
+      "open": "Change audio quality",
+      "title": "Audio quality",
+      "current": "Playing",
+      "level": "Preferred level",
+      "auto": "Follow the platform",
+      "autoHint": "Take the best tier this song and account allow — a track with no master plays at its own ceiling",
+      "empty": "This song's tiers are still loading",
+      "delivered": "Delivered {label}",
+      "shortfall": {
+        "account": "You asked for {requested}; your plan tops out at {delivered}",
+        "library": "This song only goes up to {delivered} — there is no {requested} version",
+        "mix": "This song only has a spatial mix, so it plays at {delivered}"
+      },
+      "locked": {
+        "missing": "Not on this track",
+        "unknown": "Not reported by the platform",
+        "unavailable": "Unavailable",
+        "vip": "Needs VIP",
+        "svip": "Needs Super VIP"
+      },
+      "plans": {
+        "free": "Free",
+        "vip": "VIP",
+        "svip": "Super VIP"
+      },
+      "levels": {
+        "low": "Low",
+        "standard": "Standard",
+        "high": "High",
+        "lossless": "Lossless",
+        "hires": "Hi-Res",
+        "master": "Master",
+        "atmos": "Spatial"
+      },
+      "close": "Close"
+    },
+    "volume": {
+      "open": "Volume",
+      "title": "Volume",
+      "level": "Volume level",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "close": "Close",
+      "hint": "Adjusts QuickPlay only — your system output stays as it is"
+    },
+    "lyrics": {
+      "open": "Open lyrics",
+      "close": "Close lyrics",
+      "unlock": "Unlock lyrics"
+    }
+  }
+}

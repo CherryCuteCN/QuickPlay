@@ -5,7 +5,7 @@ import { playerBundleIcons } from './player-icons'
 import { searchBundleIcons } from './search-icons'
 import { THEME_OPTIONS } from './theme'
 
-// Labels are i18n keys (see `i18n/locales/*.json`); the shell renders them
+// Labels are i18n keys (see `i18n/locales/*/settings/shell.json`); the shell renders them
 // through `t()`. Keep `to` stable — the Electron shell and the prerender
 // config (`nuxt.config.ts`) both depend on these paths.
 export const settingsNav = [

@@ -1,0 +1,14 @@
+{
+  "lyrics": {
+    "title": "Lyrics",
+    "idle": "Nothing playing",
+    "loading": "Fetching lyrics",
+    "failed": "Couldn't load lyrics",
+    "empty": "No lyrics for this song",
+    "smaller": "Smaller text",
+    "larger": "Larger text",
+    "lock": "Lock lyrics",
+    "unlock": "Unlock lyrics",
+    "close": "Close lyrics"
+  }
+}

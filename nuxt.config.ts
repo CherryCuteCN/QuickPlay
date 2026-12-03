@@ -5,6 +5,25 @@ import { DEFAULT_LOCALE, LANGUAGE_OPTIONS, LOCALE_COOKIE_KEY } from './app/utils
 
 const electronRendererTypes = fileURLToPath(new URL('./electron/renderer.d.ts', import.meta.url))
 
+const localeFiles = [
+  'onboarding.json',
+  'search.json',
+  'library.json',
+  'player.json',
+  'lyrics.json',
+  'settings/shell.json',
+  'settings/appearance.json',
+  'settings/lyrics.json',
+  'settings/library.json',
+  'settings/notify.json',
+  'settings/language.json',
+  'settings/quality.json',
+  'settings/shortcuts.json',
+  'settings/providers.json',
+  'settings/about.json',
+  'settings/notice.json',
+]
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   devtools: { enabled: false },
@@ -43,7 +62,7 @@ export default defineNuxtConfig({
       code: option.code,
       language: option.code === 'zh-CN' ? 'zh-CN' : 'en-US',
       name: option.name,
-      file: `${option.code}.json`,
+      files: localeFiles.map(file => `${option.code}/${file}`),
     })),
     // Persist the choice in a cookie (`setLocale` writes it) instead of
     // redirecting, which is impossible with `no_prefix` anyway.

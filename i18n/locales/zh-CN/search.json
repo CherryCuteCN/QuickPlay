@@ -1,0 +1,48 @@
+{
+  "search": {
+    "title": "搜索",
+    "label": "搜索",
+    "placeholder": "搜索歌曲、歌手或歌单",
+    "empty": "没有找到相关内容",
+    "failed": "暂时无法搜索",
+    "loading": "正在搜索",
+    "loadingMore": "正在加载",
+    "clear": "清除",
+    "more": "下一批",
+    "hint": "Tab 切换分类",
+    "progress": "{shown} / {total}",
+    "catalog": {
+      "backToSearch": "返回搜索",
+      "backToArtist": "返回歌手",
+      "platform": "平台：{name}",
+      "description": "简介",
+      "songs": "歌曲",
+      "albums": "专辑",
+      "noSongs": "暂无歌曲",
+      "noAlbums": "暂无专辑",
+      "detailsFailed": "暂时无法加载详情。",
+      "listFailed": "暂时无法加载这一页。",
+      "loadMore": "加载更多",
+      "retry": "重试"
+    },
+    "membership": "会员",
+    "memberships": {
+      "vip": "绿钻",
+      "svip": "超级会员"
+    },
+    "kindsLabel": "分类",
+    "kinds": {
+      "song": "歌曲",
+      "artist": "歌手",
+      "playlist": "歌单"
+    },
+    "counts": {
+      "songs": "{count} 首",
+      "albums": "{count} 张专辑",
+      "plays": "{count} 次播放"
+    },
+    "providers": {
+      "qqmusic": "QQ音乐"
+    }
+  }
+}

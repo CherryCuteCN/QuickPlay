@@ -1,0 +1,41 @@
+{
+  "library": {
+    "title": "音乐库",
+    "close": "关闭音乐库",
+    "back": "返回歌单列表",
+    "playSong": "播放{name}",
+    "catalogBack": "返回",
+    "catalogLoading": "正在查找歌手或专辑…",
+    "catalogFailed": "暂时无法打开详情，点击名称重试。",
+    "shelvesLabel": "音乐库分类",
+    "listLabel": "音乐库歌曲",
+    "shelves": {
+      "recent": "最近播放",
+      "liked": "我喜欢",
+      "playlists": "我的歌单"
+    },
+    "sourceJournal": "本机播放记录",
+    "sourcePlatform": "来自平台",
+    "providers": {
+      "qqmusic": "QQ音乐"
+    },
+    "switchPlatform": "当前平台：{provider}，点击切换",
+    "platformGroup": "选择平台",
+    "systemLiked": "平台收藏",
+    "songCount": "{count} 首",
+    "progress": "{shown} / {total}",
+    "empty": "这里还是空的",
+    "loading": "正在读取音乐库",
+    "loadingMore": "正在加载",
+    "more": "下一批",
+    "failed": "暂时读不出音乐库",
+    "signIn": "登录后查看我的音乐",
+    "signInHint": "到「设置 → 提供商」里登录，就能看到你喜欢的歌和自己的歌单。",
+    "moveLeft": "移到屏幕左侧",
+    "moveRight": "移到屏幕右侧",
+    "memberships": {
+      "vip": "绿钻",
+      "svip": "超级会员"
+    }
+  }
+}

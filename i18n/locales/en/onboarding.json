@@ -1,0 +1,30 @@
+{
+  "onboarding": {
+    "title": "QuickPlay setup",
+    "progress": "Step {current} of {total}",
+    "systemLanguage": "System default",
+    "back": "Back",
+    "skipProvider": "Skip for now",
+    "finish": "Start using QuickPlay",
+    "continue": "Continue",
+    "error": "Couldn’t save the setting. Try again.",
+    "steps": {
+      "language": {
+        "title": "Choose your language",
+        "hint": "QuickPlay starts with the closest supported language from your system preferences."
+      },
+      "theme": {
+        "title": "Make it yours",
+        "hint": "Choose a look for QuickPlay, or let it follow your system."
+      },
+      "providers": {
+        "title": "Connect a music provider",
+        "hint": "Sign in to QQ Music to access your library and membership. You can do this later in Settings."
+      },
+      "playback": {
+        "title": "Set up playback",
+        "hint": "Choose your preferred audio quality and whether to show a notification when the song changes."
+      }
+    }
+  }
+}

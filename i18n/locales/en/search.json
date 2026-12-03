@@ -1,0 +1,48 @@
+{
+  "search": {
+    "title": "Search",
+    "label": "Search",
+    "placeholder": "Search songs, artists, or playlists",
+    "empty": "No matches",
+    "failed": "Search is unavailable right now",
+    "loading": "Searching",
+    "loadingMore": "Loading",
+    "clear": "Clear",
+    "more": "Next batch",
+    "hint": "Tab switches category",
+    "progress": "{shown} / {total}",
+    "catalog": {
+      "backToSearch": "Back to search",
+      "backToArtist": "Back to artist",
+      "platform": "Platform: {name}",
+      "description": "About",
+      "songs": "Songs",
+      "albums": "Albums",
+      "noSongs": "No songs available",
+      "noAlbums": "No albums available",
+      "detailsFailed": "Details could not be loaded.",
+      "listFailed": "This page could not be loaded.",
+      "loadMore": "Load more",
+      "retry": "Retry"
+    },
+    "membership": "Premium",
+    "memberships": {
+      "vip": "VIP",
+      "svip": "Super VIP"
+    },
+    "kindsLabel": "Categories",
+    "kinds": {
+      "song": "Songs",
+      "artist": "Artists",
+      "playlist": "Playlists"
+    },
+    "counts": {
+      "songs": "{count} songs",
+      "albums": "{count} albums",
+      "plays": "{count} plays"
+    },
+    "providers": {
+      "qqmusic": "QQ Music"
+    }
+  }
+}

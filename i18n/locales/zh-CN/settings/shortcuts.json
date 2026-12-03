@@ -1,0 +1,28 @@
+{
+  "settings": {
+    "shortcuts": {
+      "title": "快捷键",
+      "recording": "请按键",
+      "unset": "未设置",
+      "reset": "恢复默认",
+      "resetAll": "全部恢复默认",
+      "resetOne": "恢复{name}的默认快捷键",
+      "unregistered": "系统没有接受这个快捷键",
+      "actions": {
+        "openSettings": "打开设置",
+        "openSearch": "打开搜索",
+        "openPlayer": "打开播放器",
+        "openLyrics": "打开歌词",
+        "openLibrary": "打开音乐库",
+        "cycleMode": "切换播放模式"
+      },
+      "conflict": "{keys} 与「{name}」冲突",
+      "reasons": {
+        "reserved": "{keys} 与系统快捷键冲突",
+        "taken": "{keys} 已被系统或其他应用占用",
+        "invalid": "无法使用这个快捷键",
+        "needsModifier": "请同时按下 ⌘、Ctrl 或 Alt"
+      }
+    }
+  }
+}

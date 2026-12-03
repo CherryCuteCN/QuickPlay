@@ -1,0 +1,13 @@
+{
+  "settings": {
+    "appearance": {
+      "title": "Appearance",
+      "colorGroup": "Interface color",
+      "themes": {
+        "light": "Light",
+        "dark": "Dark",
+        "system": "Follow system"
+      }
+    }
+  }
+}
