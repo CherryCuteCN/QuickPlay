@@ -139,7 +139,7 @@ const legalClass = '-my-2 inline-block w-fit py-2 text-xs text-zinc-500 transiti
             :aria-label="themeLabel"
             :title="themeLabel"
             :aria-pressed="isDark"
-            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-zinc-200/80 px-3 text-xs font-medium text-zinc-600 transition-colors hover:border-zinc-300 hover:bg-white hover:text-zinc-900 active:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-zinc-600 transition-colors hover:bg-white hover:text-zinc-900 active:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
             @click="isDark = !isDark"
           >
             <svg
