@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="brand/readme-hero.webp" alt="戴耳机的兔子和 QuickPlay 播放器">
+  <img src="brand/readme-hero.webp" alt="戴耳机的兔子和QuickPlay播放器">
 </p>
 
 <h1 align="center">QuickPlay</h1>
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  QuickPlay 是一款开源桌面音乐播放器。<br>
+  QuickPlay是一款开源桌面音乐播放器。<br>
   用桌面小窗切歌、调音量，悬浮歌词跟着播放进度走。
 </p>
 
@@ -40,7 +40,7 @@
 
 | 提供商 |
 | --- |
-| QQ 音乐 |
+| QQ音乐 |
 
 ## 快速上手
 
@@ -64,7 +64,7 @@
 
 ### 安装依赖
 
-开发环境使用 Node.js 24 和 pnpm 12.16.1。请在仓库根目录确认版本并安装依赖。 [pnpm 版本配置](package.json)
+开发环境使用Node.js 24和pnpm 12.16.1。请在仓库根目录确认版本并安装依赖。 [pnpm 版本配置](package.json)
 
 ```sh
 node --version
@@ -72,23 +72,23 @@ pnpm --version
 pnpm install --frozen-lockfile
 ```
 
-安装时会按仓库的锁文件解析依赖，并生成界面代码所需的 Nuxt 类型。
+安装时会按仓库的锁文件解析依赖，并生成界面代码所需的Nuxt类型。
 
 ### 在本地运行桌面应用
 
-在**终端 1**启动 Nuxt，保持这个终端运行。Electron 会从 `http://localhost:3000` 加载界面，因此请先确认 3000 端口空闲。
+在**终端 1**启动Nuxt，保持这个终端运行。Electron会从 `http://localhost:3000` 加载界面，因此请先确认3000端口空闲。
 
 ```sh
 pnpm dev
 ```
 
-等 Nuxt 启动完成，再打开**终端 2**。下面的命令会编译 Electron 主进程和预加载脚本，然后打开 QuickPlay。
+等Nuxt启动完成，再打开**终端 2**。下面的命令会编译Electron主进程和预加载脚本，然后打开QuickPlay。
 
 ```sh
 pnpm electron:dev
 ```
 
-修改 `app/` 下的文件时，界面会自动更新。如果改了 Electron 主进程或预加载脚本，先退出 QuickPlay，再运行 `pnpm electron:dev` 重新编译和启动。
+修改 `app/` 下的文件时，界面会自动更新。如果改了Electron主进程或预加载脚本，先退出QuickPlay，再运行 `pnpm electron:dev` 重新编译和启动。
 
 ### 代码检查和测试
 
@@ -97,7 +97,7 @@ pnpm lint
 pnpm test
 ```
 
-`pnpm lint` 用 Oxlint 和 TypeScript 检查界面、Electron、工作区各个包和测试代码。`pnpm test` 在 Node.js 中执行全部 Vitest 测试。
+`pnpm lint` 用Oxlint和TypeScript检查界面、Electron、工作区各个包和测试代码。`pnpm test` 在Node.js中执行全部Vitest测试。
 
 `pnpm test:watch` 会在文件改动后自动重跑测试。要单独运行某个测试文件，可以这样指定路径。
 
@@ -111,7 +111,7 @@ pnpm test tests/player/queue.test.ts
 pnpm electron:pack --publish never
 ```
 
-这条命令会生成图标和静态页面、编译 Electron，并在 `release/` 下生成当前系统的安装包。`--publish never` 将产物保留在本地。各架构的打包参数和签名要求见 [发布指南](electron/RELEASING.md)。
+这条命令会生成图标和静态页面、编译Electron，并在 `release/` 下生成当前系统的安装包。`--publish never` 将产物保留在本地。各架构的打包参数和签名要求见 [发布指南](electron/RELEASING.md)。
 
 ### 项目结构
 
@@ -126,11 +126,11 @@ pnpm electron:pack --publish never
 
 ## 致谢
 
-- 桌面应用基于 Electron，使用 electron-builder 打包。 [Electron](https://www.electronjs.org/) · [electron-builder](https://www.electron.build/)
-- 界面使用 Nuxt、Vue 和 Nuxt UI，图标来自 Lucide，动画使用 GSAP，字体为阿里妈妈方圆体。 [Nuxt](https://nuxt.com/) · [Vue](https://vuejs.org/) · [Nuxt UI](https://ui.nuxt.com/) · [Lucide](https://lucide.dev/) · [GSAP](https://gsap.com/) · [阿里妈妈方圆体 VF](app/assets/fonts/AlimamaFangYuanTiVF.ttf)
+- 桌面应用基于Electron，使用electron-builder打包。 [Electron](https://www.electronjs.org/) · [electron-builder](https://www.electron.build/)
+- 界面使用Nuxt、Vue和Nuxt UI，图标来自Lucide，动画使用GSAP，字体为阿里妈妈方圆体。 [Nuxt](https://nuxt.com/) · [Vue](https://vuejs.org/) · [Nuxt UI](https://ui.nuxt.com/) · [Lucide](https://lucide.dev/) · [GSAP](https://gsap.com/) · [阿里妈妈方圆体 VF](app/assets/fonts/AlimamaFangYuanTiVF.ttf)
 
 ## 许可证与免责声明
 
-QuickPlay 是独立开发的开源项目，按现状提供，供学习和技术交流。第三方音乐服务的使用受相应服务条款和账号权限约束。歌曲、歌词、封面和第三方商标的相关权利归各自权利人所有。
+QuickPlay是独立开发的开源项目，按现状提供，供学习和技术交流。第三方音乐服务的使用受相应服务条款和账号权限约束。歌曲、歌词、封面和第三方商标的相关权利归各自权利人所有。
 
-QuickPlay 源代码以 Apache License 2.0 发布。担保与责任限制见许可证第 7、8 条。 [许可证全文](LICENSE)
+QuickPlay源代码以Apache License 2.0发布。担保与责任限制见许可证第7、8 条。 [许可证全文](LICENSE)
