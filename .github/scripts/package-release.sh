@@ -1,21 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+require_release_credentials() {
+  local platform="$1" credential missing=0
+  shift
+  for credential in "$@"; do
+    if [[ -z "${!credential-}" ]]; then
+      echo "::error::Missing $platform release credential $credential. See electron/RELEASING.md."
+      missing=1
+    fi
+  done
+  return "$missing"
+}
+
 case "$1" in
   mac)
-    for credential in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
-      if [[ -z "${!credential}" ]]; then
-        echo "::error::Missing macOS release credential $credential. See electron/RELEASING.md."
-        exit 1
-      fi
-    done
+    require_release_credentials macOS CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
     pnpm electron:pack --mac --universal --publish never -c.forceCodeSigning=true -c.mac.notarize=true
     ;;
   win)
-    if [[ -z "$WIN_CSC_LINK" || -z "$WIN_CSC_KEY_PASSWORD" ]]; then
-      echo "::error::Missing Windows release signing credentials. See electron/RELEASING.md."
-      exit 1
-    fi
+    require_release_credentials Windows WIN_CSC_LINK WIN_CSC_KEY_PASSWORD
     pnpm electron:pack --win --x64 --publish never -c.forceCodeSigning=true
     ;;
   linux)

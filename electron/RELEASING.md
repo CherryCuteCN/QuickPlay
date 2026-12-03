@@ -35,8 +35,8 @@ Run each packaging command on its target operating system. For signed macOS buil
 | --- | --- | --- |
 | macOS (Apple Silicon and Intel) | `pnpm electron:pack --mac --universal --publish never -c.forceCodeSigning=true` | DMG, ZIP, `latest-mac.yml` |
 | Windows x64 (also runs on Windows ARM64 with x64 emulation) | `pnpm electron:pack --win --x64 --publish never -c.forceCodeSigning=true` | NSIS installer, `latest.yml` |
-| Linux x64 | `pnpm electron:pack --linux AppImage --x64 --publish never` | AppImage, `latest-linux.yml` |
-| Linux ARM64 | `pnpm electron:pack --linux AppImage --arm64 --publish never` | AppImage, `latest-linux-arm64.yml` |
+| Linux x64 | `pnpm electron:pack --linux AppImage --x64 --publish never` | `QuickPlay-<version>-linux-x86_64.AppImage`, `latest-linux.yml` |
+| Linux ARM64 | `pnpm electron:pack --linux AppImage --arm64 --publish never` | `QuickPlay-<version>-linux-arm64.AppImage`, `latest-linux-arm64.yml` |
 
 The app uses the update manifest associated with the stable release tag. The manifest version must match the version in the root `package.json`. On Linux, both the AppImage and its containing directory must be writable for in-app updates.
 
