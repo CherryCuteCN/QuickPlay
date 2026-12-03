@@ -39,7 +39,7 @@ const copyrightText = computed(() =>
 )
 
 const linkClass = '-ml-2 w-fit self-start rounded-md px-2 py-1.5 text-sm text-zinc-600 transition-colors hover:text-zinc-900 hover:underline active:bg-zinc-100 dark:text-zinc-400 dark:hover:text-zinc-100 dark:active:bg-zinc-800'
-const legalClass = '-my-2 inline-block w-fit py-2 text-[0.9375rem] text-zinc-500 transition-colors hover:text-zinc-900 sm:text-base sm:text-zinc-600 dark:text-zinc-400 dark:hover:text-zinc-100'
+const legalClass = '-my-2 inline-block w-fit py-2 text-[0.8125rem] text-zinc-500 transition-colors hover:text-zinc-900 sm:text-sm sm:text-zinc-600 dark:text-zinc-400 dark:hover:text-zinc-100'
 </script>
 
 <template>
@@ -162,7 +162,7 @@ const legalClass = '-my-2 inline-block w-fit py-2 text-[0.9375rem] text-zinc-500
             :aria-label="themeLabel"
             :title="themeLabel"
             :aria-pressed="isDark"
-            class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[0.9375rem] font-medium text-zinc-600 transition-colors hover:bg-white hover:text-zinc-900 active:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-medium text-zinc-600 transition-colors hover:bg-white hover:text-zinc-900 active:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
             @click="isDark = !isDark"
           >
             <svg
@@ -213,8 +213,8 @@ const legalClass = '-my-2 inline-block w-fit py-2 text-[0.9375rem] text-zinc-500
           >
             {{ strings.license }}
           </a>
-          <span class="text-[0.9375rem] text-zinc-300 sm:text-base dark:text-zinc-600" aria-hidden="true">·</span>
-          <span class="text-[0.9375rem] text-zinc-500 sm:text-base sm:text-zinc-600 dark:text-zinc-400">
+          <span class="text-[0.8125rem] text-zinc-300 sm:text-sm dark:text-zinc-600" aria-hidden="true">·</span>
+          <span class="text-[0.8125rem] text-zinc-500 sm:text-sm sm:text-zinc-600 dark:text-zinc-400">
             {{ copyrightText }}
           </span>
         </div>
