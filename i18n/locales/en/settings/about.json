@@ -2,8 +2,8 @@
   "settings": {
     "about": {
       "title": "About",
-      "intro": "QuickPlay is an open-source desktop music player. Search for songs, artists, and playlists, manage your play queue, follow synced desktop lyrics, and control playback with keyboard shortcuts.",
-      "provider": "QuickPlay currently supports QQ Music. Sign in to browse your saved music and playlists. Track availability and audio quality depend on the QQ Music catalog and your account permissions.",
+      "intro": "QuickPlay is an open-source, cross-platform music player with a decentralized, modular architecture. Separate components handle playback, lyrics, and service integration, with adapters for different music providers.",
+      "provider": "Search for music, browse saved tracks and playlists from your selected provider, manage your play queue, and follow synced lyrics, all in one interface.",
       "updates": {
         "title": "Software updates",
         "currentVersion": "Installed version",
