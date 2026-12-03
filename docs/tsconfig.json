@@ -1,0 +1,22 @@
+{
+  // Typecheck project for the VitePress site. The site is built by Vite, so
+  // this config only checks `.vitepress` sources and never emits output.
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true
+  },
+  "include": [".vitepress/**/*.ts"],
+  "exclude": [".vitepress/cache", ".vitepress/dist", "node_modules"]
+}

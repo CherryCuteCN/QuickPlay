@@ -7,7 +7,8 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "docs:dev": "vitepress dev",
     "docs:build": "vitepress build",
-    "docs:preview": "vitepress preview"
+    "docs:preview": "vitepress preview",
+    "docs:check": "tsc --noEmit"
   },
   "keywords": [],
   "author": "",
@@ -19,6 +20,8 @@
     "@nolebase/vitepress-plugin-enhanced-readabilities": "^2.21.1",
     "@nolebase/vitepress-plugin-inline-link-preview": "^2.21.1",
     "@nolebase/vitepress-plugin-sidebar": "^2.21.1",
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
     "vitepress": "2.0.0-alpha.21"
   }
 }
