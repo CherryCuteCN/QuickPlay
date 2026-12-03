@@ -10,6 +10,7 @@ import { installShellPreload } from './modules/shell/preload.js'
 import { installSearchPreload } from './modules/search/preload.js'
 import { installShortcutsPreload } from './modules/shortcuts/preload.js'
 import { ONBOARDING_FINISH, ONBOARDING_READY, ONBOARDING_REVEAL } from './modules/onboarding/contract.js'
+import { installUpdaterPreload } from './modules/updater/preload.js'
 import type { QuickPlayDesktop } from './renderer.js'
 
 // Sandboxed preload scripts run as CommonJS. esbuild compiles this file to preload.cjs.
@@ -25,6 +26,7 @@ const api = {
       finish: () => ipcRenderer.invoke(ONBOARDING_FINISH),
     },
   } : {}),
+  ...(shell === 'settings' ? { updater: installUpdaterPreload() } : {}),
   platform: process.platform,
   theme: chrome.theme,
   versions: {

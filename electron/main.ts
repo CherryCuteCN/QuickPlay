@@ -20,6 +20,7 @@ import { refreshShellMenu, wantsSettings } from './modules/shell/main.js'
 import { startWithoutDockIcon } from './modules/windows/activation.js'
 import { installSearch } from './modules/windows/search.js'
 import { installWindows, openSettingsWindow } from './modules/windows/index.js'
+import { installUpdaterModule } from './modules/updater/main.js'
 import { installTray } from './modules/tray/main.js'
 
 registerPrivilegedScheme()
@@ -87,6 +88,7 @@ function boot(): void {
     restoreChrome()
     installTray()
     installWindows()
+    installUpdaterModule()
     installSearch()
     installPlayer()
     installLibraryModule()

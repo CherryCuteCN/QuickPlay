@@ -229,6 +229,31 @@
       "title": "About",
       "intro": "QuickPlay is an open-source desktop music player. Search for songs, artists, and playlists, manage your play queue, follow synced desktop lyrics, and control playback with keyboard shortcuts.",
       "provider": "QuickPlay currently supports QQ Music. Sign in to browse your saved music and playlists. Track availability and audio quality depend on the QQ Music catalog and your account permissions.",
+      "updates": {
+        "title": "Software updates",
+        "currentVersion": "Installed version",
+        "latestVersion": "Latest stable version",
+        "check": "Check for updates",
+        "install": "Restart and install",
+        "openReleases": "View release",
+        "mirror": "Mainland China download mirror",
+        "mirrorDescription": "Use the release mirror to speed up installer downloads in mainland China.",
+        "mirrorUnavailable": "A mainland China mirror is unavailable in this build.",
+        "mirrorFallback": "The download switched from the mirror to GitHub.",
+        "status": {
+          "idle": "Waiting to check for updates.",
+          "checking": "Checking GitHub Releases…",
+          "current": "QuickPlay is up to date.",
+          "noRelease": "No stable release has been published yet.",
+          "manual": "Open the release page to update this installation.",
+          "downloading": "Downloading the update…",
+          "ready": "Update ready. Restart QuickPlay to install it.",
+          "installing": "Installing the update…",
+          "checkFailed": "Could not check for updates. Try again.",
+          "downloadFailed": "Could not download the update. Try again.",
+          "installFailed": "Could not install the update. Try again or open the release page."
+        }
+      },
       "links": {
         "source": {
           "title": "Source code",

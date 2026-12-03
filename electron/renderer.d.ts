@@ -2,6 +2,7 @@ import type { ThemePreference } from './modules/chrome/contract.js'
 import type { MediaCommandEvent, MediaState } from './modules/media/contract.js'
 import type { QQMusicAuthStatus, QQMusicHighlight, QQMusicPlayback, QQMusicPollResult, QQMusicQrImage, QQMusicQualityMenu, QualityRequest } from './modules/providers/qqmusic/contract.js'
 
+import type { UpdaterBridge } from './modules/updater/contract.js'
 import type { OnboardingBridge } from './modules/onboarding/contract.js'
 import type { DesktopShell } from './modules/shell/contract.js'
 import type { LyricSheet } from '@quickplay/providers'
@@ -15,6 +16,7 @@ import type { ShortcutId, ShortcutState, ShortcutWriteResult } from '../shared/s
 export interface QuickPlayDesktop {
   shell: DesktopShell
   onboarding?: OnboardingBridge
+  updater?: UpdaterBridge
   platform: string
   // Main-process theme captured at preload. Live changes go through color mode.
   theme: ThemePreference
