@@ -1,0 +1,22 @@
+name: Documentation or translation
+description: Report unclear instructions or wording in QuickPlay.
+body:
+  - type: input
+    id: location
+    attributes:
+      label: Where you found it
+      description: Link to the document or name the screen and language.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Current wording and problem
+      description: Quote the relevant text and explain what is unclear, missing, or incorrect.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested wording
+      description: Share a proposed correction if you have one.

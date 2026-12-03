@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest a new feature or an improvement.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use case
+      description: Describe what you want to do and where you get stuck today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Describe how you would expect QuickPlay to work in this situation.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Add examples, mockups, or any relevant platform details.

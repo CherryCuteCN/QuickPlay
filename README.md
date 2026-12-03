@@ -24,6 +24,7 @@
   <a href="https://github.com/CherryCuteCN/QuickPlay/releases"><strong>Download QuickPlay</strong></a>
   · <a href="#compatibility">Compatibility</a>
   · <a href="#development">Development</a>
+  · <a href="#sponsor">Sponsor</a>
 </p>
 
 ## Compatibility
@@ -125,6 +126,10 @@ This generates the app icons and static renderer, compiles Electron, and writes 
 | [`packages/providers`](packages/providers/) | Provider interfaces and integrations for sign-in, search, library access, and streaming |
 | [`packages/lyrics`](packages/lyrics/) | Timing and text segmentation for synchronized lyrics |
 | [`packages/notify`](packages/notify/), [`packages/log`](packages/log/), and [`packages/updater`](packages/updater/) | Now-playing notifications, diagnostic logging and redaction, and updates |
+
+## Sponsor
+
+You can support QuickPlay’s development on [Afdian](https://ifdian.net/a/dongguacute).
 
 ## Acknowledgments
 

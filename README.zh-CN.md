@@ -24,6 +24,7 @@
   <a href="https://github.com/CherryCuteCN/QuickPlay/releases"><strong>下载 QuickPlay</strong></a>
   · <a href="#兼容性">兼容性</a>
   · <a href="#开发">开发</a>
+  · <a href="#赞助">赞助</a>
 </p>
 
 ## 兼容性
@@ -125,6 +126,10 @@ pnpm electron:pack --publish never
 | [`packages/providers`](packages/providers/) | 接入音乐服务，处理登录、搜索、曲库读取和音频流 |
 | [`packages/lyrics`](packages/lyrics/) | 歌词分段及播放时间同步 |
 | [`packages/notify`](packages/notify/)、[`packages/log`](packages/log/) 和 [`packages/updater`](packages/updater/) | 播放通知、诊断日志及脱敏、应用更新 |
+
+## 赞助
+
+如果你想支持 QuickPlay 的开发，欢迎[在爱发电赞助](https://ifdian.net/a/dongguacute)。
 
 ## 致谢
 

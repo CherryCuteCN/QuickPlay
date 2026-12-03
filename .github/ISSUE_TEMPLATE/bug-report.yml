@@ -1,0 +1,36 @@
+name: Bug report
+description: Report unexpected behavior in QuickPlay.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: QuickPlay version
+      description: Enter the release version or commit hash.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: System and architecture
+      placeholder: macOS 15.2 (arm64)
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: List the steps and any relevant settings. For playback issues, include the provider and track if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+      description: Describe what you expected and what happened.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or logs
+      description: Remove account details, cookies, and tokens before uploading.
