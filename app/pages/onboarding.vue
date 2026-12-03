@@ -10,7 +10,7 @@ definePageMeta({ layout: false })
 
 const { t, locale, setLocale } = useI18n()
 const colorMode = useColorMode()
-const stages = ['language', 'theme', 'providers', 'playback'] as const
+const stages = ['language', 'theme', 'providers', 'shortcuts', 'playback'] as const
 const qualities: QualityRequest[] = ['auto', ...[...audioQualities].reverse()]
 const qualityItems = computed(() => qualities.map(value => ({
   value,
@@ -27,6 +27,8 @@ const systemLocale = ref<LocaleCode>()
 const quality = ref<QualityRequest>('auto')
 const notify = ref(DEFAULT_NOTIFY_SETTINGS.enabled)
 const heading = ref<HTMLElement | null>(null)
+const shortcutEditor = useTemplateRef('shortcutEditor')
+const navigationBusy = computed(() => busy.value || shortcutEditor.value?.saving === true)
 const theme = computed(() => ready.value ? colorMode.preference : DEFAULT_THEME_PREFERENCE)
 let mounted = false
 let switching = false
@@ -38,10 +40,12 @@ useHead({
 
 function changeStep(direction: -1 | 1) {
   const next = step.value + direction
-  if (busy.value || switching || !stages[next])
+  if (navigationBusy.value || switching || !stages[next])
     return
   if (stage.value === 'language')
     rememberLocaleChoice(locale.value)
+  if (stage.value === 'shortcuts')
+    shortcutEditor.value?.cancelRecording()
   switching = true
   step.value = next
   failed.value = false
@@ -214,6 +218,8 @@ onBeforeUnmount(() => {
               <ProviderAccounts inline />
             </div>
 
+            <ShortcutEditor v-else-if="stage === 'shortcuts'" ref="shortcutEditor" />
+
             <SettingsSection v-else class="qp-onboard-options">
               <div class="qp-onboard-row">
                 <label for="onboarding-quality">{{ t('settings.quality.title') }}</label>
@@ -238,7 +244,7 @@ onBeforeUnmount(() => {
     </div>
 
     <footer class="qp-onboard-actions">
-      <button v-if="step > 0" type="button" :disabled="busy" @click="changeStep(-1)">{{ t('onboarding.back') }}</button>
+      <button v-if="step > 0" type="button" :disabled="navigationBusy" @click="changeStep(-1)">{{ t('onboarding.back') }}</button>
       <button
         v-if="stage === 'providers'"
         type="button"
@@ -248,7 +254,7 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="qp-onboard-primary"
-        :disabled="busy"
+        :disabled="navigationBusy"
         @click="stage === 'playback' ? finish() : changeStep(1)"
       >{{ t(stage === 'playback' ? 'onboarding.finish' : 'onboarding.continue') }}</button>
     </footer>

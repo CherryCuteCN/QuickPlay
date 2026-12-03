@@ -21,6 +21,10 @@
         "title": "Connect a music provider",
         "hint": "Sign in to QQ Music to access your library and membership. You can do this later in Settings."
       },
+      "shortcuts": {
+        "title": "Set up keyboard shortcuts",
+        "hint": "Click a shortcut to change it. To keep the defaults, select Continue."
+      },
       "playback": {
         "title": "Set up playback",
         "hint": "Choose your preferred audio quality and whether to show a notification when the song changes."
