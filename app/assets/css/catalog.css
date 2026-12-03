@@ -87,11 +87,6 @@
   margin-bottom: 14px;
 }
 
-.qp-catalog-description summary {
-  width: fit-content;
-  cursor: pointer;
-}
-
 .qp-catalog-description p {
   margin: 6px 0 0;
   white-space: pre-wrap;
@@ -131,7 +126,7 @@
   cursor: default;
 }
 
-.qp-catalog :is(button, summary):focus-visible {
+.qp-catalog button:focus-visible {
   outline: 2px solid var(--ui-primary);
   outline-offset: -2px;
 }

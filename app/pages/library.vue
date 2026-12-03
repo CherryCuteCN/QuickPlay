@@ -83,8 +83,7 @@ const {
 /** The saved edge, mirrored so the handle paints the opposite of where it sits. */
 const side = ref<LibrarySettings['side']>('right')
 
-/** The platform chip, so Escape can close its menu before dismissing the sheet. */
-const platformSwitch = ref<{ close: () => boolean } | null>(null)
+const platformMenuOpen = ref(false)
 
 const catalogTrail = shallowRef<{ target: CatalogTarget, returnFocus: HTMLElement | null }[]>([])
 const catalogStatus = ref<'idle' | 'loading' | 'error'>('idle')
@@ -267,21 +266,11 @@ function onState(incoming: LibrarySettings): void {
   }
 }
 
-/**
- * Escape closes the platform menu first.
- *
- * A menu is the topmost thing on screen, so dismissing the whole sheet while one
- * is open would answer a different question than the press asked. The menu's
- * close is consumed here rather than in the session, which knows nothing about
- * the chip.
- */
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && platformSwitch.value?.close()) {
-    event.preventDefault()
-    event.stopImmediatePropagation()
+  // The platform select owns Escape and arrow navigation while its menu is open.
+  if (event.isComposing || platformMenuOpen.value)
     return
-  }
-  if (event.isComposing)
+  if (event.key !== 'Escape' && event.target instanceof HTMLElement && event.target.closest('.qp-lib-platform-chip'))
     return
   if (catalogTrail.value.length || (catalogStatus.value === 'loading' && event.key === 'Escape')) {
     if (event.key === 'Escape' || event.key === 'Backspace') {
@@ -305,7 +294,7 @@ function onKeydown(event: KeyboardEvent): void {
 const offShown = bridge?.onShown(() => {
   // A menu left open under a hidden window would be waiting for a click that
   // went to whatever the listener opened the sheet over.
-  platformSwitch.value?.close()
+  platformMenuOpen.value = false
   if (!seeded) {
     pendingReveal = true
     return
@@ -313,7 +302,7 @@ const offShown = bridge?.onShown(() => {
   reveal()
 })
 const offHidden = bridge?.onHidden(() => {
-  platformSwitch.value?.close()
+  platformMenuOpen.value = false
   cancelCatalogLookup()
   // A hidden sheet keeps its scroll so reopening is instant; the active row is
   // dropped, or a stale highlight would land under the pointer on the next open.
@@ -357,7 +346,7 @@ onScopeDispose(() => {
           <h1 class="qp-lib-heading">{{ heading }}</h1>
           <div class="qp-lib-head-meta">
             <LibraryProviderSwitch
-              ref="platformSwitch"
+              v-model:open="platformMenuOpen"
               :provider="provider"
               @select="switchProvider"
             />

@@ -17,6 +17,10 @@ definePageMeta({ layout: 'settings' })
 const { t, te } = useI18n()
 const preference = qualityPreference()
 const requests: QualityRequest[] = ['auto', ...[...audioQualities].reverse()]
+const requestItems = computed(() => requests.map(value => ({
+  value,
+  label: t(`settings.quality.levels.${value}`),
+})))
 
 const savedQuality = ref<QualityRequest>(DEFAULT_QUALITY_REQUEST)
 const selectedQuality = computed({
@@ -28,6 +32,10 @@ const selectedQuality = computed({
 })
 
 const platforms = providers.filter(({ id }) => providerQualityTiers[id]?.length)
+const platformItems = computed(() => platforms.map(platform => ({
+  value: platform.id,
+  label: platformName(platform),
+})))
 const selectedProvider = ref(platforms[0]?.id ?? '')
 const tiers = computed(() => [...(providerQualityTiers[selectedProvider.value] ?? [])]
   .sort((left, right) =>
@@ -116,18 +124,14 @@ function tierSpec(tier: QualityTier): string {
             </p>
           </div>
 
-          <div class="qp-quality-control">
-            <select
-              id="preferred-quality"
-              v-model="selectedQuality"
-              aria-describedby="quality-description"
-            >
-              <option v-for="request in requests" :key="request" :value="request">
-                {{ t(`settings.quality.levels.${request}`) }}
-              </option>
-            </select>
-            <UIcon name="i-lucide-chevron-down" class="qp-quality-caret" aria-hidden="true" />
-          </div>
+          <USelect
+            id="preferred-quality"
+            v-model="selectedQuality"
+            :items="requestItems"
+            aria-describedby="quality-description"
+            class="qp-quality-control"
+            size="lg"
+          />
         </div>
         <p class="qp-quality-hint">{{ t('settings.quality.hint') }}</p>
       </SettingsSection>
@@ -143,14 +147,14 @@ function tierSpec(tier: QualityTier): string {
             </p>
           </div>
 
-          <div v-if="platforms.length > 1" class="qp-quality-control">
-            <select v-model="selectedProvider" :aria-label="t('settings.nav.providers')">
-              <option v-for="platform in platforms" :key="platform.id" :value="platform.id">
-                {{ platformName(platform) }}
-              </option>
-            </select>
-            <UIcon name="i-lucide-chevron-down" class="qp-quality-caret" aria-hidden="true" />
-          </div>
+          <USelect
+            v-if="platforms.length > 1"
+            v-model="selectedProvider"
+            :items="platformItems"
+            :aria-label="t('settings.nav.providers')"
+            class="qp-quality-control"
+            size="lg"
+          />
           <span v-else-if="platforms[0]" class="qp-quality-platform">{{ platformName(platforms[0]) }}</span>
         </div>
 
@@ -221,39 +225,8 @@ function tierSpec(tier: QualityTier): string {
 }
 
 .qp-quality-control {
-  position: relative;
   min-width: min(100%, 144px);
   max-width: 100%;
-}
-
-.qp-quality-control select {
-  width: 100%;
-  min-height: 36px;
-  appearance: none;
-  padding: 6px 32px 6px 11px;
-  border: 1px solid var(--ui-border);
-  border-radius: 8px;
-  background: var(--ui-bg-elevated);
-  color: var(--ui-text-highlighted);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.qp-quality-control select:focus-visible {
-  outline: 2px solid var(--ui-primary);
-  outline-offset: 2px;
-}
-
-.qp-quality-caret {
-  position: absolute;
-  top: 50%;
-  right: 10px;
-  width: 14px;
-  height: 14px;
-  transform: translateY(-50%);
-  color: var(--ui-text-muted);
-  pointer-events: none;
 }
 
 .qp-quality-platform {

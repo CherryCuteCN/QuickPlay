@@ -172,10 +172,21 @@ onMounted(() => {
         </div>
       </header>
 
-      <details v-if="description" class="qp-catalog-description">
-        <summary>{{ t('search.catalog.description') }}</summary>
-        <p>{{ description }}</p>
-      </details>
+      <UCollapsible v-if="description" class="qp-catalog-description">
+        <template #default="{ open }">
+          <UButton
+            :label="t('search.catalog.description')"
+            trailing-icon="i-lucide-chevron-down"
+            :ui="{ trailingIcon: open ? 'rotate-180' : '' }"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+          />
+        </template>
+        <template #content>
+          <p>{{ description }}</p>
+        </template>
+      </UCollapsible>
       <div v-if="detailFailed" class="qp-catalog-status" role="status">
         {{ t('search.catalog.detailsFailed') }}
         <button type="button" class="qp-catalog-button" @click="loadDetail">{{ t('search.catalog.retry') }}</button>

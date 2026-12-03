@@ -36,17 +36,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-/** Why a row is locked, or null when it is playable. */
-function lockText(entry: QualityOffer): string | null {
-  const key = lockedReasonKey(entry, props.held)
-  return key ? t(key) : null
-}
-
-/** The plan a locked row costs, or null when no subscription would help. */
-function planText(entry: QualityOffer): string | null {
-  return offersPlan(entry) ? t(`player.quality.plans.${entry.membership}`) : null
-}
-
 /**
  * Whether a row is the stream that is playing right now.
  *
@@ -59,6 +48,38 @@ function isCurrent(entry: QualityOffer): boolean {
     return entry.id === props.deliveredTierId
   return entry.quality === props.deliveredQuality
 }
+const items = computed(() => [
+  {
+    value: 'auto',
+    label: t('player.quality.auto'),
+    description: t('player.quality.autoHint'),
+    class: 'qp-capsule-auto',
+    entry: undefined,
+    onSelect: (event: Event) => {
+      event.preventDefault()
+      emit('follow')
+    },
+  },
+  ...props.entries.map((entry) => {
+    const lock = lockedReasonKey(entry, props.held)
+    return {
+      value: `tier:${entry.id}`,
+      label: entry.label,
+      description: [tierDetail(entry), lock && t(lock)].filter(Boolean).join(' · '),
+      disabled: !entry.reachable,
+      entry,
+      onSelect: (event: Event) => {
+        event.preventDefault()
+        emit('pick', entry)
+      },
+    }
+  }),
+])
+
+const selected = computed(() => [
+  ...(props.following ? ['auto'] : []),
+  ...props.entries.filter(isCurrent).map(entry => `tier:${entry.id}`),
+])
 </script>
 
 <template>
@@ -80,68 +101,41 @@ function isCurrent(entry: QualityOffer): boolean {
       </button>
     </div>
 
-    <button
-      type="button"
-      class="qp-capsule-tier qp-capsule-auto"
-      :class="following ? 'is-current' : ''"
-      role="option"
-      :aria-selected="following"
-      @click="emit('follow')"
+    <UListbox
+      :items="items"
+      :model-value="selected"
+      :aria-label="t('player.quality.title')"
+      value-key="value"
+      multiple
+      highlight-on-hover
+      size="xs"
+      :ui="{
+        root: 'flex-1 rounded-none ring-0',
+        content: 'qp-capsule-tiers max-h-none',
+        group: 'p-0',
+        item: 'qp-capsule-tier items-center',
+        itemLabel: 'qp-capsule-tier-name',
+        itemDescription: 'qp-capsule-tier-detail',
+        itemTrailingIcon: 'qp-capsule-tier-check size-3',
+      }"
     >
-      <span class="qp-capsule-tier-copy">
-        <span class="qp-capsule-tier-name">{{ t('player.quality.auto') }}</span>
-        <span class="qp-capsule-tier-detail">{{ t('player.quality.autoHint') }}</span>
-      </span>
-      <UIcon
-        v-if="following"
-        name="i-lucide-check"
-        class="qp-capsule-tier-check"
-        aria-hidden="true"
-      />
-    </button>
-
-    <ul v-if="entries.length > 0" class="qp-capsule-tiers" role="listbox">
-      <li v-for="entry in entries" :key="entry.id" role="presentation">
-        <button
-          type="button"
-          role="option"
-          class="qp-capsule-tier"
-          :class="[entry.reachable ? '' : 'is-locked', isCurrent(entry) ? 'is-current' : '']"
-          :aria-selected="isCurrent(entry)"
-          :aria-disabled="entry.reachable ? undefined : 'true'"
-          @click="emit('pick', entry)"
+      <template #item-trailing="{ item }">
+        <span
+          v-if="item.entry && offersPlan(item.entry)"
+          class="qp-capsule-tier-plan"
+          :data-plan="item.entry.membership"
         >
-          <span class="qp-capsule-tier-copy">
-            <span class="qp-capsule-tier-name">{{ entry.label }}</span>
-            <span class="qp-capsule-tier-detail">
-              {{ tierDetail(entry) }}
-              <template v-if="lockText(entry)">
-                · {{ lockText(entry) }}
-              </template>
-            </span>
-          </span>
-          <span
-            v-if="planText(entry)"
-            class="qp-capsule-tier-plan"
-            :data-plan="entry.membership"
-          >
-            <UIcon
-              :name="entry.reachable ? 'i-lucide-crown' : 'i-lucide-lock'"
-              class="qp-capsule-tier-plan-icon"
-              aria-hidden="true"
-            />
-            {{ planText(entry) }}
-          </span>
           <UIcon
-            v-else-if="isCurrent(entry)"
-            name="i-lucide-check"
-            class="qp-capsule-tier-check"
+            :name="item.entry.reachable ? 'i-lucide-crown' : 'i-lucide-lock'"
+            class="qp-capsule-tier-plan-icon"
             aria-hidden="true"
           />
-        </button>
-      </li>
-    </ul>
-    <p v-else class="qp-capsule-sheet-note">
+          {{ t(`player.quality.plans.${item.entry.membership}`) }}
+        </span>
+      </template>
+    </UListbox>
+
+    <p v-if="entries.length === 0" class="qp-capsule-sheet-note">
       {{ t('player.quality.empty') }}
     </p>
 

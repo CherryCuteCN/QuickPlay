@@ -32,7 +32,7 @@ html.qp-glass #__nuxt {
 .qp-lib-back,
 .qp-lib-icon-button,
 .qp-lib-platform-chip,
-.qp-lib-platform-option,
+.qp-lib-platform-menu,
 .qp-lib-tab,
 .qp-lib-hit,
 .qp-lib-more,
@@ -98,6 +98,10 @@ html.qp-glass #__nuxt {
   margin-top: 4px;
 }
 
+.qp-lib-platform-menu {
+  --qp-select-min-width: 148px;
+}
+
 .qp-lib-meta-dot {
   width: 3px;
   height: 3px;
@@ -105,118 +109,6 @@ html.qp-glass #__nuxt {
   border-radius: 50%;
   background: var(--ui-text-dimmed);
   opacity: 0.7;
-}
-
-/* ---- platform switch ----------------------------------------------------- */
-
-.qp-lib-platform {
-  position: relative;
-  display: flex;
-  flex: none;
-  align-items: center;
-}
-
-.qp-lib-platform-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 22px;
-  padding: 0 7px 0 5px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--qp-chip);
-  color: var(--ui-text);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  cursor: default;
-  transition: background-color 140ms ease, color 140ms ease;
-}
-
-.qp-lib-platform-chip:hover,
-.qp-lib-platform-chip.is-open {
-  background: var(--qp-chip-hover);
-  color: var(--ui-text-highlighted);
-}
-
-.qp-lib-platform-mark {
-  width: 13px;
-  height: 13px;
-  flex: none;
-}
-
-.qp-lib-platform-caret {
-  width: 12px;
-  height: 12px;
-  flex: none;
-  color: var(--ui-text-muted);
-  transition: transform 160ms ease;
-}
-
-.qp-lib-platform-chip.is-open .qp-lib-platform-caret {
-  transform: rotate(180deg);
-}
-
-/* Anchored to the chip's start edge, so the menu lines up with the mark it is
-   changing rather than with the panel's own edge. */
-.qp-lib-platform-menu {
-  position: absolute;
-  top: calc(100% + 5px);
-  left: 0;
-  z-index: 5;
-  min-width: 148px;
-  margin: 0;
-  padding: 4px;
-  border: 1px solid var(--ui-border);
-  border-radius: 12px;
-  background: var(--qp-raised);
-  box-shadow: 0 12px 30px var(--qp-shadow);
-  list-style: none;
-}
-
-.qp-lib-platform-option {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 7px;
-  height: 28px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ui-text);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 560;
-  text-align: start;
-  white-space: nowrap;
-  cursor: default;
-  transition: background-color 120ms ease;
-}
-
-.qp-lib-platform-option:hover {
-  background: var(--qp-chip);
-}
-
-.qp-lib-platform-option.is-current {
-  color: var(--ui-text-highlighted);
-  font-weight: 650;
-}
-
-.qp-lib-platform-option-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.qp-lib-platform-check {
-  width: 13px;
-  height: 13px;
-  flex: none;
-  color: var(--ui-primary);
 }
 
 .qp-lib-back {
@@ -702,8 +594,6 @@ html.qp-glass #__nuxt {
 
 .qp-lib-back:focus-visible,
 .qp-lib-icon-button:focus-visible,
-.qp-lib-platform-chip:focus-visible,
-.qp-lib-platform-option:focus-visible,
 .qp-lib-tab:focus-visible,
 .qp-lib-row-action:focus-visible,
 .qp-lib-more:focus-visible {

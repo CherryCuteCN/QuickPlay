@@ -9,6 +9,7 @@
   --qp-shell-fill: transparent;
   --qp-card-fill: rgb(255 255 255 / 55%);
   --qp-raised: rgb(255 255 255 / 92%);
+  --qp-menu-fill: #fff;
   --qp-capsule-fill: #fcfcfc;
   --qp-sheen: rgb(255 255 255 / 62%);
   --qp-shadow: rgb(0 0 0 / 14%);
@@ -52,6 +53,7 @@ html.dark,
   --qp-shell-fill: var(--qp-glass-fill);
   --qp-card-fill: linear-gradient(180deg, rgb(46 46 46 / 50%), rgb(20 20 20 / 54%) 78%);
   --qp-raised: rgb(35 35 35 / 94%);
+  --qp-menu-fill: #252525;
   --qp-capsule-fill: #242424;
   --qp-sheen: rgb(255 255 255 / 11%);
   --qp-shadow: rgb(0 0 0 / 36%);
@@ -97,6 +99,33 @@ html.dark,
 
 html.qp-glass {
   --ui-bg: transparent;
+}
+
+/* Nuxt UI portals the menu into the window body, where the base surface can be transparent. */
+.qp-select-menu {
+  --qp-select-available-width: var(--reka-select-content-available-width, calc(100vw - 16px));
+  background-color: var(--qp-menu-fill);
+  inline-size: max-content;
+  min-inline-size: min(max(var(--reka-select-trigger-width, 0px), var(--qp-select-min-width, 0px)), var(--qp-select-available-width));
+  max-inline-size: var(--qp-select-available-width);
+  max-block-size: min(20rem, var(--reka-select-content-available-height, 20rem));
+}
+
+.qp-select-menu [data-slot='viewport'] {
+  overflow-x: hidden;
+  scrollbar-color: var(--qp-scroll) transparent;
+  scrollbar-width: thin;
+}
+
+.qp-select-menu [data-slot='item'] {
+  align-items: center;
+  min-block-size: 28px;
+  padding: 5px 8px;
+}
+
+.qp-select-menu [data-slot='itemLabel'] {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 /* These washes sit above the native vibrancy or acrylic layer. */

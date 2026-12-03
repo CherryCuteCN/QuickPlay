@@ -538,67 +538,27 @@ html.dark.qp-glass .qp-capsule {
 }
 
 .qp-capsule-tiers {
-  display: flex;
-  flex: 1 1 auto;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  flex-direction: column;
-  gap: 1px;
-  overflow-y: auto;
   overscroll-behavior: contain;
-  list-style: none;
   scrollbar-width: thin;
 }
 
 .qp-capsule-tier {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
   padding: 6px 8px;
-  border: 0;
   border-radius: 10px;
-  background: transparent;
-  color: var(--ui-text);
-  font: inherit;
-  text-align: start;
-  cursor: default;
-  transition: background-color 130ms ease;
 }
 
-.qp-capsule-tier:hover:not(.is-locked) {
-  background: var(--qp-chip);
-}
-
-.qp-capsule-tier.is-current {
+.qp-capsule-tier[aria-selected='true'] {
   background: var(--qp-indicator);
   box-shadow: inset 0 0 0 1px var(--qp-select-line);
 }
 
-/* A tier the account cannot stream stays listed: the lock and the plan beside
-   it are the explanation, and hiding the row would look like a bug. */
-.qp-capsule-tier.is-locked,
-.qp-capsule-tier.is-locked .qp-capsule-tier-name {
+.qp-capsule-tier[data-disabled] .qp-capsule-tier-name {
   color: var(--ui-text-muted);
 }
 
-/* "Follow the platform" sits above the tier list and is always a choice, so it
-   is the one row with a pointer cursor and a rule separating it from the menu
-   it governs. */
 .qp-capsule-auto {
-  flex: none;
-  cursor: pointer;
   border-bottom: 1px solid var(--ui-border);
   border-radius: 10px 10px 0 0;
-}
-
-.qp-capsule-tier-copy {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 1px;
 }
 
 .qp-capsule-tier-name {
@@ -1097,15 +1057,15 @@ html.dark.qp-glass .qp-capsule {
 /* Tier rows rise into the sheet in reading order. The stagger is short enough
    to read as one gesture, and it makes a five-row menu land as a list instead of
    a block of text appearing all at once. */
-.qp-capsule-tiers > li {
+.qp-capsule-tiers [data-slot="item"]:not(.qp-capsule-auto) {
   animation: qp-tier-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.qp-capsule-tiers > li:nth-child(2) { animation-delay: 24ms; }
-.qp-capsule-tiers > li:nth-child(3) { animation-delay: 48ms; }
-.qp-capsule-tiers > li:nth-child(4) { animation-delay: 72ms; }
-.qp-capsule-tiers > li:nth-child(5) { animation-delay: 96ms; }
-.qp-capsule-tiers > li:nth-child(n + 6) { animation-delay: 120ms; }
+.qp-capsule-tiers [data-slot="item"]:nth-child(2) { animation-delay: 24ms; }
+.qp-capsule-tiers [data-slot="item"]:nth-child(3) { animation-delay: 48ms; }
+.qp-capsule-tiers [data-slot="item"]:nth-child(4) { animation-delay: 72ms; }
+.qp-capsule-tiers [data-slot="item"]:nth-child(5) { animation-delay: 96ms; }
+.qp-capsule-tiers [data-slot="item"]:nth-child(n + 6) { animation-delay: 120ms; }
 
 @keyframes qp-tier-in {
   from {
@@ -1151,7 +1111,7 @@ html.dark.qp-glass .qp-capsule {
 
   /* The staggered entrance is an animation on a child, so it survives the
      transition list above. */
-  .qp-capsule-tiers > li {
+  .qp-capsule-tiers [data-slot="item"] {
     animation: none;
   }
 }

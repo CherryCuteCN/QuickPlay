@@ -12,6 +12,10 @@ const { t, locale, setLocale } = useI18n()
 const colorMode = useColorMode()
 const stages = ['language', 'theme', 'providers', 'playback'] as const
 const qualities: QualityRequest[] = ['auto', ...[...audioQualities].reverse()]
+const qualityItems = computed(() => qualities.map(value => ({
+  value,
+  label: t(`settings.quality.levels.${value}`),
+})))
 const platform = ref<'mac' | 'win' | 'other'>()
 const step = ref(0)
 const stage = computed(() => stages[step.value]!)
@@ -211,14 +215,17 @@ onBeforeUnmount(() => {
             </div>
 
             <SettingsSection v-else class="qp-onboard-options">
-              <label class="qp-onboard-row">
-                <span>{{ t('settings.quality.title') }}</span>
-                <select v-model="quality" :disabled="busy">
-                  <option v-for="item in qualities" :key="item" :value="item">
-                    {{ t(`settings.quality.levels.${item}`) }}
-                  </option>
-                </select>
-              </label>
+              <div class="qp-onboard-row">
+                <label for="onboarding-quality">{{ t('settings.quality.title') }}</label>
+                <USelect
+                  id="onboarding-quality"
+                  v-model="quality"
+                  :items="qualityItems"
+                  :disabled="busy"
+                  class="qp-onboard-select"
+                  size="lg"
+                />
+              </div>
               <label class="qp-onboard-row">
                 <span>{{ t('settings.notify.enabled') }}</span>
                 <input v-model="notify" type="checkbox" :disabled="busy">
