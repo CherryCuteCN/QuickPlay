@@ -32,7 +32,7 @@ vi.mock('../../electron/modules/windows/registry.js', () => ({ showWindow: mocks
 class TestWindow extends EventEmitter {
   isDestroyed = vi.fn(() => false)
   getBounds = vi.fn(() => ({ x: -1300, y: 250, width: 1080, height: 760 }))
-  getContentBounds = vi.fn(() => ({ x: -1322, y: 304, width: 1392, height: 856 }))
+  getContentBounds = vi.fn(() => ({ x: -1440, y: 225, width: 1600, height: 1000 }))
   setOpacity = vi.fn()
   setIgnoreMouseEvents = vi.fn()
   loadURL = vi.fn(async (_url: string) => {})
@@ -54,34 +54,40 @@ describe('first-run window reveal', () => {
     Object.defineProperty(process, 'platform', platform)
   })
 
-  it('crossfades the click-through desktop glow into the setup window', async () => {
+  it('holds the full-display glow and the logo before revealing setup underneath', async () => {
     const window = new TestWindow()
     const glow = new TestWindow()
+    glow.webContents.executeJavaScript.mockImplementationOnce(() => new Promise(resolve => setTimeout(resolve, 3000, 0)))
     mocks.createGlow.mockReturnValue(glow)
 
     const reveal = revealOnboarding(window as unknown as BrowserWindow, true)
-    await vi.advanceTimersByTimeAsync(500)
+    await vi.advanceTimersByTimeAsync(2999)
     expect(mocks.createGlow).toHaveBeenCalledWith(expect.objectContaining({
-      x: -1496, y: 197, width: 1392, height: 856,
+      x: -1600, y: 125, width: 1600, height: 1000,
     }))
     expect(glow.setIgnoreMouseEvents).toHaveBeenCalledWith(true)
     expect(glow.showInactive).toHaveBeenCalledOnce()
-    expect(glow.webContents.executeJavaScript).toHaveBeenCalledWith('startSplash(0.375, 0.375, 0)')
+    expect(glow.webContents.executeJavaScript).toHaveBeenCalledWith('startSplash(0.4, 0.4, 3000, false)')
+    expect(glow.setOpacity).not.toHaveBeenCalled()
     expect(mocks.showWindow).not.toHaveBeenCalled()
 
-    await vi.advanceTimersByTimeAsync(800)
-    const fadingGlow = glow.setOpacity.mock.lastCall?.[0]
-    expect(fadingGlow).toBeGreaterThan(0)
-    expect(fadingGlow).toBeLessThan(1)
+    await vi.advanceTimersByTimeAsync(1930)
+    expect(glow.webContents.executeJavaScript).toHaveBeenLastCalledWith('rushLogo()')
     expect(mocks.showWindow).not.toHaveBeenCalled()
 
-    await vi.advanceTimersByTimeAsync(250)
+    await vi.advanceTimersByTimeAsync(600)
     expect(window.setOpacity).toHaveBeenNthCalledWith(1, 0)
     expect(mocks.showWindow).toHaveBeenCalledWith(window)
+    expect(glow.setOpacity).not.toHaveBeenCalled()
     expect(glow.destroy).not.toHaveBeenCalled()
     const opacity = window.setOpacity.mock.lastCall?.[0]
     expect(opacity).toBeGreaterThan(0)
     expect(opacity).toBeLessThan(1)
+
+    await vi.advanceTimersByTimeAsync(200)
+    const fadingGlow = glow.setOpacity.mock.lastCall?.[0]
+    expect(fadingGlow).toBeGreaterThan(0)
+    expect(fadingGlow).toBeLessThan(1)
 
     await vi.runAllTimersAsync()
     await reveal
@@ -90,7 +96,7 @@ describe('first-run window reveal', () => {
     expect(glow.destroy).toHaveBeenCalledOnce()
   })
 
-  it('starts setup during the soundtrack tail and keeps the glow until the audio ends', async () => {
+  it('cues the logo rush on the final note and keeps playback alive through the handoff', async () => {
     const window = new TestWindow()
     const glow = new TestWindow()
     glow.webContents.executeJavaScript.mockResolvedValue(7730)
@@ -99,20 +105,24 @@ describe('first-run window reveal', () => {
 
     const reveal = revealOnboarding(window as unknown as BrowserWindow, true, claimIntro)
     await vi.advanceTimersByTimeAsync(300)
-    expect(glow.webContents.executeJavaScript).toHaveBeenCalledWith('startSplash(0.375, 0.375, 350)')
+    expect(glow.webContents.executeJavaScript).toHaveBeenCalledWith('startSplash(0.4, 0.4, 3000, true)')
     expect(claimIntro).toHaveBeenCalledOnce()
     expect(glow.setOpacity).not.toHaveBeenCalled()
 
-    await vi.advanceTimersByTimeAsync(6900)
-    expect(glow.destroy).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(2099)
+    expect(glow.webContents.executeJavaScript).toHaveBeenCalledOnce()
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(glow.webContents.executeJavaScript).toHaveBeenLastCalledWith('rushLogo()')
     expect(mocks.showWindow).not.toHaveBeenCalled()
 
-    await vi.advanceTimersByTimeAsync(520)
+    await vi.advanceTimersByTimeAsync(1880)
     expect(mocks.showWindow).toHaveBeenCalledWith(window)
+    expect(window.setOpacity).toHaveBeenLastCalledWith(1)
+    expect(glow.setOpacity).toHaveBeenLastCalledWith(0)
     expect(glow.destroy).not.toHaveBeenCalled()
 
-    await vi.advanceTimersByTimeAsync(20)
-    expect(glow.setOpacity).toHaveBeenLastCalledWith(0)
+    await vi.advanceTimersByTimeAsync(3450)
     expect(glow.destroy).toHaveBeenCalledOnce()
     await vi.runAllTimersAsync()
     await reveal

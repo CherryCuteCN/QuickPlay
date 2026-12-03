@@ -5,11 +5,14 @@ import { rendererUrl } from '../host/url.js'
 import { setRegularWindowOpen } from '../windows/activation.js'
 import { showWindow } from '../windows/registry.js'
 
-const INTRO_LEAD = 350
-const SPLASH_MIN = 1250
-const GLOW_OUT = 560
-const WINDOW_HANDOFF = 180
-const WINDOW_IN = 460
+const GLOW_LEAD = 3000
+// The final note of the bundled intro starts to decay at about 2.4 seconds.
+const INTRO_TAIL_START = 2400
+const SILENT_LOGO_HOLD = 1450
+const LOGO_RUSH_IN = 480
+const LOGO_OVER_WINDOW = 620
+const GLOW_OUT = 760
+const WINDOW_IN = 1150
 
 export function centeredBounds({ bounds, workArea }: Display, width: number, height: number): Electron.Rectangle {
   const centerX = bounds.x + bounds.width / 2
@@ -59,8 +62,7 @@ export async function revealOnboarding(window: BrowserWindow, animated: boolean,
       return
   }
 
-  const display = screen.getDisplayMatching(window.getBounds())
-  const bounds = centeredBounds(display, display.bounds.width * 0.88, display.bounds.height * 0.88)
+  const { bounds } = screen.getDisplayMatching(window.getBounds())
   const glow = new BrowserWindow({
     ...bounds,
     show: false,
@@ -107,7 +109,7 @@ export async function revealOnboarding(window: BrowserWindow, animated: boolean,
       y = (bounds.y + bounds.height / 2 - content.y) / content.height
     }
     const audioMs: number = await glow.webContents.executeJavaScript(
-      showGlow ? `startSplash(${x}, ${y}, ${onIntroPlayed ? INTRO_LEAD : 0})` : 'playIntro()',
+      showGlow ? `startSplash(${x}, ${y}, ${GLOW_LEAD}, ${Boolean(onIntroPlayed)})` : 'playIntro()',
     )
     if (audioMs > 0)
       onIntroPlayed?.()
@@ -118,14 +120,22 @@ export async function revealOnboarding(window: BrowserWindow, animated: boolean,
       return
     }
 
-    await delay(Math.max(SPLASH_MIN, audioMs - GLOW_OUT))
+    const soundtrack = audioMs > 0 ? delay(audioMs) : Promise.resolve()
+    await delay(audioMs > INTRO_TAIL_START ? INTRO_TAIL_START : SILENT_LOGO_HOLD)
     if (window.isDestroyed())
       return
 
-    // Keep the glow alive through the soundtrack tail while setup fades in beneath it.
+    await glow.webContents.executeJavaScript('rushLogo()')
+    await delay(LOGO_RUSH_IN)
+    if (window.isDestroyed())
+      return
+
+    // The splash stays over the center of the window as the window fades in.
+    // Keep its renderer alive for any soundtrack tail after the visual handoff.
     await Promise.all([
-      fade(glow, 1, 0, GLOW_OUT).then(destroyGlow),
-      delay(WINDOW_HANDOFF).then(() => fadeInOnboarding(window)),
+      fadeInOnboarding(window),
+      delay(LOGO_OVER_WINDOW).then(() => fade(glow, 1, 0, GLOW_OUT)),
+      soundtrack,
     ])
   }
   finally {

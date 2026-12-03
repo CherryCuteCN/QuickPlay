@@ -4,6 +4,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QuickPlay</title>
 <style>
+  :root {
+    --splash-x: 50%;
+    --splash-y: 50%;
+    --splash-center: var(--splash-x) var(--splash-y);
+  }
+
   html, body {
     width: 100%;
     height: 100%;
@@ -12,112 +18,186 @@
     background: transparent;
   }
 
-  .splash::before {
-    content: "";
+  .glow {
     position: absolute;
     inset: 0;
     opacity: 0;
+    mask-image: radial-gradient(
+      ellipse closest-side at var(--splash-center),
+      #000 32%, rgb(0 0 0 / 65%) 63%, rgb(0 0 0 / 14%) 88%, transparent 100%
+    );
     background: radial-gradient(
-      ellipse 49% 48% at center,
-      rgb(255 244 224 / 76%) 0%,
-      rgb(255 223 181 / 48%) 28%,
-      rgb(199 216 255 / 28%) 55%,
-      rgb(168 195 255 / 8%) 80%,
-      transparent 100%
+      ellipse 50% 50% at var(--splash-center),
+      rgb(222 238 255 / 52%) 6%, rgb(172 209 248 / 37%) 38%,
+      rgb(153 178 236 / 24%) 61%, rgb(177 174 230 / 8%) 82%, transparent 100%
+    );
+  }
+
+  .glow::before,
+  .glow::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform-origin: var(--splash-center);
+  }
+
+  .glow::before {
+    background: radial-gradient(
+      ellipse 36% 36% at var(--splash-center),
+      rgb(228 244 255 / 72%) 8%, rgb(197 231 252 / 52%) 42%,
+      rgb(179 219 251 / 19%) 73%, transparent 100%
+    );
+  }
+
+  .glow::after {
+    background: radial-gradient(
+      ellipse 27% 29% at var(--splash-center),
+      rgb(255 253 247 / 96%) 4%, rgb(255 246 229 / 78%) 30%,
+      rgb(255 231 205 / 39%) 58%, rgb(255 237 220 / 11%) 82%, transparent 100%
     );
   }
 
   .splash {
     position: absolute;
-    top: var(--splash-y, 50%);
-    left: var(--splash-x, 50%);
+    top: var(--splash-y);
+    left: var(--splash-x);
     display: grid;
-    width: 100%;
-    height: 100%;
+    width: min(400px, 72vw);
     place-items: center;
     translate: -50% -50%;
   }
 
   img {
-    position: relative;
     display: block;
-    width: min(400px, 72vw);
+    grid-area: 1 / 1;
+    width: 100%;
     height: auto;
     opacity: 0;
-    filter: drop-shadow(0 0 24px rgb(94 56 32 / 24%));
   }
 
-  html[data-playing] .splash::before { opacity: 0.84; }
-  html[data-playing] img { opacity: 1; }
+  html[data-glow] .glow { opacity: 1; }
+  html[data-logo] .logo { opacity: 1; }
 
   @media (prefers-reduced-motion: no-preference) {
-    html[data-playing] .splash::before {
-      animation: glow-bloom 900ms cubic-bezier(0.22, 1, 0.36, 1) var(--splash-lead) both;
+    html[data-glow] .glow {
+      animation: glow-bloom 3000ms ease-out both;
     }
 
-    html[data-playing] img {
-      animation: logo-arrive 640ms cubic-bezier(0.22, 1, 0.36, 1) var(--splash-lead) both;
+    html[data-glow] .glow::before {
+      animation: glow-spread 5s ease-in-out infinite alternate;
+    }
+
+    html[data-glow] .glow::after {
+      animation: glow-breathe 4s ease-in-out infinite alternate;
+    }
+
+    html[data-logo] .logo {
+      animation: logo-arrive 1400ms cubic-bezier(0.33, 0, 0.24, 1) both;
+    }
+
+    html[data-rush] .logo {
+      animation: logo-rush 440ms both;
+    }
+
+    html[data-rush] .logo-echo {
+      animation: logo-echo 420ms ease-out both;
     }
   }
 
   @keyframes glow-bloom {
-    from { opacity: 0; transform: scale(0.85); }
-    to { opacity: 0.84; transform: scale(1); }
+    from { opacity: 0; }
+    42% { opacity: 0.7; }
+    to { opacity: 1; }
+  }
+
+  @keyframes glow-spread {
+    from { opacity: 0.64; transform: scale(0.78); }
+    to { opacity: 0.96; transform: scale(1.14); }
+  }
+
+  @keyframes glow-breathe {
+    from { opacity: 0.72; transform: scale(0.76); }
+    70% { opacity: 1; transform: scale(1.05); }
+    to { opacity: 0.88; transform: scale(0.99); }
   }
 
   @keyframes logo-arrive {
-    from { opacity: 0; transform: translateY(5px) scale(0.97); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
+    from { opacity: 0; transform: translateY(14px) scale(0.79); filter: blur(9px); }
+    to { opacity: 0.67; transform: translateY(7px) scale(0.89); filter: blur(2px); }
+  }
+
+  @keyframes logo-rush {
+    0% {
+      opacity: 0.67;
+      transform: translateY(7px) scale(0.89);
+      filter: blur(2px);
+      animation-timing-function: cubic-bezier(0.55, 0, 0.63, 1);
+    }
+    46% { opacity: 0.9; transform: translateY(-1px) scale(1.035); filter: blur(4px); animation-timing-function: ease-out; }
+    to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  }
+
+  @keyframes logo-echo {
+    from { opacity: 0; transform: translateY(13px) scale(0.87); filter: blur(7px); }
+    34% { opacity: 0.46; }
+    to { opacity: 0; transform: translateY(-3px) scale(1.2); filter: blur(19px); }
   }
 </style>
 <body>
+  <div class="glow" aria-hidden="true"></div>
   <div class="splash">
-    <img src="/brand/logo.png" width="1830" height="454" alt="QuickPlay">
+    <img class="logo-echo" src="/brand/logo.png" width="1830" height="454" alt="" aria-hidden="true">
+    <img class="logo" src="/brand/logo.png" width="1830" height="454" alt="QuickPlay">
   </div>
   <audio hidden></audio>
   <script>
-    async function playIntro() {
-      const audio = document.querySelector('audio')
-      const controller = new AbortController()
-      let timer
-
-      async function startAudio() {
-        // A complete local download lets the media element play without range requests.
-        const response = await fetch('/brand/audio/intro.mp3', { signal: controller.signal })
-        if (!response.ok)
-          return 0
-        const data = await response.blob()
-        if (controller.signal.aborted)
-          return 0
-        const url = URL.createObjectURL(data)
-        audio.addEventListener('ended', () => URL.revokeObjectURL(url), { once: true })
-        audio.src = url
-        await audio.play()
-        return Number.isFinite(audio.duration) ? Math.max(0, (audio.duration - audio.currentTime) * 1000) : 0
+    async function prepareIntro() {
+      // A complete local download lets the media element play without range requests.
+      try {
+        const response = await fetch('/brand/audio/intro.mp3', { signal: AbortSignal.timeout(2000) })
+        if (response.ok)
+          return await response.blob()
       }
-
-      const remaining = await Promise.race([
-        startAudio().catch(() => 0),
-        new Promise(resolve => { timer = setTimeout(() => resolve(0), 2000) }),
-      ])
-      clearTimeout(timer)
-      if (!remaining) {
-        controller.abort()
-        audio.pause()
-      }
-      return remaining
+      catch {}
     }
 
-    async function startSplash(x, y, lead) {
+    async function playIntro(prepared = prepareIntro()) {
+      const data = await prepared
+      if (!data)
+        return 0
+
+      const audio = document.querySelector('audio')
+      const url = URL.createObjectURL(data)
+      audio.src = url
+      let timer
+      const started = await Promise.race([
+        audio.play().then(() => true, () => false),
+        new Promise(resolve => { timer = setTimeout(() => resolve(false), 1000) }),
+      ])
+      clearTimeout(timer)
+      if (!started || !Number.isFinite(audio.duration)) {
+        audio.pause()
+        URL.revokeObjectURL(url)
+        return 0
+      }
+      audio.addEventListener('ended', () => URL.revokeObjectURL(url), { once: true })
+      return Math.max(0, (audio.duration - audio.currentTime) * 1000)
+    }
+
+    async function startSplash(x, y, glowLead, withAudio) {
       const root = document.documentElement
       root.style.setProperty('--splash-x', `${x * 100}%`)
       root.style.setProperty('--splash-y', `${y * 100}%`)
-
-      const remaining = lead ? await playIntro() : 0
-
-      root.style.setProperty('--splash-lead', `${remaining ? lead : 0}ms`)
-      root.setAttribute('data-playing', '')
+      root.setAttribute('data-glow', '')
+      const prepared = withAudio ? prepareIntro() : undefined
+      await new Promise(resolve => setTimeout(resolve, glowLead))
+      const remaining = prepared ? await playIntro(prepared) : 0
+      root.setAttribute('data-logo', '')
       return remaining
+    }
+
+    function rushLogo() {
+      document.documentElement.setAttribute('data-rush', '')
     }
   </script>
 </body>

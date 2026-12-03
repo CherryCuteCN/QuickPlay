@@ -15,7 +15,6 @@ const qualities: QualityRequest[] = ['auto', ...[...audioQualities].reverse()]
 const platform = ref<'mac' | 'win' | 'other'>()
 const step = ref(0)
 const stage = computed(() => stages[step.value]!)
-const slide = ref(1)
 const revealed = ref(false)
 const ready = ref(false)
 const busy = ref(false)
@@ -26,6 +25,7 @@ const notify = ref(DEFAULT_NOTIFY_SETTINGS.enabled)
 const heading = ref<HTMLElement | null>(null)
 const theme = computed(() => ready.value ? colorMode.preference : DEFAULT_THEME_PREFERENCE)
 let mounted = false
+let switching = false
 
 useHead({
   title: () => t('onboarding.title'),
@@ -34,23 +34,22 @@ useHead({
 
 function changeStep(direction: -1 | 1) {
   const next = step.value + direction
-  if (busy.value || !stages[next])
+  if (busy.value || switching || !stages[next])
     return
   if (stage.value === 'language')
     rememberLocaleChoice(locale.value)
-  slide.value = direction
+  switching = true
   step.value = next
   failed.value = false
 }
 
 function startStepTransition(element: Element) {
-  if (!(element instanceof HTMLElement))
-    return
-  element.style.setProperty('--qp-step-offset', `${slide.value * 14}px`)
-  element.inert = true
+  if (element instanceof HTMLElement)
+    element.inert = true
 }
 
 function finishStepTransition(element: Element) {
+  switching = false
   if (element instanceof HTMLElement)
     element.inert = false
   if (element.contains(heading.value))
@@ -88,7 +87,7 @@ function chooseTheme(value: ThemePreference) {
 }
 
 async function finish() {
-  if (busy.value)
+  if (busy.value || switching)
     return
   busy.value = true
   failed.value = false
@@ -150,25 +149,33 @@ onBeforeUnmount(() => {
 <template>
   <main class="qp-shell qp-onboard text-default antialiased" :data-platform="platform" :data-revealed="revealed || undefined">
     <header class="qp-drag qp-topbar qp-onboard-topbar">
-      <span class="text-[15px] font-semibold text-highlighted">{{ t('onboarding.title') }}</span>
+      <span>{{ t('onboarding.title') }}</span>
     </header>
 
     <div class="qp-onboard-stage">
+      <div class="qp-onboard-progress">
+        <div class="qp-onboard-track" aria-hidden="true">
+          <span v-for="(item, index) in stages" :key="item" :data-state="index === step ? 'current' : index < step ? 'complete' : undefined" />
+        </div>
+        <p>{{ t('onboarding.progress', { current: step + 1, total: stages.length }) }}</p>
+      </div>
       <Transition
         name="qp-onboard-step"
+        mode="out-in"
         @before-enter="startStepTransition"
         @before-leave="startStepTransition"
         @after-enter="finishStepTransition"
       >
         <div :key="stage" class="qp-onboard-step qp-scroll">
           <div class="qp-onboard-panel">
-            <p class="qp-onboard-progress">{{ t('onboarding.progress', { current: step + 1, total: stages.length }) }}</p>
-            <h1 ref="heading" tabindex="-1" class="text-3xl leading-none font-bold text-highlighted">
-              {{ t(`onboarding.steps.${stage}.title`) }}
-            </h1>
-            <p class="qp-onboard-hint">{{ t(`onboarding.steps.${stage}.hint`) }}</p>
+            <div class="qp-onboard-intro">
+              <h1 ref="heading" tabindex="-1" class="text-highlighted">
+                {{ t(`onboarding.steps.${stage}.title`) }}
+              </h1>
+              <p class="qp-onboard-hint">{{ t(`onboarding.steps.${stage}.hint`) }}</p>
+            </div>
 
-            <SettingsSection v-if="stage === 'language'" role="group" :aria-label="t('settings.language.title')">
+            <SettingsSection v-if="stage === 'language'" class="qp-onboard-options" role="group" :aria-label="t('settings.language.title')">
               <button
                 v-for="option in LANGUAGE_OPTIONS"
                 :key="option.code"
@@ -184,7 +191,7 @@ onBeforeUnmount(() => {
               </button>
             </SettingsSection>
 
-            <SettingsSection v-else-if="stage === 'theme'" role="group" :aria-label="t('settings.appearance.colorGroup')">
+            <SettingsSection v-else-if="stage === 'theme'" class="qp-onboard-options" role="group" :aria-label="t('settings.appearance.colorGroup')">
               <button
                 v-for="option in THEME_OPTIONS"
                 :key="option.value"
@@ -199,11 +206,11 @@ onBeforeUnmount(() => {
               </button>
             </SettingsSection>
 
-            <div v-else-if="stage === 'providers'">
+            <div v-else-if="stage === 'providers'" class="qp-onboard-provider">
               <ProviderAccounts inline />
             </div>
 
-            <SettingsSection v-else>
+            <SettingsSection v-else class="qp-onboard-options">
               <label class="qp-onboard-row">
                 <span>{{ t('settings.quality.title') }}</span>
                 <select v-model="quality" :disabled="busy">
