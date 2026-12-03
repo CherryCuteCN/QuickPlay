@@ -5,8 +5,13 @@
 <h1 align="center">QuickPlay</h1>
 
 <p align="center">
-  An open-source desktop music player with a compact playback capsule,<br>
-  dedicated search and library panels, and floating synchronized lyrics.
+  <strong>English</strong>
+  · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
+  QuickPlay is an open-source desktop music player.<br>
+  Skip tracks and adjust the volume from a small window, with synced lyrics in a separate overlay.
 </p>
 
 <p align="center">
