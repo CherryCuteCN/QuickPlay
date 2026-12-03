@@ -61,6 +61,10 @@ Track and audio quality availability depend on the provider's catalog and your a
 | Audio quality | Use the best available quality or choose a preferred tier. The player shows the quality actually being streamed. |
 | Desktop controls | Customize global shortcuts, select a theme, and switch between English and Simplified Chinese. |
 
+## Plugins
+
+Install third-party music providers or extensions built with Vue and other web frameworks from **Settings → Plugins**. See the [QuickPlay plugin guide](docs/guide/plugins.md) for extension surfaces, app permissions, and packaging.
+
 ## Development
 
 Please follow the [Contributor Code of Conduct](CODE_OF_CONDUCT.md) when participating in QuickPlay.

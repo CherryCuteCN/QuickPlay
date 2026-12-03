@@ -19,6 +19,8 @@ asar: true
 asarUnpack:
   - .output/public/**/*
   - electron/dist/preload.cjs
+  - electron/dist/plugin-worker.cjs
+  - electron/dist/plugin-preload.cjs
 npmRebuild: false
 mac:
   artifactName: ${productName}-${version}-mac-${arch}.${ext}

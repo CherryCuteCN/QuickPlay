@@ -196,6 +196,9 @@ importers:
       '@quickplay/player':
         specifier: workspace:*
         version: link:packages/player
+      '@quickplay/plugins':
+        specifier: workspace:*
+        version: link:packages/plugins
       '@quickplay/providers':
         specifier: workspace:*
         version: link:packages/providers
@@ -272,6 +275,18 @@ importers:
       '@quickplay/providers':
         specifier: workspace:*
         version: link:../providers
+
+  packages/plugins:
+    dependencies:
+      '@jitl/quickjs-singlefile-browser-release-sync':
+        specifier: 0.32.0
+        version: 0.32.0
+      '@quickplay/providers':
+        specifier: workspace:*
+        version: link:../providers
+      quickjs-emscripten-core:
+        specifier: 0.32.0
+        version: 0.32.0
 
   packages/providers: {}
 
@@ -1134,6 +1149,12 @@ packages:
   '@jellybrick/mpris-service@2.2.4':
     resolution: {integrity: sha512-53WDL11p+WAgNZz9u5Y36LxM/WtZQtm/un9phiwotp5CQrUfTjmWBNwqjOwpUmWrH29c3oV4cMpQjhzvkXTevA==}
     engines: {node: '>=12.20.0'}
+
+  '@jitl/quickjs-ffi-types@0.32.0':
+    resolution: {integrity: sha512-v9T+GQpmk43VDJ7d72sf0Nexhk+ArvtUihW27dy7lqAl0zBObFKtSBBIm5RBjwIhE8VwsPPm9PNuvPvNqLWUEg==}
+
+  '@jitl/quickjs-singlefile-browser-release-sync@0.32.0':
+    resolution: {integrity: sha512-Hfdl7rh8dzxNWFRiYAYNbhn0RMF1/tO6SMH2mUW0aTibqwaAtqPRbi4WkwaIDlhNz8Z4dksJi1Zjl1R54Jsc/Q==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -5333,6 +5354,9 @@ packages:
     resolution: {integrity: sha512-WuyALRjWPDGtt/wzJiadO5AXY+8hZ80hVpe6MyivgraREW751X3SbhRvG3eLKOYN+8VEvqLcf3wdnt44Z4S4SA==}
     engines: {node: '>=10'}
 
+  quickjs-emscripten-core@0.32.0:
+    resolution: {integrity: sha512-QFnPfjFey8EqknSrSxe1hZrf1/8z7/6s1QzGOmKo6++02r7QRRX7ZoyNaZh7JuVjWsVW87KnQrbZqnHkOAzUyg==}
+
   radix3@1.1.2:
     resolution: {integrity: sha512-b484I/7b8rDEdSDKckSSBA8knMpcdsXudlE/LNL639wFoHKwLbEkQFZHWEYwDC0wa0FKUcCY+GAF73Z7wxNVFA==}
 
@@ -7276,6 +7300,12 @@ snapshots:
     dependencies:
       '@jellybrick/dbus-next': 0.11.4
       fast-equals: 6.4.1
+
+  '@jitl/quickjs-ffi-types@0.32.0': {}
+
+  '@jitl/quickjs-singlefile-browser-release-sync@0.32.0':
+    dependencies:
+      '@jitl/quickjs-ffi-types': 0.32.0
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
@@ -12179,6 +12209,10 @@ snapshots:
   queue-microtask@1.2.3: {}
 
   quick-lru@5.1.1: {}
+
+  quickjs-emscripten-core@0.32.0:
+    dependencies:
+      '@jitl/quickjs-ffi-types': 0.32.0
 
   radix3@1.1.2: {}
 

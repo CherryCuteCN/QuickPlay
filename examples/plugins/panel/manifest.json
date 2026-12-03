@@ -1,0 +1,12 @@
+{
+  "apiVersion": 2,
+  "id": "plugin-example-controls",
+  "name": "Example Controls",
+  "version": "1.0.0",
+  "capabilities": {
+    "extension": {
+      "surfaces": ["settings.plugins", "settings.appearance"],
+      "permissions": ["appearance.theme", "playback.control"]
+    }
+  }
+}

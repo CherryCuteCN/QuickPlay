@@ -1,0 +1,16 @@
+{
+  "name": "@quickplay/plugins",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./host": "./src/host.ts"
+  },
+  "types": "./src/index.ts",
+  "dependencies": {
+    "@jitl/quickjs-singlefile-browser-release-sync": "0.32.0",
+    "@quickplay/providers": "workspace:*",
+    "quickjs-emscripten-core": "0.32.0"
+  }
+}

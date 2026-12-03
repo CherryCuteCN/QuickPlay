@@ -302,7 +302,7 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
       // it must never hold up playback.
       if (ok) {
         await Promise.all([
-          refreshTiers(next.id),
+          refreshTiers(next.id, next.provider),
           refreshHighlight(next.provider, next.id),
         ])
       }
@@ -349,7 +349,7 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
     failure.value = false
     highlight.value = null
     void refreshHighlight(track.provider, track.id)
-    void refreshTiers(track.id)
+    void refreshTiers(track.id, track.provider)
     // The host replays `PLAYER_TRACK` on a reload or a re-show; without this it
     // would still answer with the song that was picked, and the capsule would
     // restart from the top of the queue.

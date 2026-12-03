@@ -24,6 +24,7 @@ export const settingsNav = [
   { labelKey: 'settings.nav.shortcuts', icon: 'i-lucide-keyboard', to: '/settings/shortcuts' },
   { labelKey: 'settings.nav.language', icon: 'i-lucide-languages', to: '/settings/language' },
   { labelKey: 'settings.nav.providers', icon: 'i-lucide-blocks', to: '/settings/providers' },
+  { labelKey: 'settings.nav.plugins', icon: 'i-lucide-puzzle', to: '/settings/plugins' },
   { labelKey: 'settings.nav.about', icon: 'i-lucide-info', to: '/settings/about' },
 ] as const
 

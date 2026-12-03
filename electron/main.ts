@@ -13,6 +13,7 @@ import { installNotifyModule } from './modules/notify/index.js'
 import { installLyrics } from './modules/windows/lyrics.js'
 import { installLibraryModule } from './modules/library/index.js'
 import { installPlayer } from './modules/windows/player.js'
+import { installPlugins } from './modules/plugins/main.js'
 import { installProviders } from './modules/providers/index.js'
 import { registerSearchIpc } from './modules/search/main.js'
 import { enableShortcuts, installShortcuts } from './modules/shortcuts/main.js'
@@ -115,6 +116,7 @@ function boot(): void {
     restoreChrome()
     installWindows()
     installHost()
+    installPlugins()
     installProviders()
     installNotifyModule()
     installShortcuts()

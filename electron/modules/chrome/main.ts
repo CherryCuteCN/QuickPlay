@@ -78,6 +78,10 @@ export function applyThemePreference(preference: ThemePreference): void {
     return
   nativeTheme.themeSource = preference
   writeThemePreference(preference)
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed() && !win.webContents.isDestroyed())
+      win.webContents.send(WINDOW_CHROME_CHANGED, preference)
+  }
 }
 
 export function titleBarOverlay(dark: boolean): Electron.TitleBarOverlay {
@@ -141,12 +145,5 @@ export function installChrome(glassWindows: () => GlassWindows): void {
       syncGlass(search)
     if (library)
       syncGlass(library)
-
-    // Theme changes can originate outside any window (tray menu). Every open
-    // renderer must hear about it or its color mode goes stale until reload.
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (!win.isDestroyed() && !win.webContents.isDestroyed())
-        win.webContents.send(WINDOW_CHROME_CHANGED, nativeTheme.themeSource)
-    }
   })
 }

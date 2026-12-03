@@ -22,6 +22,14 @@ export function preloadPath(): string {
   return unpackPath(join(moduleDir, 'preload.cjs'))
 }
 
+export function pluginPreloadPath(): string {
+  return unpackPath(join(moduleDir, 'plugin-preload.cjs'))
+}
+
+export function pluginWorkerPath(): string {
+  return unpackPath(join(moduleDir, 'plugin-worker.cjs'))
+}
+
 const PUBLIC_CACHE_LIMIT = 512
 const publicFileCache = new Map<string, string>()
 let packagedPublicRoot: string | undefined

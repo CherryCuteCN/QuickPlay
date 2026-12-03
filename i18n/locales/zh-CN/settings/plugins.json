@@ -1,0 +1,39 @@
+{
+  "settings": {
+    "plugins": {
+      "title": "插件",
+      "install": "安装插件",
+      "installHint": "选择 .quickplay-plugin.json 文件。新安装的插件默认停用。",
+      "empty": "尚未安装插件。",
+      "enabled": "已启用",
+      "disabled": "已停用",
+      "enabledLabel": "启用 {name}",
+      "remove": "卸载",
+      "cancel": "取消",
+      "confirmRemove": "卸载 {name}？",
+      "music": "可向此提供商发送搜索关键词和歌曲 ID。",
+      "musicWithLyrics": "可向此提供商发送搜索关键词和歌曲 ID，并请求歌词。",
+      "errors": {
+        "invalid": "此文件不符合 QuickPlay 插件格式。",
+        "duplicate": "已安装具有相同 ID 的插件。",
+        "limit": "已达插件数量上限。",
+        "storage": "QuickPlay 无法访问插件存储。"
+      },
+      "panels": "插件面板",
+      "openPanel": "打开面板",
+      "closePanel": "关闭面板",
+      "panelError": "插件未能完成此操作。",
+      "panelLocations": "可扩展的页面：{pages}",
+      "panelPermissions": "启用时授予的应用权限：{permissions}",
+      "surfaces": {
+        "plugins": "插件",
+        "appearance": "外观"
+      },
+      "permissions": {
+        "appearance": "更改主题",
+        "playback": "控制播放"
+      },
+      "publicNetwork": "可向公开 HTTPS 服务发起请求。"
+    }
+  }
+}

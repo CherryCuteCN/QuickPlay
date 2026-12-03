@@ -20,6 +20,7 @@ const localeFiles = [
   'settings/quality.json',
   'settings/shortcuts.json',
   'settings/providers.json',
+  'settings/plugins.json',
   'settings/about.json',
   'settings/notice.json',
 ]

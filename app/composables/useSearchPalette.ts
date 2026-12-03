@@ -13,7 +13,7 @@
  *   new keyword means the old rows are simply not the answer any more.
  */
 
-import type { SearchHit, SearchKind } from '#shared/search'
+import type { SearchHit, SearchKind, SearchProvider } from '#shared/search'
 import { searchKindTabs } from '~/utils/search-icons'
 
 export type SearchStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error'
@@ -36,6 +36,7 @@ const PAGE_STEP = 7
 export function useSearchPalette(options: SearchPaletteOptions) {
   const query = ref('')
   const kind = ref<SearchKind>('song')
+  const provider = ref<SearchProvider>('qqmusic')
   const hits = ref<SearchHit[]>([])
   const status = ref<SearchStatus>('idle')
   const active = ref(0)
@@ -124,6 +125,7 @@ export function useSearchPalette(options: SearchPaletteOptions) {
         return
       paging.value = true
     }
+    const source = provider.value
     const token = mode === 'replace' ? ++ticket : ticket
     if (mode === 'replace') {
       paging.value = false
@@ -146,8 +148,8 @@ export function useSearchPalette(options: SearchPaletteOptions) {
         pending.value = false
     }
     try {
-      const result = await api.query({ keyword: nextKeyword, kind: nextKind, page })
-      if (token !== ticket || keyword.value !== nextKeyword || kind.value !== nextKind) {
+      const result = await api.query({ keyword: nextKeyword, kind: nextKind, page, provider: source })
+      if (token !== ticket || keyword.value !== nextKeyword || kind.value !== nextKind || provider.value !== source) {
         finish()
         return
       }
@@ -204,7 +206,16 @@ export function useSearchPalette(options: SearchPaletteOptions) {
   }
 
   function selectKind(next: SearchKind): void {
-    kind.value = next
+    if (provider.value === 'qqmusic')
+      kind.value = next
+  }
+
+  function selectProvider(next: SearchProvider): void {
+    if (next === provider.value)
+      return
+    clearAnswer()
+    kind.value = 'song'
+    provider.value = next
   }
 
   function stepKind(backward: boolean): void {
@@ -212,7 +223,7 @@ export function useSearchPalette(options: SearchPaletteOptions) {
     const step = backward ? -1 : 1
     const next = KIND_ORDER[(index + step + KIND_ORDER.length) % KIND_ORDER.length]
     if (next)
-      kind.value = next
+      selectKind(next)
   }
 
   function setComposing(value: boolean): void {
@@ -284,7 +295,7 @@ export function useSearchPalette(options: SearchPaletteOptions) {
 
   watch(query, value => schedule(value))
 
-  watch(kind, (next) => {
+  watch([kind, provider], ([next]) => {
     if (!import.meta.client || composing.value)
       return
     const value = keyword.value
@@ -307,6 +318,7 @@ export function useSearchPalette(options: SearchPaletteOptions) {
   return {
     query,
     kind,
+    provider,
     hits,
     status,
     active,
@@ -324,6 +336,7 @@ export function useSearchPalette(options: SearchPaletteOptions) {
     accept,
     loadMore,
     selectKind,
+    selectProvider,
     setComposing,
     reset,
     onKey,

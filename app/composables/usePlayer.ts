@@ -137,9 +137,10 @@ function systemMediaBridge(): SystemMediaBridge | undefined {
  * ceiling" means for this track.
  */
 async function resolveStream(track: PlayerTrack, quality: QualityRequest): Promise<ResolvedStream | null> {
+  const bridge = window.quickplay
   if (track.provider !== 'qqmusic')
-    return null
-  const playback = await window.quickplay?.providers.qqmusic.play(track.id, quality)
+    return await bridge?.resolvePluginStream?.(track.provider, track.id) ?? null
+  const playback = await bridge?.providers.qqmusic.play(track.id, quality)
   if (!playback)
     return null
   return {
@@ -234,9 +235,9 @@ export async function playTrackPayload(request: PlayPayload): Promise<boolean> {
   const bridge = window.quickplay
   if (!bridge)
     return false
-  if (request.provider !== 'qqmusic')
-    return false
-  const playback = await bridge.providers.qqmusic.play(request.id, qualityPreference.get())
+  const playback = request.provider === 'qqmusic'
+    ? await bridge.providers.qqmusic.play(request.id, qualityPreference.get())
+    : await bridge.resolvePluginStream?.(request.provider, request.id)
   if (!playback)
     return false
   const track: PlayerTrack = {
@@ -247,7 +248,7 @@ export async function playTrackPayload(request: PlayPayload): Promise<boolean> {
     album: request.album,
     duration: request.duration,
     url: playback.url,
-    artwork: artworkUrl(request.artwork ?? playback.artwork),
+    artwork: artworkUrl(request.artwork ?? ('artwork' in playback ? playback.artwork : null)),
   }
   const instance = engine()
   // A pick that named the list it came from becomes the queue, so "loop the
@@ -363,10 +364,11 @@ export function usePlayer() {
   const request = computed<QualityRequest>(() => state.value.quality?.requested ?? qualityPreference.get())
   let tierTicket = 0
 
-  async function refreshTiers(songId: string | null): Promise<void> {
+  async function refreshTiers(songId: string | null, provider = 'qqmusic'): Promise<void> {
     const ticket = ++tierTicket
-    if (!songId) {
+    if (!songId || provider !== 'qqmusic') {
       tiers.value = []
+      accountMembership.value = 'free'
       return
     }
     // The engine already has a menu once it has resolved; it is authoritative

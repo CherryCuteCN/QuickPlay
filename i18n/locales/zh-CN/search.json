@@ -1,5 +1,6 @@
 {
   "search": {
+    "source": "搜索提供商",
     "title": "搜索",
     "label": "搜索",
     "placeholder": "搜索歌曲、歌手或歌单",

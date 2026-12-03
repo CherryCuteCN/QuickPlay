@@ -1,6 +1,7 @@
 // Shared by the search palette and the Electron main process.
 // No DOM, Node, or Electron imports: both typechecks have to accept this file.
 
+import type { PluginId } from '@quickplay/plugins'
 import type { Membership } from './membership'
 import type { MusicRequest, MusicResult, ProviderId } from '@quickplay/providers'
 
@@ -8,7 +9,7 @@ export const searchKinds = ['song', 'artist', 'playlist'] as const
 
 export type SearchKind = (typeof searchKinds)[number]
 
-export type SearchProvider = ProviderId
+export type SearchProvider = ProviderId | PluginId
 
 export interface CatalogTarget {
   kind: 'artist' | 'album'
@@ -26,6 +27,7 @@ export type CatalogLookup = <R extends CatalogRequest>(provider: ProviderId, req
 
 export interface SearchRequest {
   keyword: string
+  provider?: SearchProvider
   kind: SearchKind
   /** 1-based page. Each page is one batch. */
   page: number
@@ -51,6 +53,9 @@ export interface SearchHit {
   membership: Membership | null
   cover: string | null
   provider: SearchProvider
+  providerName?: string
+  songArtist?: string
+  songAlbum?: string
 }
 
 export interface SearchPage {

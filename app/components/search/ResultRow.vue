@@ -83,7 +83,7 @@ const src = computed(() => coverSrc(props.hit.cover, attempt.value))
             <span v-if="hit.provider === 'qqmusic'" class="qp-search-mark" aria-hidden="true">
               <QQIcon />
             </span>
-            <span>{{ t(`search.providers.${hit.provider}`) }}</span>
+            <span>{{ hit.providerName ?? t(`search.providers.${hit.provider}`) }}</span>
           </span>
         </span>
       </span>

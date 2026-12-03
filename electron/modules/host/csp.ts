@@ -1,11 +1,11 @@
 import { session } from 'electron'
+import { PLUGIN_AUDIO_HOST } from '../plugins/contract.js'
 import { devServerUrl } from './url.js'
 
 // The static Nuxt output inlines its hydration payload, the color-mode script
 // and a style tag, so inline script/style have to stay allowed. Remote hosts are
 // limited to the ones artwork, playback, and stream fetching genuinely need.
-// Everything else stays on the app scheme: no remote scripts, no plugins, no
-// framing.
+// Framework extensions use a separate Electron session.
 // `unsafe-eval` is deliberately absent — nothing in `.output/public` uses it, and
 // allowing it would re-trigger Electron's insecure-CSP warning.
 //
@@ -23,6 +23,7 @@ const QQ_MEDIA = [
 ]
 
 const MEDIA_ORIGINS = QQ_MEDIA.join(' ')
+const PLUGIN_MEDIA_ORIGIN = `app://${PLUGIN_AUDIO_HOST}`
 
 export const CONTENT_SECURITY_POLICY = [
   'default-src \'self\'',
@@ -33,7 +34,7 @@ export const CONTENT_SECURITY_POLICY = [
   // `blob:` is not needed for progressive playback — a Media Source handle would
   // be the only thing that creates a blob url. It stays here so an embedded
   // media element in a future feature does not need a policy change.
-  `media-src 'self' blob: ${MEDIA_ORIGINS}`,
+  `media-src 'self' blob: ${MEDIA_ORIGINS} ${PLUGIN_MEDIA_ORIGIN}`,
   // `connect-src` covers the media hosts for the same reason: a `<audio src>`
   // download is not a script fetch, but keeping the origins listed means a
   // future MSE/DASH path needs no CSP change.
@@ -57,7 +58,7 @@ function devContentSecurityPolicy(): string {
     `style-src 'self' 'unsafe-inline' ${local.join(' ')}`,
     'font-src \'self\' data:',
     `img-src 'self' data: blob: ${ARTWORK_ORIGINS.join(' ')} ${local.join(' ')}`,
-    `media-src 'self' blob: ${MEDIA_ORIGINS}`,
+    `media-src 'self' blob: ${MEDIA_ORIGINS} ${PLUGIN_MEDIA_ORIGIN}`,
     `connect-src 'self' ${MEDIA_ORIGINS} ${local.join(' ')} ${sockets.join(' ')}`,
     'object-src \'none\'',
     'base-uri \'self\'',

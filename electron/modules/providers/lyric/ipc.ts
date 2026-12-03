@@ -7,7 +7,10 @@
  * overlay from needing to know that QQ Music exists.
  */
 
+import { isPluginId } from '@quickplay/plugins'
+import { pluginLyrics } from '@quickplay/plugins/host'
 import { handleDesktopRequest } from '../../host/ipc.js'
+import { pluginStore } from '../../plugins/main.js'
 import { LYRIC_SHEET } from './contract.js'
 import { resolveLyricSheet } from './registry.js'
 
@@ -23,9 +26,13 @@ export function installLyricIpc(): void {
   installed = true
 
   handleDesktopRequest(LYRIC_SHEET, async (_event, rawProvider: unknown, rawSongId: unknown) => {
-    if (typeof rawProvider !== 'string' || !PROVIDER_ID.test(rawProvider))
-      return null
     if (typeof rawSongId !== 'string' || !SONG_ID.test(rawSongId))
+      return null
+    if (isPluginId(rawProvider)) {
+      const active = pluginStore().activeMusic(rawProvider)
+      return active ? pluginLyrics(active, rawSongId) : null
+    }
+    if (typeof rawProvider !== 'string' || !PROVIDER_ID.test(rawProvider))
       return null
     return resolveLyricSheet(rawProvider, rawSongId)
   })

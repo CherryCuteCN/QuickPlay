@@ -1,5 +1,6 @@
 {
   "search": {
+    "source": "Search provider",
     "title": "Search",
     "label": "Search",
     "placeholder": "Search songs, artists, or playlists",

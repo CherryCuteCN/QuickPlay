@@ -1,0 +1,7 @@
+export { pluginAudioResponse } from './audio.js'
+export { parseManifest, type ExtensionPluginManifest, type FramePluginManifest, type MusicPluginManifest, type PluginManifest } from './manifest.js'
+export { pluginLyrics, searchPlugin } from './provider.js'
+export { PluginStore, type ActivePlugin } from './store.js'
+export { runExtension } from './extension-host.js'
+export { parseEffect } from './extension-output.js'
+export { servePublicFetch } from './public-fetch.js'

@@ -9,17 +9,20 @@
  */
 
 import type { AlbumRef } from '@quickplay/providers'
+import type { PluginProviderSource } from '@quickplay/plugins'
 import type { CatalogTarget, SearchHit } from '#shared/search'
 import { readLocaleChoice } from '~/utils/i18n'
 
 definePageMeta({ layout: 'search' })
 
-const { locale, setLocale } = useI18n()
+const { t, locale, setLocale } = useI18n()
 const artist = shallowRef<CatalogTarget | null>(null)
 const album = shallowRef<CatalogTarget | null>(null)
 const artistDetail = ref<{ focus: () => void } | null>(null)
 
 function openArtist(hit: SearchHit): void {
+  if (hit.provider !== 'qqmusic')
+    return
   artist.value = { kind: 'artist', provider: hit.provider, id: hit.id, name: hit.title, cover: hit.cover }
 }
 
@@ -92,12 +95,16 @@ function openPlayer(hit: SearchHit): void {
 
 /** The catalog's "artists · album" subtitle, split into the two halves it joins. */
 function hitArtist(hit: SearchHit): string {
+  if (hit.songArtist !== undefined)
+    return hit.songArtist
   const [artists] = (hit.subtitle ?? '').split(' · ')
   return artists ?? ''
 }
 
 /** The album half of the subtitle; empty when the catalog reported only artists. */
 function hitAlbum(hit: SearchHit): string {
+  if (hit.songAlbum !== undefined)
+    return hit.songAlbum
   const [, ...album] = (hit.subtitle ?? '').split(' · ')
   return album.join(' · ')
 }
@@ -105,6 +112,7 @@ function hitAlbum(hit: SearchHit): string {
 const {
   query,
   kind,
+  provider,
   hits,
   status,
   active,
@@ -119,6 +127,7 @@ const {
   accept,
   loadMore,
   selectKind,
+  selectProvider,
   setComposing,
   reset,
   onKey: onPaletteKey,
@@ -128,7 +137,25 @@ const {
   openArtist,
 })
 
+const sources = ref<PluginProviderSource[]>([])
+
+async function refreshSources(): Promise<void> {
+  sources.value = await window.quickplay?.pluginSources?.().catch(() => []) ?? []
+  if (!sources.value.some(source => source.id === provider.value))
+    selectProvider('qqmusic')
+}
+
+function changeSource(event: Event): void {
+  const id = (event.target as HTMLSelectElement).value
+  selectProvider(sources.value.find(source => source.id === id)?.id ?? 'qqmusic')
+  focusField()
+}
+
 function onKey(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' && event.target instanceof HTMLSelectElement)
+    return
+  if (event.key === 'Tab' && !artist.value && open.value && sources.value.length)
+    return
   if (!artist.value) {
     onPaletteKey(event)
     return
@@ -187,6 +214,7 @@ function clearQuery(): void {
 const offShown = import.meta.client
   ? window.quickplay?.search.onShown(() => {
       void applyLocale()
+      void refreshSources()
       reveal()
     })
   : undefined
@@ -203,6 +231,7 @@ onScopeDispose(() => {
 
 onMounted(() => {
   window.addEventListener('keydown', onKey, true)
+  void refreshSources()
   if (wantsFocus)
     focusField(true)
 })
@@ -225,7 +254,18 @@ onMounted(() => {
       />
 
       <SearchPanel :open="open">
-        <SearchKindRail :kind="kind" :badge="badgeText" @select="selectKind" />
+        <div v-if="sources.length" class="px-4 pt-2">
+          <select
+            :value="provider"
+            :aria-label="t('search.source')"
+            class="w-full rounded-md border border-default bg-default px-2 py-1 text-sm"
+            @change="changeSource"
+          >
+            <option value="qqmusic">{{ t('search.providers.qqmusic') }}</option>
+            <option v-for="source in sources" :key="source.id" :value="source.id">{{ source.name }}</option>
+          </select>
+        </div>
+        <SearchKindRail v-if="provider === 'qqmusic'" :kind="kind" :badge="badgeText" @select="selectKind" />
         <SearchResults
           :hits="hits"
           :status="status"

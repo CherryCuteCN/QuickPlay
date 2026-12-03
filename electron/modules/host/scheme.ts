@@ -1,4 +1,6 @@
 import { net, protocol } from 'electron'
+import { PLUGIN_AUDIO_HOST } from '../plugins/contract.js'
+import { servePluginAudio } from '../plugins/audio.js'
 import { pathToFileURL } from 'node:url'
 import { CONTENT_SECURITY_POLICY } from './csp.js'
 import { resolvePublicFile } from './paths.js'
@@ -36,6 +38,8 @@ export function registerAppProtocol(): void {
       return new Response('Bad request', { status: 400 })
     }
 
+    if (url.host === PLUGIN_AUDIO_HOST && !url.username && !url.password)
+      return servePluginAudio(request, url)
     if (url.host !== APP_HOST || url.username || url.password)
       return new Response('Forbidden', { status: 403 })
 

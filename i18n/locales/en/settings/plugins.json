@@ -1,0 +1,39 @@
+{
+  "settings": {
+    "plugins": {
+      "title": "Plugins",
+      "install": "Install plugin",
+      "installHint": "Choose a .quickplay-plugin.json file. Installed plugins start disabled.",
+      "empty": "No plugins installed.",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "enabledLabel": "Enable {name}",
+      "remove": "Uninstall",
+      "cancel": "Cancel",
+      "confirmRemove": "Uninstall {name}?",
+      "music": "Can send search terms and song IDs to this provider.",
+      "musicWithLyrics": "Can send search terms and song IDs to this provider for playback and lyrics.",
+      "errors": {
+        "invalid": "This file does not match the QuickPlay plugin format.",
+        "duplicate": "A plugin with this ID is already installed.",
+        "limit": "The plugin limit has been reached.",
+        "storage": "QuickPlay could not access plugin storage."
+      },
+      "panels": "Plugin panels",
+      "openPanel": "Open panel",
+      "closePanel": "Close panel",
+      "panelError": "The plugin could not complete this action.",
+      "panelLocations": "Pages this plugin can extend: {pages}",
+      "panelPermissions": "App permissions when enabled: {permissions}",
+      "surfaces": {
+        "plugins": "Plugins",
+        "appearance": "Appearance"
+      },
+      "permissions": {
+        "appearance": "Change theme",
+        "playback": "Control playback"
+      },
+      "publicNetwork": "Can make requests to public HTTPS services."
+    }
+  }
+}

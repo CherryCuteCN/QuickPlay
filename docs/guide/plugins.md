@@ -1,0 +1,175 @@
+# QuickPlay 插件开发
+
+在 QuickPlay 桌面版打开 **设置 → 插件 → 安装插件**，选择以 `.quickplay-plugin.json` 结尾的 UTF-8 文件。插件默认停用。设置页会显示 ID、版本和权限。界面扩展还会列出可显示面板的页面，音乐提供商会列出服务域名。
+
+每个插件保存在 QuickPlay 用户数据目录的 `plugins/<id>/plugin.json`。同一个 ID 只能安装一次。更新插件时，先在设置中卸载旧版本，再安装新的描述文件。
+
+## 框架界面插件 API v3
+
+框架插件在 QuickPlay 页面内拥有独立的界面区域。插件可以用 Vue、React、Svelte 或普通 DOM API 管理自己的布局、样式、组件、事件和状态，也可以运行 WebAssembly 和由本地 Blob 创建的 Worker。插件自己的逻辑无需调用 QuickPlay API。当前开放 `settings.plugins` 和 `settings.appearance` 两个挂载点。启用插件后，在相应页面点击「打开面板」。
+
+源码目录包含 `manifest.json` 和 `plugin.ts`。后者在独立页面的 `#app` 节点上挂载应用，可直接导入 CSS。使用 Vue 单文件组件或其他需要预编译的框架时，开发者可以使用自己熟悉的构建工具。
+
+```json
+{
+  "apiVersion": 3,
+  "id": "plugin-my-frame",
+  "name": "My Framework Plugin",
+  "version": "1.0.0",
+  "capabilities": {
+    "extension": {
+      "surfaces": ["settings.plugins", "settings.appearance"],
+      "permissions": ["appearance.theme"],
+      "network": true
+    }
+  }
+}
+```
+
+插件可以从 `@quickplay/plugins` 导入 `pluginUiHost()`，也可直接使用框架页面内由宿主定义的 `globalThis.quickplayPlugin`。
+
+| API | 用途 |
+| --- | --- |
+| `surface` | 当前挂载位置 |
+| `permissions` | 插件启用时授予的应用权限 |
+| `ready` | 宿主消息通道连接完成的 Promise |
+| `resize(height)` | 调整面板高度，宿主将高度限制在 120–640 像素 |
+| `invoke(effect)` | 请求改动 QuickPlay，返回表示宿主是否接受的 Promise |
+
+`invoke` 当前接受两种操作，参数与 v2 的权限表相同。插件要在描述文件申请对应权限。例如 `await host.invoke({ type: 'appearance.theme', value: 'dark' })`。宿主检查页面、插件的启用状态、请求频率和权限。
+
+```sh
+pnpm plugin:pack examples/plugins/vue-panel ./vue-panel.quickplay-plugin.json
+```
+
+也可以将生产构建输出为自包含的经典脚本 `dist/plugin.js`，并可选提供 `dist/plugin.css`，然后运行 `pnpm plugin:pack <源码目录> <输出.quickplay-plugin.json> --prebuilt`。包上限为 4 MiB。代码和依赖应合并到一个脚本，图片、字体等资源应内嵌。Vue 单文件组件、JSX 和模板在打包时编译。
+
+### 独立网络与安全边界
+
+启用了 `network` 的插件可以使用普通的 `fetch('https://…')` 请求公开 HTTPS 服务。使用打包命令创建的 v3 包默认声明此项能力，可在项目描述文件设置 `"network": false`。已经安装且未声明此能力的旧包保留原来的联网权限。是否联网与主题、播放等 QuickPlay 权限分开。
+
+支持发送 JSON、表单及二进制请求体，也能通过标准 `Response` 读取结果。网关校验 DNS 与 TLS，拦截本机和非公开 IPv4 地址，并对重定向目标重新校验。网关不发送浏览器 Cookie 或 QuickPlay 凭据。插件可按自己的业务提供授权头。跨来源重定向只转发 `Accept`、`Accept-Language`、`Range`，并仅允许最终方法为 GET 或 HEAD 的无正文请求。插件要提交内容到新来源时，需显式发起新请求。请求体上限 2 MiB，响应体上限 8 MiB；公开 HTTPS 目前使用默认端口。需要显示远端资源时，可先用 `fetch` 获取并在插件里创建 Blob URL。
+
+框架代码在宿主嵌入的沙箱 WebContentsView 中运行。每个插件使用独立的非持久会话，宿主在交付插件脚本前确认渲染进程专用于该插件。插件只能访问预加载脚本发布的接口，Electron、Node.js、宿主页面和宿主存储与插件隔离。插件能使用浏览器允许用户主动提交的数据。公开 HTTPS 通过网关访问，直接的跨页面导航、弹窗、下载和设备访问仍受到限制。关闭面板、离开挂载页面或停用插件会关闭插件视图并撤销正在运行的公开网络请求。宿主持续检查插件的心跳，失联时回收独立的插件渲染进程，设置窗口保留。现有网关提供 HTTP 请求和响应，WebSocket 与 WebRTC 需要额外的传输接口。
+
+## 声明式扩展 API v2
+
+扩展在宿主提供的位置添加面板。目前有 `settings.plugins`（设置 → 插件）和 `settings.appearance`（设置 → 外观）。面板由 QuickPlay 渲染，支持文本和按钮。插件通过结构化界面结果更新自己的内容，并通过独立的权限接口修改 QuickPlay 现有状态。
+
+插件源码由 `manifest.json` 和入口 `plugin.ts` 组成。描述文件声明 API 版本、插件身份、面板位置和应用权限。目录名由作者自行选择。
+
+```json
+{
+  "apiVersion": 2,
+  "id": "plugin-my-panel",
+  "name": "My Panel",
+  "version": "1.0.0",
+  "capabilities": {
+    "extension": {
+      "surfaces": ["settings.plugins"],
+      "permissions": []
+    }
+  }
+}
+```
+
+入口导出同步函数 `update`。用户点击「打开面板」时，`action` 为 `null`。随后只有面板当前渲染出的按钮 ID 才能触发操作。插件可保留最多 24 个字符串、数字、布尔值或空值组成的状态字段。状态按插件和页面保存在应用进程内，停用插件或重启应用会清除状态。
+
+```ts
+import type { ExtensionUpdate } from '@quickplay/plugins'
+
+export const update: ExtensionUpdate = ({ action, state }) => {
+  const count = Number(state.count ?? 0) + (action === 'increment' ? 1 : 0)
+  return {
+    blocks: [
+      { type: 'text', text: `Count: ${count}` },
+      { type: 'button', label: 'Increment', action: 'increment' },
+    ],
+    state: { count },
+  }
+}
+```
+
+每次操作最多返回 24 个文本或按钮块，以及一个可选的 `effect`。插件只能在用户点击按钮后请求修改 QuickPlay，宿主会验证插件是否获得所需权限。
+
+| 权限及 `effect.type` | `effect.value` |
+| --- | --- |
+| `appearance.theme` | `system`、`light`、`dark` |
+| `playback.control` | `play`、`pause`、`toggle`、`next`、`previous` |
+
+在仓库根目录运行以下命令可以打包 [示例扩展](../../examples/plugins/panel/plugin.ts)。然后用桌面应用的插件设置页安装并启用输出文件。
+
+```sh
+pnpm plugin:pack examples/plugins/panel ./example-controls.quickplay-plugin.json
+```
+
+打包工具把 TypeScript 编译并合并到一个 JSON 安装包，应用安装时只读取该文件。文件上限为 256 KiB，单次扩展输出上限为 16 KiB。应用在独立 Worker 的 QuickJS/WebAssembly 沙箱中执行插件，每次执行均使用新的运行环境，并限制内存、调用栈和运行时间。沙箱没有文件、系统进程、环境变量、网络或浏览器 DOM 接口。宿主只接收有限的 JSON 输出。停用插件会中止正在运行的任务，并撤销其应用权限。
+
+## 歌曲提供商 API v1
+
+启用提供商后，在搜索窗口输入关键词，就可以在下拉菜单中选用它。停用会撤销后续请求、正在进行的请求和已签发的音频地址。播放器已经缓冲的数据由播放器管理。
+
+### 描述文件
+
+文件上限为 16 KiB，最多可同时安装 32 个插件。ID 以 `plugin-` 开头，最长 32 个字符，后续使用小写 ASCII 字母、数字及分段用的连字符。版本使用 `主版本.次版本.修订版本`。宿主会校验 API 版本、能力和各字段，遇到未定义的字段时会拒绝安装。
+
+```json
+{
+  "apiVersion": 1,
+  "id": "plugin-my-catalog",
+  "name": "My Catalog",
+  "version": "1.0.0",
+  "capabilities": {
+    "musicProvider": {
+      "origin": "https://music.example.com",
+      "search": "/quickplay/search",
+      "audio": "/quickplay/audio",
+      "quality": "standard",
+      "lyrics": "/quickplay/lyrics"
+    }
+  }
+}
+```
+
+把 `origin` 换成自己的公开 HTTPS 服务。使用 DNS 域名和默认 HTTPS 端口。每条路径由 `/` 分隔的字母、数字、下划线和连字符组成。每个插件使用一个来源域名，支持公开 IPv4 DNS 结果。宿主校验解析出的地址，并对连接到的地址校验域名证书。请求固定为 GET，禁止重定向，发送搜索词、分页参数或歌曲 ID，且不附带 QuickPlay 的登录信息或 Cookie。自建提供商可以在自己的服务端适配上游 API 和鉴权。
+
+### musicProvider 接口
+
+- **歌曲搜索**接收 `q`、`page` 和 `limit`。分页从 1 开始，每页最多 20 首。返回 HTTP 200 和 `application/json`。必填 `items` 与 `hasMore`，可选 `total`。每首歌必填 `id` 与 `title`，可选 `artist`、`album` 和以秒计的 `duration`。ID 由 1–128 个 ASCII 字母或数字组成，同一页内唯一。标题最长 256 个字符，艺人及专辑各最长 128 个字符。
+- **音频**接收 `id`。直接返回音频文件，并提供准确的 `Content-Length`。普通请求返回 200，单区间 `Range` 请求返回 206 和匹配的 `Content-Range`。支持 `audio/mpeg`、`audio/mp4`、`audio/aac`、`audio/flac`、`audio/ogg`、`audio/wav` 和 `audio/webm`，单文件最多 256 MiB。音质由描述文件统一声明，可选 `low`、`standard`、`high`、`lossless`、`hires`、`atmos`、`master`。
+- **歌词**为可选接口，接收 `id`，返回 HTTP 200 和 `application/json`。返回 `lines` 数组，无歌词时返回空数组。每行必填秒数 `time` 和文本 `text`，可选 `translation`。最多 1000 行，每段文本最长 1024 个字符。
+
+搜索响应示例
+
+```json
+{
+  "items": [
+    {"id": "Song01", "title": "First Track", "artist": "Example Artist", "duration": 180}
+  ],
+  "hasMore": false,
+  "total": 1
+}
+```
+
+歌词响应示例
+
+```json
+{"lines": [{"time": 4.5, "text": "First line", "translation": "第一行"}]}
+```
+
+JSON 响应上限为 256 KiB。所有接口使用未经压缩的响应。音频通过专用应用来源代理，远端站点的响应头由宿主过滤。
+
+一起听等功能需要由 QuickPlay 通过新的宿主接口开放其业务能力。
+
+QuickPlay 的内部工作区包 `@quickplay/plugins` 提供共享契约。`@quickplay/plugins/host` 提供宿主使用的描述文件校验、插件存储、扩展沙箱和提供商访问。Electron 负责文件选择、窗口权限和应用音频协议，框架插件通过独立会话里的 WebContentsView 接入界面。
+
+
+## 桌面发布验收
+
+可运行 `pnpm test tests/plugins` 验证会话策略、进程检查、IPC 授权、心跳回收和网络转发。该组测试对 Electron 生命周期使用模拟对象。在实际打包的应用中，还需验证以下行为。
+
+1. 打开两个框架插件，确认各自正常显示并响应，记录设置窗口和两个插件视图的渲染进程 PID，确认三者不同。
+2. 让一个测试插件的页面线程进入死循环。宿主应在约六秒后回收已启动的失联插件，关闭按钮、设置导航、另一插件和播放器仍可运行。重新打开面板应创建可响应的视图。
+3. 尝试从插件导航到外站、读取另一个插件的资源、调用未授予的宿主接口，确认这些操作均被拒绝。
+4. 在插件有进行中的 HTTPS 请求时分别关闭面板、切换设置页面和停用插件。确认请求取消，旧视图和旧接口均无法继续使用。
+5. 滚动、缩放并改变设置窗口大小，确认原生视图保持在插件面板范围内，未遮住标题、导航或其他设置控件。

@@ -1,0 +1,12 @@
+{
+  "apiVersion": 3,
+  "id": "plugin-vue-workbench",
+  "name": "Vue Workbench",
+  "version": "1.0.0",
+  "capabilities": {
+    "extension": {
+      "surfaces": ["settings.plugins", "settings.appearance"],
+      "permissions": ["appearance.theme"]
+    }
+  }
+}

@@ -1,4 +1,5 @@
-import { handleDesktopRequest, onDesktopMessage } from '../host/ipc.js'
+import { isPluginId } from '@quickplay/plugins'
+import { searchPlugin } from '@quickplay/plugins/host'
 import { createMusicApi, providerIds, QQMusicClient, type QQMusicSearchItem, type QQMusicSearchType } from '@quickplay/providers'
 import {
   isSearchKind,
@@ -9,7 +10,9 @@ import {
   type SearchRequest,
 } from '../../../shared/search.js'
 import { SEARCH_CATALOG, SEARCH_COMPOSING, SEARCH_DISMISS, SEARCH_QUERY, SEARCH_RESIZE } from './contract.js'
+import { handleDesktopRequest, onDesktopMessage } from '../host/ipc.js'
 import { logger } from '../log/index.js'
+import { pluginStore } from '../plugins/main.js'
 import { concealSearchWindow, isSearchContents, resizeSearchWindow, setSearchImeComposing } from '../windows/search.js'
 import { heldWindow } from '../windows/registry.js'
 
@@ -75,13 +78,16 @@ function cleanKeyword(value: unknown): string | null {
 function parseRequest(raw: unknown): SearchRequest | null {
   if (!raw || typeof raw !== 'object')
     return null
-  const body = raw as { keyword?: unknown, kind?: unknown, page?: unknown }
+  const body = raw as { keyword?: unknown, kind?: unknown, page?: unknown, provider?: unknown }
   const keyword = cleanKeyword(body.keyword)
   if (!keyword || !isSearchKind(body.kind))
     return null
   if (typeof body.page !== 'number' || !Number.isInteger(body.page) || body.page < 1 || body.page > MAX_PAGE)
     return null
-  return { keyword, kind: body.kind, page: body.page }
+  const { provider } = body
+  if (provider !== undefined && provider !== 'qqmusic' && !isPluginId(provider))
+    return null
+  return { keyword, kind: body.kind, page: body.page, provider }
 }
 
 function parseCatalogRequest(raw: unknown): CatalogRequest | null {
@@ -208,6 +214,36 @@ export function registerSearchIpc(): void {
     const request = parseRequest(raw)
     if (!request)
       return blank()
+    if (isPluginId(request.provider)) {
+      const active = pluginStore().activeMusic(request.provider)
+      if (!active || request.kind !== 'song')
+        return blank(request.kind)
+      try {
+        const result = await searchPlugin(active, request.keyword, request.page, PAGE_SIZE)
+        active.signal.throwIfAborted()
+        const { id, name } = active.manifest
+        const items = result.songs.map((song): SearchHit => ({
+          id: song.id,
+          title: song.title,
+          subtitle: join([song.artist, song.album], ' · '),
+          kind: 'song',
+          provider: id,
+          providerName: name,
+          songArtist: song.artist,
+          songAlbum: song.album,
+          duration: song.duration,
+          songCount: null,
+          albumCount: null,
+          playCount: null,
+          membership: null,
+          cover: null,
+        }))
+        return { kind: 'song', page: request.page, total: result.total, hasMore: result.hasMore && request.page < MAX_PAGE, items }
+      }
+      catch {
+        throw new Error('Plugin provider search failed')
+      }
+    }
     try {
       const result = await client().search(request.keyword, toQQ(request.kind), {
         page: request.page,
