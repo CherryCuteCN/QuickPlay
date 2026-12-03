@@ -26,7 +26,7 @@
       "custom": "自定义字体",
       "customPlaceholder": "例如 \"Songti SC\", serif",
       "customApply": "应用",
-      "customHint": "填写 CSS 字体列表，逗号分隔按顺序回退。留空则跟随应用字体。字体需要系统里已经安装。",
+      "customHint": "填写CSS字体列表，逗号分隔按顺序回退。留空则跟随应用字体。字体需要系统里已经安装。",
       "customInvalid": "这个字体列表里有不允许的字符（比如 ; 或括号），无法应用。"
     }
   }

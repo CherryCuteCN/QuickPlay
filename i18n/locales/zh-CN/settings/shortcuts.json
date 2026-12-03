@@ -21,7 +21,7 @@
         "reserved": "{keys} 与系统快捷键冲突",
         "taken": "{keys} 已被系统或其他应用占用",
         "invalid": "无法使用这个快捷键",
-        "needsModifier": "请同时按下 ⌘、Ctrl 或 Alt"
+        "needsModifier": "请同时按下⌘、Ctrl或Alt"
       }
     }
   }

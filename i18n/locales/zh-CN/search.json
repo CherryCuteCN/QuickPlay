@@ -9,7 +9,7 @@
     "loadingMore": "正在加载",
     "clear": "清除",
     "more": "下一批",
-    "hint": "Tab 切换分类",
+    "hint": "Tab切换分类",
     "progress": "{shown} / {total}",
     "catalog": {
       "backToSearch": "返回搜索",

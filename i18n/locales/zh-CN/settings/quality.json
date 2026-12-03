@@ -27,9 +27,9 @@
         "low": "96 kbps AAC",
         "standard": "128 kbps MP3",
         "high": "320 kbps MP3",
-        "lossless": "CD 级 FLAC",
-        "hires": "24bit 高解析 FLAC",
-        "master": "24bit/192kHz 母带",
+        "lossless": "CD级FLAC",
+        "hires": "24bit高解析FLAC",
+        "master": "24bit/192kHz母带",
         "atmos": "空间音频混音"
       },
       "plans": {
