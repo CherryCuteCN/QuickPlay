@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/CherryCuteCN/QuickPlay/releases"><img src="https://img.shields.io/github/v/release/CherryCuteCN/QuickPlay?label=Release&amp;logo=github&amp;style=flat-square" alt="QuickPlay 最新版"></a>
+  <a href="https://github.com/CherryCuteCN/QuickPlay/releases"><img src="https://img.shields.io/github/v/release/CherryCuteCN/QuickPlay?label=Release&amp;logo=github&amp;style=flat-square" alt="QuickPlay最新版"></a>
   <a href=".github/workflows/verify.yml"><img src="https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&amp;logoColor=white&amp;style=flat-square" alt="Node.js 24"></a>
   <a href="package.json"><img src="https://img.shields.io/badge/pnpm-12.16.1-F69220?logo=pnpm&amp;logoColor=white&amp;style=flat-square" alt="pnpm 12.16.1"></a>
 </p>
@@ -32,9 +32,9 @@
 
 | 平台 | 架构 | 安装包 | 系统入口与控制 |
 | --- | --- | --- | --- |
-| macOS | 通用版（Apple 芯片与 Intel 处理器） | DMG | 菜单栏 |
-| Windows | x64，ARM 设备可通过 x64 模拟运行 | NSIS 安装程序（`.exe`） | 系统托盘 |
-| Linux | x64 和 ARM64 | AppImage | 在支持系统托盘的桌面环境中显示托盘图标，并通过 MPRIS 接入系统媒体控制 |
+| macOS | 通用版（Apple芯片与Intel处理器） | DMG | 菜单栏 |
+| Windows | x64，ARM设备可通过x64模拟运行 | NSIS安装程序（`.exe`） | 系统托盘 |
+| Linux | x64和ARM64 | AppImage | 在支持系统托盘的桌面环境中显示托盘图标，并通过MPRIS接入系统媒体控制 |
 
 ### 音乐服务
 
@@ -61,6 +61,8 @@
 | 桌面体验 | 自定义全局快捷键、切换主题，界面支持简体中文和英文。 |
 
 ## 开发
+
+参与QuickPlay项目时，请遵守[贡献者行为守则（英文）](CODE_OF_CONDUCT.md)。
 
 ### 安装依赖
 

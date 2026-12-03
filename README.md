@@ -62,6 +62,8 @@ Track and audio quality availability depend on the provider's catalog and your a
 
 ## Development
 
+Please follow the [Contributor Code of Conduct](CODE_OF_CONDUCT.md) when participating in QuickPlay.
+
 ### Set up the workspace
 
 Use Node.js 24, which the desktop verification workflow uses, and pnpm 12.16.1, which is pinned in [package.json](package.json). Run the commands below from the repository root.
