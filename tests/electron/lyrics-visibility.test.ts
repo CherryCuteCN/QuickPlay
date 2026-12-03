@@ -27,7 +27,7 @@ vi.mock('electron', () => {
 vi.mock('../../electron/modules/host/load.js', () => ({ loadRenderer: vi.fn() }))
 vi.mock('../../electron/modules/windows/registry.js', () => ({
   attachLyrics: (win: TestWindow) => {
-    registerRendererContents(win.webContents as unknown as Electron.WebContents)
+    registerRendererContents(win.webContents as unknown as Electron.WebContents, 'lyrics')
     overlay = win
   },
   heldWindow: (slot: string) => slot === 'lyrics' ? overlay ?? null : null,
@@ -53,7 +53,7 @@ class TestWindow extends EventEmitter {
   moveTop = vi.fn()
 }
 
-async function start() {
+async function start(restoreWindow = true) {
   vi.resetModules()
   app.removeAllListeners()
   ipcMain.removeAllListeners()
@@ -61,7 +61,7 @@ async function start() {
   const ipc = await import('../../electron/modules/host/ipc')
   registerRendererContents = ipc.registerRendererContents
   const lyrics = await import('../../electron/modules/windows/lyrics')
-  lyrics.installLyrics()
+  lyrics.installLyrics(restoreWindow)
   return lyrics
 }
 
@@ -121,6 +121,17 @@ it('defaults to closed for existing profiles and saves a toggle off while loadin
   }))
   await start()
   expect(overlay).toBeUndefined()
+})
+
+it('waits for the first explicit open when starting after onboarding', async () => {
+  writeFileSync(join(profile, 'lyrics.json'), JSON.stringify({ open: true }))
+  const lyrics = await start(false)
+  expect(overlay).toBeUndefined()
+
+  lyrics.toggleLyricsWindow()
+  const win = overlay!
+  ipcMain.emit(LYRICS_READY, win.ipcEvent())
+  expect(win.isVisible()).toBe(true)
 })
 
 it('saves reopening during the hide animation', async () => {

@@ -132,8 +132,22 @@
   }
 }
 
-.qp-onboard-step h1:focus {
+.qp-onboard-intro h1:focus {
   outline: none;
+}
+
+.qp-onboard-completion {
+  display: grid;
+  grid-row: 2 / -1;
+  place-items: center;
+  padding: 24px var(--qp-gutter) 64px;
+}
+
+.qp-onboard-completion-icon {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 20px;
+  color: var(--ui-primary);
 }
 
 .qp-onboard-progress,

@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
-import { app } from 'electron'
+import { app, Menu } from 'electron'
 import { restoreChrome } from './modules/chrome/main.js'
 import { installCrashHandlers, reportStartupFailure } from './modules/crash/index.js'
 import { DIAG_ACCOUNT_ARGUMENT, runAccountDiagnostic } from './diag/account.js'
@@ -15,7 +15,7 @@ import { installLibraryModule } from './modules/library/index.js'
 import { installPlayer } from './modules/windows/player.js'
 import { installProviders } from './modules/providers/index.js'
 import { registerSearchIpc } from './modules/search/main.js'
-import { installShortcuts } from './modules/shortcuts/main.js'
+import { enableShortcuts, installShortcuts } from './modules/shortcuts/main.js'
 import { refreshShellMenu, wantsSettings } from './modules/shell/main.js'
 import { startWithoutDockIcon } from './modules/windows/activation.js'
 import { installSearch } from './modules/windows/search.js'
@@ -67,14 +67,41 @@ function boot(): void {
     return
   }
 
-  let openOnboarding = () => false
+  let onboarding: ReturnType<typeof installOnboarding> | undefined
+  let openSettingsOnLaunch = wantsSettings(process.argv)
+  let desktopReady = false
+
+  function startDesktop(restoreWindows: boolean): void {
+    installUpdaterModule()
+    installSearch()
+    installPlayer()
+    installLibraryModule()
+    registerSearchIpc()
+    installMedia()
+    installLyrics(restoreWindows)
+    installTray()
+    enableShortcuts(refreshShellMenu)
+    desktopReady = true
+  }
+
   app.on('second-instance', (_event, commandLine) => {
-    if (!openOnboarding() && wantsSettings(commandLine))
+    if (!onboarding) {
+      openSettingsOnLaunch ||= wantsSettings(commandLine)
+      return
+    }
+    if (!onboarding.open() && desktopReady && wantsSettings(commandLine))
       openSettingsWindow()
   })
 
   app.whenReady().then(() => {
-    openOnboarding = installOnboarding()
+    onboarding = installOnboarding(() => {
+      try {
+        startDesktop(false)
+      }
+      catch (error) {
+        reportStartupFailure(error)
+      }
+    })
     // Attach the file sink now that the user-data path exists. Before this the
     // ring in memory is the only record, which is enough to report a failure
     // during ready itself.
@@ -86,33 +113,23 @@ function boot(): void {
     })
 
     restoreChrome()
-    installTray()
     installWindows()
-    installUpdaterModule()
-    installSearch()
-    installPlayer()
-    installLibraryModule()
-    registerSearchIpc()
-    installProviders()
-    installMedia()
-    // After the media module: the banner listens to the snapshots that module
-    // validates and fans out, so subscribing before it exists would miss the
-    // first song of the session.
-    installNotifyModule()
     installHost()
-    installLyrics()
-    installShortcuts(refreshShellMenu)
+    installProviders()
+    installNotifyModule()
+    installShortcuts()
 
-    // Every renderer reports its `console.error` into the log bus, so a page
-    // that throws reaches the same native error box as a main-process failure.
-    // The hook lives in `registry.ts`, where every window is bound.
+    if (onboarding.pending()) {
+      Menu.setApplicationMenu(null)
+      onboarding.open()
+    }
+    else {
+      startDesktop(true)
+      if (openSettingsOnLaunch)
+        openSettingsWindow()
+    }
 
-    if (!openOnboarding() && wantsSettings(process.argv))
-      openSettingsWindow()
-
-    app.on('activate', () => {
-      openOnboarding()
-    })
+    app.on('activate', onboarding.open)
   }).catch((error: unknown) => {
     // A failed boot has no window to fall back into, so the native error box is
     // the only way to tell the user; the app exits after they dismiss it.
@@ -120,8 +137,9 @@ function boot(): void {
   })
 
   app.on('window-all-closed', () => {
-    // Tray-resident app: closing every window keeps the process alive so the
-    // tray icon and global shortcuts stay usable. Quit lives in the tray menu.
+    // Setup has no tray yet. Closing it leaves the next launch at setup.
+    if (onboarding?.pending())
+      app.quit()
   })
 }
 

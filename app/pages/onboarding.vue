@@ -23,15 +23,19 @@ const revealed = ref(false)
 const ready = ref(false)
 const busy = ref(false)
 const failed = ref(false)
+const complete = ref(false)
 const systemLocale = ref<LocaleCode>()
 const quality = ref<QualityRequest>('auto')
 const notify = ref(DEFAULT_NOTIFY_SETTINGS.enabled)
 const heading = ref<HTMLElement | null>(null)
+const completionCard = useTemplateRef<HTMLElement>('completionCard')
+const completionHeading = useTemplateRef<HTMLElement>('completionHeading')
 const shortcutEditor = useTemplateRef('shortcutEditor')
 const navigationBusy = computed(() => busy.value || shortcutEditor.value?.saving === true)
 const theme = computed(() => ready.value ? colorMode.preference : DEFAULT_THEME_PREFERENCE)
 let mounted = false
 let switching = false
+let completionAnimation: Animation | undefined
 
 useHead({
   title: () => t('onboarding.title'),
@@ -102,11 +106,38 @@ async function finish() {
   try {
     qualityPreference().set(quality.value)
     await window.quickplay.notify.setEnabled(notify.value)
+    complete.value = true
+    await nextTick()
+    if (!mounted)
+      return
+
+    completionHeading.value?.focus({ preventScroll: true })
+    const reduced = motionReduced()
+    completionAnimation = completionCard.value?.animate(
+      reduced
+        ? [{ opacity: 1 }, { opacity: 1 }]
+        : [
+            { opacity: 0, transform: 'translateY(12px)', easing: 'ease-out' },
+            { opacity: 1, transform: 'translateY(0)', offset: 0.17 },
+            { opacity: 1, transform: 'translateY(0)', offset: 0.86, easing: 'ease-in' },
+            { opacity: 0, transform: 'translateY(-8px)' },
+          ],
+      { duration: 2400, fill: 'both' },
+    )
+    await completionAnimation?.finished
     await window.quickplay.onboarding!.finish()
   }
   catch {
+    if (!mounted)
+      return
+    complete.value = false
     failed.value = true
     busy.value = false
+    await nextTick()
+    heading.value?.focus({ preventScroll: true })
+  }
+  finally {
+    completionAnimation = undefined
   }
 }
 
@@ -150,6 +181,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   mounted = false
+  completionAnimation?.cancel()
   document.removeEventListener('visibilitychange', enterWhenVisible)
 })
 </script>
@@ -160,7 +192,7 @@ onBeforeUnmount(() => {
       <span>{{ t('onboarding.title') }}</span>
     </header>
 
-    <div class="qp-onboard-stage">
+    <div v-if="!complete" class="qp-onboard-stage">
       <div class="qp-onboard-progress">
         <div class="qp-onboard-track" aria-hidden="true">
           <span v-for="(item, index) in stages" :key="item" :data-state="index === step ? 'current' : index < step ? 'complete' : undefined" />
@@ -243,7 +275,7 @@ onBeforeUnmount(() => {
       </Transition>
     </div>
 
-    <footer class="qp-onboard-actions">
+    <footer v-if="!complete" class="qp-onboard-actions">
       <button v-if="step > 0" type="button" :disabled="navigationBusy" @click="changeStep(-1)">{{ t('onboarding.back') }}</button>
       <button
         v-if="stage === 'providers'"
@@ -258,6 +290,14 @@ onBeforeUnmount(() => {
         @click="stage === 'playback' ? finish() : changeStep(1)"
       >{{ t(stage === 'playback' ? 'onboarding.finish' : 'onboarding.continue') }}</button>
     </footer>
+
+    <section v-else class="qp-onboard-completion">
+      <div ref="completionCard" class="qp-onboard-intro qp-onboard-panel">
+        <UIcon name="i-lucide-circle-check" class="qp-onboard-completion-icon" aria-hidden="true" />
+        <h1 ref="completionHeading" tabindex="-1" class="text-highlighted">{{ t('onboarding.complete.title') }}</h1>
+        <p class="qp-onboard-hint">{{ t('onboarding.complete.hint') }}</p>
+      </div>
+    </section>
   </main>
 </template>
 

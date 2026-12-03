@@ -8,6 +8,10 @@
     "finish": "开始使用QuickPlay",
     "continue": "继续",
     "error": "设置保存失败，请重试。",
+    "complete": {
+      "title": "设置完成，欢迎使用 QuickPlay",
+      "hint": "你可以使用快捷键，或从菜单栏或系统托盘打开 QuickPlay。"
+    },
     "steps": {
       "language": {
         "title": "选择显示语言",

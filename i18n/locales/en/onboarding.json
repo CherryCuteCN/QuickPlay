@@ -8,6 +8,10 @@
     "finish": "Start using QuickPlay",
     "continue": "Continue",
     "error": "Couldn’t save the setting. Try again.",
+    "complete": {
+      "title": "Welcome to QuickPlay",
+      "hint": "You’re all set. Use your shortcuts or open QuickPlay from the menu bar or system tray."
+    },
     "steps": {
       "language": {
         "title": "Choose your language",

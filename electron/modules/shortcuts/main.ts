@@ -35,7 +35,7 @@ let suspended = false
 let holding: BrowserWindow | null = null
 let published: string | null | undefined
 let publishOpenSettings: PublishOpenSettings | null = null
-const registered = new Set<ShortcutId>()
+const available = new Set<ShortcutId>()
 const active = new Set<string>()
 const failures = new Map<ShortcutId, 'invalid' | 'taken'>()
 
@@ -44,7 +44,7 @@ function snapshot(): ShortcutState {
     bindings: SHORTCUT_CATALOG.map(item => ({
       id: item.id,
       accelerator: map[item.id],
-      registered: map[item.id] !== null && registered.has(item.id),
+      registered: map[item.id] !== null && available.has(item.id),
       defaultAccelerator: restingDefaults[item.id],
     })),
   }
@@ -91,6 +91,8 @@ function adoptDefaults(cleared: readonly ShortcutId[]): void {
 }
 
 function dispatch(id: ShortcutId): void {
+  if (!publishOpenSettings)
+    return
   if (id === 'openSettings')
     openSettingsWindow()
   if (id === 'openSearch')
@@ -150,33 +152,37 @@ export function onShortcutsChanged(listener: () => void): () => void {
 }
 
 function syncMenu(): void {
+  if (!publishOpenSettings)
+    return
   // Leave the menu accelerator in place while a capture is suspended. Rebuilding
   // the menu can blur the settings window and cancel the keystroke we just asked for.
   const accelerator = map.openSettings
   if (published === accelerator)
     return
   published = accelerator
-  publishOpenSettings?.(accelerator)
+  publishOpenSettings(accelerator)
 }
 
-function registerBinding(id: ShortcutId, accelerator: string): boolean {
+function checkBinding(id: ShortcutId, accelerator: string): void {
+  const enabled = publishOpenSettings !== null
   try {
     const ok = globalShortcut.register(accelerator, () => {
-      dispatch(id)
+      if (enabled)
+        dispatch(id)
     })
     if (!ok) {
       failures.set(id, 'taken')
-      return false
+      return
     }
-    failures.delete(id)
-    active.add(accelerator)
-    registered.add(id)
-    return true
+    if (enabled)
+      active.add(accelerator)
+    else
+      globalShortcut.unregister(accelerator)
+    available.add(id)
   }
   catch {
     // Electron throws when the accelerator string is not one it accepts.
     failures.set(id, 'invalid')
-    return false
   }
 }
 
@@ -184,14 +190,14 @@ function apply(): void {
   for (const accelerator of active)
     globalShortcut.unregister(accelerator)
   active.clear()
-  registered.clear()
+  available.clear()
   failures.clear()
   if (!suspended) {
     for (const item of SHORTCUT_CATALOG) {
       const accelerator = map[item.id]
       if (!accelerator)
         continue
-      registerBinding(item.id, accelerator)
+      checkBinding(item.id, accelerator)
     }
   }
   syncMenu()
@@ -258,7 +264,7 @@ function assign(id: ShortcutId, raw: string | null): ShortcutWriteResult {
   detachHold()
   writeShortcutMap(map)
   apply()
-  if (!registered.has(id)) {
+  if (!available.has(id)) {
     const reason = failures.get(id) ?? 'taken'
     map[id] = previous
     writeShortcutMap(map)
@@ -284,11 +290,10 @@ function reset(only?: ShortcutId): ShortcutState {
   return snapshot()
 }
 
-export function installShortcuts(publish: PublishOpenSettings): void {
+export function installShortcuts(): void {
   if (installed)
     return
   installed = true
-  publishOpenSettings = publish
   map = readShortcutMap(process.platform)
   adoptDefaults(readClearedShortcuts())
 
@@ -314,4 +319,9 @@ export function installShortcuts(publish: PublishOpenSettings): void {
 
   apply()
   writeShortcutMap(map)
+}
+
+export function enableShortcuts(publish: PublishOpenSettings): void {
+  publishOpenSettings = publish
+  apply()
 }

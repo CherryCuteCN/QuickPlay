@@ -5,19 +5,11 @@ import { centeredBounds, revealOnboarding } from './reveal.js'
 import { loadRenderer } from '../host/load.js'
 import { logger } from '../log/index.js'
 import { bindWindow, heldWindow, showWindow, webPreferences } from '../windows/registry.js'
-import { openSettingsWindow } from '../windows/settings.js'
 import { ONBOARDING_FINISH, ONBOARDING_PATH, ONBOARDING_READY, ONBOARDING_REVEAL } from './contract.js'
 import { onboardingStore } from './store.js'
 
-export function installOnboarding(): (() => boolean) {
-  let store: ReturnType<typeof onboardingStore>
-  try {
-    store = onboardingStore(app.getPath('userData'))
-  }
-  catch (error) {
-    logger('onboarding').warn('Could not initialize first-run state', { error })
-    return () => false
-  }
+export function installOnboarding(onComplete: () => void) {
+  const store = onboardingStore(app.getPath('userData'))
 
   function senderWindow(event: IpcMainInvokeEvent): BrowserWindow {
     const win = heldWindow('onboarding')
@@ -46,12 +38,14 @@ export function installOnboarding(): (() => boolean) {
   })
   handleDesktopRequest(ONBOARDING_FINISH, (event) => {
     const win = senderWindow(event)
+    if (!store.pending())
+      return
     store.finish()
-    openSettingsWindow()
+    win.once('closed', onComplete)
     win.close()
   })
 
-  return () => {
+  function open(): boolean {
     if (!store.pending())
       return false
     const existing = heldWindow('onboarding')
@@ -71,6 +65,7 @@ export function installOnboarding(): (() => boolean) {
       paintWhenInitiallyHidden: false,
       title: 'QuickPlay',
       ...settingsWindowChrome(),
+      skipTaskbar: false,
       webPreferences: webPreferences('onboarding'),
     })
     bindWindow(win, 'onboarding')
@@ -78,4 +73,6 @@ export function installOnboarding(): (() => boolean) {
     loadRenderer(win, ONBOARDING_PATH, false)
     return true
   }
+
+  return { pending: store.pending, open }
 }

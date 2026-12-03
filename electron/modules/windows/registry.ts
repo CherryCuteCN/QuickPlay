@@ -157,7 +157,7 @@ export function heldWindow(slot: DesktopShell): BrowserWindow | null {
 }
 
 function remember(win: BrowserWindow, slot: DesktopShell): void {
-  registerRendererContents(win.webContents)
+  registerRendererContents(win.webContents, slot)
   if (slot === 'onboarding')
     onboardingWindow = win
   else if (slot === 'main')

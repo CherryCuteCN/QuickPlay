@@ -108,11 +108,13 @@ let pointerHot = false
 /** Whether the window is currently taking clicks. */
 let pointerCapture = false
 
-export function installLyrics(): void {
+export function installLyrics(restoreWindow = true): void {
   if (installed)
     return
   installed = true
   placement = readLyricPlacement()
+  if (!restoreWindow)
+    placement = { ...placement, open: false }
   // A saved name with no file behind it is a lie the card would paint around: the
   // file can be deleted, or the data directory restored from a backup without its
   // sibling folder. Reconciled once at startup, before any window can read the state.
