@@ -99,10 +99,8 @@ export default defineConfig({
       text: 'Edit this page on GitHub',
     },
 
-    footer: {
-      message: 'Released under the Apache License 2.0.',
-      copyright: 'Copyright © QuickPlay contributors',
-    },
+    // The site footer is a custom component (see `theme/components/SiteFooter.vue`),
+    // so `themeConfig.footer` stays unset to avoid rendering two footers.
 
     search: {
       provider: 'local',

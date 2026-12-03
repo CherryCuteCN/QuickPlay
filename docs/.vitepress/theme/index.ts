@@ -17,6 +17,8 @@ import '@nolebase/vitepress-plugin-enhanced-readabilities/client/style.css'
 import '@nolebase/vitepress-plugin-inline-link-preview/client/style.css'
 import '@nolebase/vitepress-plugin-enhanced-mark/client/style.css'
 
+import SiteFooter from './components/SiteFooter.vue'
+
 import './styles/vars.css'
 import './styles/main.css'
 
@@ -28,6 +30,9 @@ export const Theme: ThemeConfig = {
       'nav-bar-content-after': () => h(NolebaseEnhancedReadabilitiesMenu),
       // The same controls, condensed, for narrow screens.
       'nav-screen-content-after': () => h(NolebaseEnhancedReadabilitiesScreenMenu),
+      // Replaces the default `themeConfig.footer` block: brand lockup, links,
+      // appearance switch, and copyright on every page.
+      'layout-bottom': () => h(SiteFooter),
     })
   },
   enhanceApp({ app }) {
