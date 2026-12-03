@@ -1,0 +1,128 @@
+/* The preview faces use the same palette independently of the window. */
+:root,
+.qp-face[data-side='light'] {
+  color-scheme: light;
+  --qp-ink: 24 24 24;
+  --qp-canvas: #f4f4f4;
+  --qp-window: var(--qp-canvas);
+  --qp-glass-fill: linear-gradient(180deg, rgb(255 255 255 / 32%), rgb(255 255 255 / 46%));
+  --qp-shell-fill: transparent;
+  --qp-card-fill: rgb(255 255 255 / 55%);
+  --qp-raised: rgb(255 255 255 / 92%);
+  --qp-capsule-fill: #fcfcfc;
+  --qp-sheen: rgb(255 255 255 / 62%);
+  --qp-shadow: rgb(0 0 0 / 14%);
+  --qp-scrim: rgb(0 0 0 / 28%);
+  --qp-hero-glow: rgb(255 255 255 / 40%);
+  --qp-lyric-ink: #fafafa;
+  --qp-lyric-panel: linear-gradient(180deg, #303030, #1e1e1e);
+  --qp-primary-hover: #383838;
+  --qp-select: rgb(24 24 24 / 8%);
+  --qp-select-line: rgb(24 24 24 / 10%);
+  --qp-indicator: var(--qp-select);
+  --qp-warning-bg: rgb(139 99 36 / 13%);
+
+  --ui-bg-muted: rgb(24 24 24 / 4%);
+  --ui-bg-elevated: rgb(24 24 24 / 6%);
+  --ui-bg-accented: rgb(24 24 24 / 11%);
+  --ui-bg-inverted: #222;
+  --ui-border-muted: rgb(24 24 24 / 8%);
+  --ui-border: rgb(24 24 24 / 12%);
+  --ui-border-accented: rgb(24 24 24 / 23%);
+  --ui-text-dimmed: #545454;
+  --ui-text-muted: #454545;
+  --ui-text-toned: #383838;
+  --ui-text: #2b2b2b;
+  --ui-text-highlighted: #181818;
+  --ui-text-inverted: #fff;
+  --ui-primary: #222;
+  --ui-success: #24674d;
+  --ui-info: #43586c;
+  --ui-warning: #6d4a19;
+  --ui-error: #952e3e;
+}
+
+html.dark,
+.qp-face[data-side='dark'] {
+  color-scheme: dark;
+  --qp-ink: 255 255 255;
+  --qp-canvas: #181818;
+  --qp-window: linear-gradient(180deg, #252525, var(--qp-canvas));
+  --qp-glass-fill: linear-gradient(180deg, rgb(12 12 12 / 30%), rgb(8 8 8 / 48%));
+  --qp-shell-fill: var(--qp-glass-fill);
+  --qp-card-fill: linear-gradient(180deg, rgb(46 46 46 / 50%), rgb(20 20 20 / 54%) 78%);
+  --qp-raised: rgb(35 35 35 / 94%);
+  --qp-capsule-fill: #242424;
+  --qp-sheen: rgb(255 255 255 / 11%);
+  --qp-shadow: rgb(0 0 0 / 36%);
+  --qp-scrim: rgb(0 0 0 / 45%);
+  --qp-hero-glow: rgb(255 255 255 / 7%);
+  --qp-primary-hover: #dcdcdc;
+  --qp-select: rgb(255 255 255 / 11%);
+  --qp-select-line: rgb(255 255 255 / 14%);
+  --qp-indicator: linear-gradient(180deg, rgb(255 255 255 / 15%), var(--qp-select));
+  --qp-warning-bg: rgb(211 177 116 / 15%);
+
+  --ui-bg-muted: rgb(255 255 255 / 4%);
+  --ui-bg-elevated: rgb(255 255 255 / 8%);
+  --ui-bg-accented: rgb(255 255 255 / 14%);
+  --ui-bg-inverted: #f2f2f2;
+  --ui-border-muted: rgb(255 255 255 / 9%);
+  --ui-border: rgb(255 255 255 / 14%);
+  --ui-border-accented: rgb(255 255 255 / 26%);
+  --ui-text-dimmed: #b3b3b3;
+  --ui-text-muted: #c3c3c3;
+  --ui-text-toned: #d4d4d4;
+  --ui-text: #e6e6e6;
+  --ui-text-highlighted: #fafafa;
+  --ui-text-inverted: #1c1c1c;
+  --ui-primary: #f2f2f2;
+  --ui-success: #a4d2bc;
+  --ui-info: #b7c8d8;
+  --ui-warning: #ebcf9c;
+  --ui-error: #edaab2;
+}
+
+:root,
+.qp-face {
+  --ui-bg: var(--qp-canvas);
+  --ui-border-inverted: var(--ui-bg-inverted);
+  --qp-radius: 20px;
+  --qp-line: var(--ui-border-muted);
+  --qp-chip: var(--ui-bg-elevated);
+  --qp-chip-hover: var(--ui-bg-accented);
+  --qp-cover: var(--ui-bg-elevated);
+  --qp-scroll: var(--ui-border-accented);
+}
+
+html.qp-glass {
+  --ui-bg: transparent;
+}
+
+/* These washes sit above the native vibrancy or acrylic layer. */
+.qp-shell {
+  background: var(--qp-shell-fill);
+}
+
+.qp-search,
+.qp-lib-sheet {
+  background: var(--qp-glass-fill);
+}
+
+.qp-shell[data-platform='other'],
+.qp-search[data-platform='other'],
+.qp-library-body[data-platform='other'] .qp-lib-sheet {
+  background: var(--qp-window);
+}
+
+.qp-shell :where(a, button, input, select, textarea):focus-visible,
+.qp-search :where(button):focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: -2px;
+}
+
+.qp-notice {
+  border: 1px solid var(--ui-border);
+  background: var(--qp-raised);
+  box-shadow: 0 18px 44px var(--qp-shadow);
+}

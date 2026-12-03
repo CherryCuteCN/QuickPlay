@@ -27,7 +27,7 @@ export function installWindows(): void {
     settings: heldWindow('settings'),
     onboarding: heldWindow('onboarding'),
     search: heldWindow('search'),
-    player: heldWindow('player'),
+    library: heldWindow('library'),
   }))
 }
 

@@ -183,11 +183,7 @@ onScopeDispose(() => {
 }
 
 .qp-notify-hint.is-warning {
-  color: var(--ui-color-warning-600, #b45309);
-}
-
-.dark .qp-notify-hint.is-warning {
-  color: var(--ui-color-warning-400, #fbbf24);
+  color: var(--ui-warning);
 }
 
 /* A switch rather than a checkbox: the row is a single on/off, and the knob
@@ -199,12 +195,8 @@ onScopeDispose(() => {
   height: 24px;
   flex: none;
   border-radius: 999px;
-  background: rgb(15 15 25 / 18%);
+  background: var(--ui-border-accented);
   transition: background-color 0.18s ease;
-}
-
-.dark .qp-notify-switch {
-  background: rgb(255 255 255 / 20%);
 }
 
 .qp-notify-switch[data-on='true'] {
@@ -218,12 +210,13 @@ onScopeDispose(() => {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgb(15 15 25 / 28%);
+  background: var(--ui-text-highlighted);
+  box-shadow: 0 1px 2px var(--qp-shadow);
   transition: transform 0.18s ease;
 }
 
 .qp-notify-switch[data-on='true'] .qp-notify-knob {
+  background: var(--ui-text-inverted);
   transform: translateX(16px);
 }
 
@@ -254,11 +247,11 @@ onScopeDispose(() => {
   border: 1px solid var(--ui-border);
   border-radius: 14px;
   background: var(--ui-bg-elevated);
-  transition: opacity 0.18s ease;
+  transition: background-color 0.18s ease;
 }
 
 .qp-notify-preview.is-quiet {
-  opacity: 0.4;
+  background: var(--ui-bg-muted);
 }
 
 .qp-notify-preview-mark {
@@ -269,7 +262,12 @@ onScopeDispose(() => {
   place-items: center;
   border-radius: 8px;
   background: var(--ui-primary);
-  color: var(--ui-bg);
+  color: var(--ui-text-inverted);
+}
+
+.qp-notify-preview.is-quiet .qp-notify-preview-mark {
+  background: var(--ui-bg-accented);
+  color: var(--ui-text-muted);
 }
 
 .qp-notify-preview-copy {

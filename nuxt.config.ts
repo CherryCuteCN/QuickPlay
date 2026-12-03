@@ -51,7 +51,7 @@ export default defineNuxtConfig({
       ],
     },
   },
-  css: ['~/assets/css/font.css'],
+  css: ['~/assets/css/font.css', '~/assets/css/theme.css'],
   i18n: {
     // Desktop renderer: one set of prerendered routes, locale picked client-side.
     // `no_prefix` keeps every URL unchanged (the Electron shell links to

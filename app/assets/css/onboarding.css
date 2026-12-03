@@ -1,9 +1,5 @@
 .qp-onboard {
   --qp-onboard-width: 568px;
-  --qp-onboard-wash: rgb(255 255 255 / 46%);
-  --qp-onboard-card: rgb(255 255 255 / 74%);
-  --qp-onboard-selection: rgb(24 24 27 / 7%);
-  --qp-onboard-button-text: #fff;
   position: relative;
   isolation: isolate;
   display: grid;
@@ -12,18 +8,11 @@
   overflow: hidden;
 }
 
-.dark .qp-onboard {
-  --qp-onboard-wash: rgb(255 255 255 / 8%);
-  --qp-onboard-card: rgb(27 27 30 / 78%);
-  --qp-onboard-selection: rgb(255 255 255 / 10%);
-  --qp-onboard-button-text: #18181b;
-}
-
 .qp-onboard::before {
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: radial-gradient(ellipse 74% 62% at 50% 12%, var(--qp-onboard-wash), transparent);
+  background: radial-gradient(ellipse 74% 62% at 50% 12%, var(--qp-hero-glow), transparent);
   content: '';
   pointer-events: none;
 }
@@ -169,7 +158,7 @@
 
 .qp-onboard-options {
   border-color: var(--ui-border);
-  background: var(--qp-onboard-card);
+  background: var(--qp-card-fill);
 }
 
 .qp-onboard-provider :deep(:is(.qp-provider-name, .qp-qq-head h2)) {
@@ -207,7 +196,7 @@
 }
 
 button.qp-onboard-row[aria-pressed='true'] {
-  background: var(--qp-onboard-selection);
+  background: var(--qp-indicator);
   color: var(--ui-text-highlighted);
   font-weight: 600;
 }
@@ -288,15 +277,15 @@ button.qp-onboard-row[aria-pressed='false']:hover:enabled,
 .qp-onboard-primary {
   margin-inline-start: auto;
   background: var(--ui-primary);
-  color: var(--qp-onboard-button-text);
+  color: var(--ui-text-inverted);
 }
 
 .qp-onboard-primary:focus-visible {
-  outline-color: var(--qp-onboard-button-text);
+  outline-color: var(--ui-text-inverted);
 }
 
 .qp-onboard-primary:hover:enabled {
-  opacity: 0.88;
+  background: var(--qp-primary-hover);
 }
 
 @media (prefers-reduced-motion: no-preference) {

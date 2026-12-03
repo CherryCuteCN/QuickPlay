@@ -25,40 +25,6 @@ html.qp-glass #__nuxt {
   background-color: transparent !important;
 }
 
-html.qp-glass {
-  color-scheme: light;
-  /* The settings panels' radius, so the pill belongs to the same family. */
-  --qp-radius: 20px;
-  --ui-bg: transparent;
-  --ui-bg-muted: rgb(22 22 28 / 4%);
-  --ui-bg-elevated: rgb(22 22 28 / 6%);
-  --ui-bg-accented: rgb(22 22 28 / 9%);
-  --ui-border: rgb(22 22 28 / 10%);
-  --ui-border-muted: rgb(22 22 28 / 6%);
-  --ui-text: rgb(28 28 32 / 82%);
-  --ui-text-muted: rgb(60 62 72 / 64%);
-  --ui-text-toned: rgb(40 42 50 / 76%);
-  --ui-text-dimmed: rgb(82 84 94 / 54%);
-  --ui-text-highlighted: #1c1c1e;
-  --ui-primary: #18181b;
-}
-
-html.dark.qp-glass {
-  color-scheme: dark;
-  --ui-bg: transparent;
-  --ui-bg-muted: rgb(255 255 255 / 4%);
-  --ui-bg-elevated: rgb(255 255 255 / 7%);
-  --ui-bg-accented: rgb(255 255 255 / 11%);
-  --ui-border: rgb(255 255 255 / 12%);
-  --ui-border-muted: rgb(255 255 255 / 8%);
-  --ui-text: rgb(236 237 242 / 88%);
-  --ui-text-muted: rgb(188 190 200 / 68%);
-  --ui-text-toned: rgb(214 216 224 / 76%);
-  --ui-text-dimmed: rgb(164 166 176 / 58%);
-  --ui-text-highlighted: #f6f6f8;
-  --ui-primary: #f4f4f5;
-}
-
 .qp-player-body {
   display: grid;
   width: 100%;
@@ -83,25 +49,11 @@ html.dark.qp-glass {
 /* ---- surface ------------------------------------------------------------- */
 
 .qp-capsule {
-  /* Theme-dependent ink, so one rule set drives both appearances. */
-  --qp-ink: 22 22 28;
-  --qp-chip: rgb(15 15 25 / 6%);
-  --qp-chip-hover: rgb(15 15 25 / 10%);
-  --qp-track: rgb(15 15 25 / 12%);
-  /* Downloaded but unplayed: visible against the 12% track, quiet enough that the
-     78% fill beside it still reads as "here". */
-  --qp-buffered: rgb(15 15 25 / 26%);
-  --qp-fill: rgb(15 15 25 / 78%);
-  /* The chorus dot and the ring that separates it from the track underneath.
-     Neutral rather than an accent: the pill has no single highlight colour (the
-     album's own tint owns that role), and a coloured mark would compete with the
-     played portion for the same 3px. The ring is the capsule's own surface, so
-     the dot reads as resting on the bar rather than bleeding into it — the bar
-     sits over translucent glass, so an opaque ring is what keeps it crisp. */
-  --qp-hook-mark: rgb(15 15 25 / 82%);
-  --qp-hook-ring: rgb(252 252 253 / 92%);
-  --qp-button-bg: #1c1c1e;
-  --qp-button-ink: #ffffff;
+  --qp-track: rgb(var(--qp-ink) / 14%);
+  --qp-buffered: rgb(var(--qp-ink) / 31%);
+  --qp-fill: rgb(var(--qp-ink) / 80%);
+  --qp-hook-mark: var(--ui-text-highlighted);
+  --qp-hook-ring: var(--qp-capsule-fill);
   /* Resting strength of the album halo; a playing pill breathes around it. */
   --qp-tint-alpha: 0.42;
   /* The content band above every drawer. One number, because the sheet's exit
@@ -114,47 +66,14 @@ html.dark.qp-glass {
   height: 100%;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgb(15 15 25 / 8%);
+  border: 1px solid var(--ui-border);
   border-radius: var(--qp-radius);
-  /* Opaque on purpose. The window is transparent so the corners can follow the
-     capsule, and a CSS blur cannot sample the desktop behind an Electron
-     window — a translucent fill just lets the app underneath read straight
-     through the pill, and those clear pixels also drop clicks on macOS. */
-  background-color: rgb(252 252 253);
-  /* One light source from above. Stacking a wash on top of a second tint layer
-     was what turned the light theme grey and the dark theme muddy. */
-  background-image: linear-gradient(180deg, rgb(255 255 255 / 78%), rgb(255 255 255 / 0%) 62%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 90%),
-    inset 0 0 0 0.5px rgb(255 255 255 / 40%);
+  /* The opaque fill lets the window keep its rounded, transparent corners. */
+  background-color: var(--qp-capsule-fill);
+  background-image: linear-gradient(165deg, var(--qp-sheen), transparent 73%);
+  box-shadow: inset 0 1px 0 var(--qp-sheen);
   /* Rise from the Dock edge, and shrink back into it. */
   transform-origin: 50% 100%;
-}
-
-html.dark.qp-glass .qp-capsule {
-  --qp-ink: 255 255 255;
-  --qp-chip: rgb(255 255 255 / 8%);
-  --qp-chip-hover: rgb(255 255 255 / 15%);
-  --qp-track: rgb(255 255 255 / 16%);
-  /* Same role as light mode, re-toned against the dark pill. */
-  --qp-buffered: rgb(255 255 255 / 32%);
-  --qp-fill: rgb(255 255 255 / 80%);
-  /* Same roles as light mode, re-toned: a light dot that stays visible over the
-     16% track without out-shouting the 80% fill beside it, ringed in the pill's
-     own dark surface so it keeps a crisp edge on either side of the playhead. */
-  --qp-hook-mark: rgb(255 255 255 / 90%);
-  --qp-hook-ring: rgb(30 32 39 / 92%);
-  --qp-button-bg: #f7f7f9;
-  --qp-button-ink: #16171b;
-
-  /* A dark grey rather than near-black, so the pill still reads as floating
-     over the Dock instead of a slab pasted onto it. */
-  border-color: rgb(255 255 255 / 10%);
-  background-color: rgb(30 32 39);
-  background-image: linear-gradient(180deg, rgb(255 255 255 / 7%), rgb(255 255 255 / 0%) 58%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 10%),
-    inset 0 0 0 0.5px rgb(255 255 255 / 5%);
 }
 
 /* ---- album glow ---------------------------------------------------------- */
@@ -201,14 +120,14 @@ html.dark.qp-glass .qp-capsule {
 @keyframes qp-primary-glow {
   from {
     box-shadow:
-      0 1px 2px rgb(15 15 25 / 20%),
-      0 2px 6px rgb(15 15 25 / 12%);
+      0 1px 2px var(--qp-shadow),
+      0 2px 6px var(--qp-select-line);
   }
 
   to {
     box-shadow:
-      0 1px 2px rgb(15 15 25 / 20%),
-      0 3px 12px 1px rgb(15 15 25 / 22%);
+      0 1px 2px var(--qp-shadow),
+      0 2px 10px 2px var(--qp-select-line);
   }
 }
 
@@ -222,7 +141,7 @@ html.dark.qp-glass .qp-capsule {
   width: 200px;
   height: 200px;
   border-radius: 50%;
-  filter: blur(26px) saturate(220%);
+  filter: blur(26px) saturate(155%);
   object-fit: cover;
   transform: translate(-50%, -50%);
 }
@@ -254,15 +173,9 @@ html.dark.qp-glass .qp-capsule {
   border-radius: 12px;
   background: var(--qp-chip);
   box-shadow:
-    inset 0 0 0 1px rgb(var(--qp-ink) / 6%),
-    0 1px 3px rgb(15 15 25 / 10%);
+    inset 0 0 0 1px var(--qp-line),
+    0 1px 3px var(--qp-shadow);
   color: var(--ui-text-muted);
-}
-
-html.dark.qp-glass .qp-capsule-cover {
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 8%),
-    0 1px 4px rgb(0 0 0 / 30%);
 }
 
 .qp-capsule-cover img {
@@ -304,7 +217,7 @@ html.dark.qp-glass .qp-capsule-cover {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
-  color: var(--ui-text-highlighted, #1c1c1e);
+  color: var(--ui-text-highlighted);
   font-size: 14px;
   font-weight: 620;
   letter-spacing: -0.012em;
@@ -421,7 +334,7 @@ html.dark.qp-glass .qp-capsule-cover {
 
 .qp-capsule-button:hover:not(:disabled) {
   background: var(--qp-chip-hover);
-  color: var(--ui-text-highlighted, #1c1c1e);
+  color: var(--ui-text-highlighted);
 }
 
 .qp-capsule-button:active:not(:disabled) {
@@ -433,7 +346,7 @@ html.dark.qp-glass .qp-capsule-cover {
 }
 
 .qp-capsule-button:focus-visible {
-  outline: 2px solid rgb(var(--qp-ink) / 55%);
+  outline: 2px solid var(--ui-primary);
   outline-offset: 1px;
 }
 
@@ -443,17 +356,15 @@ html.dark.qp-glass .qp-capsule-cover {
   width: 32px;
   height: 32px;
   margin-inline: 3px;
-  background: var(--qp-button-bg);
-  color: var(--qp-button-ink);
+  background: var(--ui-primary);
+  color: var(--ui-text-inverted);
   box-shadow:
-    0 1px 2px rgb(15 15 25 / 20%),
-    0 2px 6px rgb(15 15 25 / 12%);
+    0 1px 2px var(--qp-shadow),
+    0 2px 6px var(--qp-select-line);
 }
 
 .qp-capsule-button.is-primary:hover:not(:disabled) {
-  background: var(--qp-button-bg);
-  color: var(--qp-button-ink);
-  filter: brightness(1.12);
+  background: var(--qp-primary-hover);
 }
 
 .qp-capsule-button.is-primary:disabled {
@@ -465,23 +376,23 @@ html.dark.qp-glass .qp-capsule-cover {
    versus a struck-out arrow, or an arrow pair versus a crossed one) is too fine
    a difference to read at 15px while the pill is not being looked at. */
 .qp-capsule-button.is-mode.is-active {
-  background: var(--qp-chip);
-  color: var(--ui-text-highlighted, #1c1c1e);
+  background: var(--qp-indicator);
+  color: var(--ui-text-highlighted);
 }
 
 .qp-capsule-button.is-mode.is-active:hover:not(:disabled) {
-  background: var(--qp-chip-hover);
+  background: var(--qp-select);
 }
 
 /* The lyrics card is a second window, so this button is a switch: tinted while
    the card is up, including when it is locked and the click means "unlock". */
 .qp-capsule-button.is-lyrics.is-active {
-  background: var(--qp-chip);
-  color: var(--ui-text-highlighted, #1c1c1e);
+  background: var(--qp-indicator);
+  color: var(--ui-text-highlighted);
 }
 
 .qp-capsule-button.is-lyrics.is-active:hover:not(:disabled) {
-  background: var(--qp-chip-hover);
+  background: var(--qp-select);
 }
 
 /* Hiding the capsule is a secondary action: it stays out of the way until the
@@ -559,24 +470,19 @@ html.dark.qp-glass .qp-capsule-cover {
 
 .qp-capsule-quality:hover {
   background: var(--qp-chip-hover);
-  color: var(--ui-text-highlighted, #1c1c1e);
+  color: var(--ui-text-highlighted);
 }
 
 .qp-capsule-quality:focus-visible {
-  outline: 2px solid rgb(var(--qp-ink) / 55%);
+  outline: 2px solid var(--ui-primary);
   outline-offset: 1px;
 }
 
 /* The request was capped by the account's plan. Amber rather than red: nothing
    is broken, but the selected level is not what is coming out of the speakers. */
 .qp-capsule-quality.is-degraded {
-  background: rgb(212 160 62 / 18%);
-  color: rgb(150 104 16);
-}
-
-html.dark.qp-glass .qp-capsule-quality.is-degraded {
-  background: rgb(244 196 108 / 16%);
-  color: rgb(244 208 140);
+  background: var(--qp-warning-bg);
+  color: var(--ui-warning);
 }
 
 /* ---- tier sheet ---------------------------------------------------------- */
@@ -628,7 +534,7 @@ html.dark.qp-glass .qp-capsule-quality.is-degraded {
 
 .qp-capsule-sheet-close:hover {
   background: var(--qp-chip-hover);
-  color: var(--ui-text-highlighted, #1c1c1e);
+  color: var(--ui-text-highlighted);
 }
 
 .qp-capsule-tiers {
@@ -667,13 +573,15 @@ html.dark.qp-glass .qp-capsule-quality.is-degraded {
 }
 
 .qp-capsule-tier.is-current {
-  background: var(--qp-chip);
+  background: var(--qp-indicator);
+  box-shadow: inset 0 0 0 1px var(--qp-select-line);
 }
 
 /* A tier the account cannot stream stays listed: the lock and the plan beside
    it are the explanation, and hiding the row would look like a bug. */
-.qp-capsule-tier.is-locked {
-  opacity: 0.55;
+.qp-capsule-tier.is-locked,
+.qp-capsule-tier.is-locked .qp-capsule-tier-name {
+  color: var(--ui-text-muted);
 }
 
 /* "Follow the platform" sits above the tier list and is always a choice, so it
@@ -695,7 +603,7 @@ html.dark.qp-glass .qp-capsule-quality.is-degraded {
 
 .qp-capsule-tier-name {
   overflow: hidden;
-  color: var(--ui-text-highlighted, #1c1c1e);
+  color: var(--ui-text-highlighted);
   font-size: 12px;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -724,23 +632,13 @@ html.dark.qp-glass .qp-capsule-quality.is-degraded {
 }
 
 .qp-capsule-tier-plan[data-plan='vip'] {
-  background: rgb(176 122 32 / 18%);
-  color: rgb(150 100 14);
+  background: var(--qp-warning-bg);
+  color: var(--ui-warning);
 }
 
 .qp-capsule-tier-plan[data-plan='svip'] {
-  background: rgb(120 80 200 / 18%);
-  color: rgb(96 58 176);
-}
-
-html.dark.qp-glass .qp-capsule-tier-plan[data-plan='vip'] {
-  background: rgb(244 196 108 / 16%);
-  color: rgb(244 208 140);
-}
-
-html.dark.qp-glass .qp-capsule-tier-plan[data-plan='svip'] {
-  background: rgb(186 156 255 / 18%);
-  color: rgb(198 176 255);
+  background: var(--ui-bg-accented);
+  color: var(--ui-text-toned);
 }
 
 .qp-capsule-tier-plan-icon {
@@ -752,7 +650,7 @@ html.dark.qp-glass .qp-capsule-tier-plan[data-plan='svip'] {
   width: 12px;
   height: 12px;
   flex: none;
-  color: var(--ui-text-highlighted, #1c1c1e);
+  color: var(--ui-text-highlighted);
 }
 
 .qp-capsule-sheet-note {
@@ -793,17 +691,12 @@ html.dark.qp-glass .qp-capsule-tier-plan[data-plan='svip'] {
 }
 
 .qp-capsule-volume-mute.is-muted {
-  background: rgb(212 160 62 / 18%);
-  color: rgb(150 104 16);
-}
-
-html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
-  background: rgb(244 196 108 / 16%);
-  color: rgb(244 208 140);
+  background: var(--qp-warning-bg);
+  color: var(--ui-warning);
 }
 
 .qp-capsule-volume-mute:focus-visible {
-  outline: 2px solid rgb(var(--qp-ink) / 55%);
+  outline: 2px solid var(--ui-primary);
   outline-offset: 1px;
 }
 
@@ -842,8 +735,8 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   margin-top: -4px;
   border: 0;
   border-radius: 50%;
-  background: var(--ui-text-highlighted, #1c1c1e);
-  box-shadow: 0 1px 3px rgb(15 15 25 / 34%);
+  background: var(--ui-text-highlighted);
+  box-shadow: 0 1px 3px var(--qp-shadow);
   appearance: none;
   -webkit-appearance: none;
   transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -859,8 +752,8 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   height: 12px;
   border: 0;
   border-radius: 50%;
-  background: var(--ui-text-highlighted, #1c1c1e);
-  box-shadow: 0 1px 3px rgb(15 15 25 / 34%);
+  background: var(--ui-text-highlighted);
+  box-shadow: 0 1px 3px var(--qp-shadow);
   transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -870,7 +763,7 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
 }
 
 .qp-capsule-volume-range:focus-visible {
-  outline: 2px solid rgb(var(--qp-ink) / 55%);
+  outline: 2px solid var(--ui-primary);
   outline-offset: 2px;
   border-radius: 999px;
 }
@@ -1019,8 +912,8 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   height: 8px;
   margin-left: -4px;
   border-radius: 50%;
-  background: var(--ui-text-highlighted, #1c1c1e);
-  box-shadow: 0 1px 3px rgb(15 15 25 / 34%);
+  background: var(--ui-text-highlighted);
+  box-shadow: 0 1px 3px var(--qp-shadow);
   opacity: 0;
   transform: translateY(-50%) scale(0.5);
   transition: opacity 150ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -1050,7 +943,7 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   height: 6px;
   margin-left: -1px;
   border-radius: 999px;
-  background: var(--ui-text-highlighted, #1c1c1e);
+  background: var(--ui-text-highlighted);
   opacity: 0;
   transform: translateY(-50%);
   transition: opacity 120ms ease;
@@ -1062,8 +955,8 @@ html.dark.qp-glass .qp-capsule-volume-mute.is-muted {
   bottom: 20px;
   padding: 1px 6px;
   border-radius: 6px;
-  background: var(--qp-button-bg);
-  color: var(--qp-button-ink);
+  background: var(--ui-primary);
+  color: var(--ui-text-inverted);
   font-size: 10.5px;
   font-variant-numeric: tabular-nums;
   font-weight: 620;

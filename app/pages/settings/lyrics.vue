@@ -537,10 +537,6 @@ onScopeDispose(() => {
    `::-webkit-` and `::-moz-` pseudo-elements — a browser drops the whole rule when
    one selector in the list is unknown, which would leave the track unpainted. */
 .qp-lyric-size-range {
-  /* The unfilled part of the track. Defined here rather than borrowed from the UI
-     palette: the filled part is the highlighted text color in both themes, and the
-     track has to sit a step below it in both. */
-  --qp-track: rgb(15 15 25 / 10%);
   min-width: 0;
   flex: 1;
   height: 18px;
@@ -551,17 +547,13 @@ onScopeDispose(() => {
   -webkit-appearance: none;
 }
 
-.dark .qp-lyric-size-range {
-  --qp-track: rgb(255 255 255 / 14%);
-}
-
 .qp-lyric-size-range::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    var(--ui-text-highlighted) 0 var(--qp-level),
-    var(--qp-track) var(--qp-level) 100%
+    var(--ui-primary) 0 var(--qp-level),
+    var(--ui-border-accented) var(--qp-level) 100%
   );
 }
 
@@ -570,8 +562,8 @@ onScopeDispose(() => {
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    var(--ui-text-highlighted) 0 var(--qp-level),
-    var(--qp-track) var(--qp-level) 100%
+    var(--ui-primary) 0 var(--qp-level),
+    var(--ui-border-accented) var(--qp-level) 100%
   );
 }
 
@@ -582,7 +574,7 @@ onScopeDispose(() => {
   border: 0;
   border-radius: 50%;
   background: var(--ui-text-highlighted);
-  box-shadow: 0 1px 3px rgb(15 15 25 / 34%);
+  box-shadow: 0 1px 3px var(--qp-shadow);
   appearance: none;
   -webkit-appearance: none;
 }
@@ -593,7 +585,7 @@ onScopeDispose(() => {
   border: 0;
   border-radius: 50%;
   background: var(--ui-text-highlighted);
-  box-shadow: 0 1px 3px rgb(15 15 25 / 34%);
+  box-shadow: 0 1px 3px var(--qp-shadow);
 }
 
 .qp-lyric-size-range:focus-visible {
@@ -610,11 +602,7 @@ onScopeDispose(() => {
 }
 
 .qp-lyric-hint.is-warning {
-  color: var(--ui-color-warning-600, #b45309);
-}
-
-.dark .qp-lyric-hint.is-warning {
-  color: var(--ui-color-warning-400, #fbbf24);
+  color: var(--ui-warning);
 }
 
 /* ---- font file ----------------------------------------------------------- */
@@ -715,8 +703,8 @@ onScopeDispose(() => {
   margin: 0 20px 16px;
   padding: 16px 20px;
   border-radius: 14px;
-  background: linear-gradient(180deg, rgb(38 40 48 / 94%), rgb(24 25 30 / 94%));
-  color: rgb(250 250 252);
+  background: var(--qp-lyric-panel);
+  color: var(--qp-lyric-ink);
   text-align: center;
   text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
 }

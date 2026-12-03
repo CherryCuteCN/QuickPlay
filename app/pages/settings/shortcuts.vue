@@ -389,13 +389,9 @@ onBeforeUnmount(() => {
 
 .qp-shortcut-error {
   margin: 4px 0 0;
-  color: #e11d48;
+  color: var(--ui-error);
   font-size: 12px;
   line-height: 1.4;
-}
-
-.dark .qp-shortcut-error {
-  color: #fb7185;
 }
 
 .qp-shortcut-actions {
@@ -460,21 +456,15 @@ onBeforeUnmount(() => {
   min-width: 22px;
   height: 24px;
   padding: 0 6px;
-  border: 1px solid rgb(15 15 25 / 12%);
+  border: 1px solid var(--ui-border);
   border-radius: 7px;
-  background: rgb(255 255 255 / 72%);
-  box-shadow: 0 1px 0 rgb(15 15 25 / 8%);
+  background: var(--qp-raised);
+  box-shadow: 0 1px 0 var(--qp-shadow);
   color: var(--ui-text-highlighted);
   font: inherit;
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
-}
-
-.dark .qp-kbd {
-  border-color: rgb(255 255 255 / 16%);
-  background: rgb(255 255 255 / 8%);
-  box-shadow: 0 1px 0 rgb(0 0 0 / 28%);
 }
 
 .qp-shortcut-footer {

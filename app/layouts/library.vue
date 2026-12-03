@@ -10,6 +10,17 @@
  */
 
 const { t } = useI18n()
+const platform = ref<'mac' | 'win' | 'other'>()
+
+onMounted(() => {
+  const native = window.quickplay?.platform
+  if (native === 'darwin')
+    platform.value = 'mac'
+  else if (native === 'win32')
+    platform.value = 'win'
+  else
+    platform.value = 'other'
+})
 
 useHead({
   title: () => t('library.title'),
@@ -18,7 +29,7 @@ useHead({
 </script>
 
 <template>
-  <div class="qp-library-body">
+  <div class="qp-library-body" :data-platform="platform">
     <slot />
   </div>
 </template>

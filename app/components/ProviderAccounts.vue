@@ -570,23 +570,13 @@ onBeforeUnmount(() => {
 }
 
 .qp-provider-plan[data-plan='vip'] {
-  background: rgb(176 122 32 / 16%);
-  color: rgb(140 90 12);
+  background: var(--qp-warning-bg);
+  color: var(--ui-warning);
 }
 
 .qp-provider-plan[data-plan='svip'] {
-  background: rgb(120 80 200 / 16%);
-  color: rgb(94 56 168);
-}
-
-.dark .qp-provider-plan[data-plan='vip'] {
-  background: rgb(244 196 108 / 16%);
-  color: rgb(244 208 140);
-}
-
-.dark .qp-provider-plan[data-plan='svip'] {
-  background: rgb(186 156 255 / 18%);
-  color: rgb(198 176 255);
+  background: var(--ui-bg-accented);
+  color: var(--ui-text-toned);
 }
 
 .qp-provider-meta {
@@ -651,8 +641,8 @@ onBeforeUnmount(() => {
   padding: 0 14px 0 10px;
   border: 0;
   border-radius: 999px;
-  background: #0eae72;
-  color: #fff;
+  background: var(--ui-success);
+  color: var(--ui-text-inverted);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -661,7 +651,7 @@ onBeforeUnmount(() => {
 
 .qp-qq-login:hover:not(:disabled),
 .qp-qq-refresh:hover {
-  background: #0c9a64;
+  background: color-mix(in srgb, var(--ui-success) 90%, var(--ui-text-inverted));
 }
 
 .qp-qq-login:disabled,
@@ -676,7 +666,8 @@ onBeforeUnmount(() => {
   border: 1px solid var(--ui-border);
   border-radius: 999px;
   background: transparent;
-  color: var(--ui-text);  font: inherit;
+  color: var(--ui-text);
+  font: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -687,12 +678,8 @@ onBeforeUnmount(() => {
 }
 
 .qp-qq-revoke.is-confirm {
-  border-color: rgb(225 29 72 / 45%);
-  color: #e11d48;
-}
-
-.dark .qp-qq-revoke.is-confirm {
-  color: #fb7185;
+  border-color: color-mix(in srgb, var(--ui-error) 56%, transparent);
+  color: var(--ui-error);
 }
 
 .qp-qq-login:focus-visible,
@@ -800,31 +787,21 @@ onBeforeUnmount(() => {
   padding: 24px;
   inset: 0;
   place-items: center;
-  background: rgb(9 9 11 / 28%);
+  background: var(--qp-scrim);
   -webkit-app-region: no-drag;
   app-region: no-drag;
-}
-
-.dark .qp-qq-layer {
-  background: rgb(0 0 0 / 45%);
 }
 
 .qp-qq-dialog {
   width: min(360px, 100%);
   padding: 22px 22px 20px;
-  border: 1px solid rgb(15 15 25 / 10%);
+  border: 1px solid var(--ui-border);
   border-radius: 20px;
-  background: rgb(255 255 255 / 92%);
-  box-shadow: 0 24px 60px rgb(0 0 0 / 18%);
+  background: var(--qp-raised);
+  box-shadow: 0 24px 60px var(--qp-shadow);
   outline: none;
   -webkit-app-region: no-drag;
   app-region: no-drag;
-}
-
-.dark .qp-qq-dialog {
-  border-color: rgb(255 255 255 / 14%);
-  background: rgb(22 24 32 / 94%);
-  box-shadow: 0 24px 60px rgb(0 0 0 / 40%);
 }
 
 .qp-qq-inline {
@@ -875,7 +852,7 @@ onBeforeUnmount(() => {
   place-items: center;
   border-radius: 16px;
   background: #fff;
-  color: #71717a;
+  color: #545454;
   font-size: 13px;
 }
 
@@ -887,8 +864,8 @@ onBeforeUnmount(() => {
 .qp-qq-pending {
   width: 28px;
   height: 28px;
-  border: 2px solid rgb(14 174 114 / 25%);
-  border-top-color: #0eae72;
+  border: 2px solid rgb(8 109 76 / 25%);
+  border-top-color: #086d4c;
   border-radius: 50%;
   animation: qp-qq-spin 0.8s linear infinite;
 }

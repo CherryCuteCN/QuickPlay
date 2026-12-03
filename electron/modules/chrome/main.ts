@@ -45,6 +45,7 @@ export interface GlassWindows {
   settings: BrowserWindow | null
   onboarding: BrowserWindow | null
   search: BrowserWindow | null
+  library: BrowserWindow | null
 }
 
 export function syncGlass(win: BrowserWindow): void {
@@ -130,13 +131,15 @@ export function installChrome(glassWindows: () => GlassWindows): void {
   })
 
   nativeTheme.on('updated', () => {
-    const { settings, onboarding, search } = glassWindows()
+    const { settings, onboarding, search, library } = glassWindows()
     if (settings && !settings.isDestroyed())
       syncSettingsMaterial(settings)
     if (onboarding)
       syncSettingsMaterial(onboarding)
-    if (search && !search.isDestroyed())
+    if (search)
       syncGlass(search)
+    if (library)
+      syncGlass(library)
 
     // Theme changes can originate outside any window (tray menu). Every open
     // renderer must hear about it or its color mode goes stale until reload.

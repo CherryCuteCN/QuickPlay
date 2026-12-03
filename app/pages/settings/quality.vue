@@ -300,22 +300,13 @@ function tierSpec(tier: QualityTier): string {
 }
 
 .qp-tier-plan[data-plan='vip'] {
-  background: rgb(176 122 32 / 16%);
-  color: rgb(140 90 12);
+  background: var(--qp-warning-bg);
+  color: var(--ui-warning);
 }
 
 .qp-tier-plan[data-plan='svip'] {
-  background: rgb(120 80 200 / 16%);
-  color: rgb(94 56 168);
+  background: var(--ui-bg-accented);
+  color: var(--ui-text-toned);
 }
 
-.dark .qp-tier-plan[data-plan='vip'] {
-  background: rgb(244 196 108 / 16%);
-  color: rgb(244 208 140);
-}
-
-.dark .qp-tier-plan[data-plan='svip'] {
-  background: rgb(186 156 255 / 18%);
-  color: rgb(198 176 255);
-}
 </style>
