@@ -38,7 +38,10 @@ class TestWindow extends EventEmitter {
   loadURL = vi.fn(async (_url: string) => {})
   showInactive = vi.fn()
   destroy = vi.fn(() => { this.isDestroyed.mockReturnValue(true) })
-  webContents = { executeJavaScript: vi.fn(async (_source: string) => 0) }
+  webContents = Object.assign(new EventEmitter(), {
+    executeJavaScript: vi.fn(async (_source: string) => 0),
+    setWindowOpenHandler: vi.fn(),
+  })
 }
 
 describe('first-run window reveal', () => {

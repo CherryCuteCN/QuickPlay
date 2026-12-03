@@ -1,4 +1,5 @@
-import { BrowserWindow, globalShortcut, ipcMain } from 'electron'
+import { handleDesktopRequest } from '../host/ipc.js'
+import { BrowserWindow, globalShortcut } from 'electron'
 import {
   canonicalAccelerator,
   conflictingShortcut,
@@ -291,18 +292,18 @@ export function installShortcuts(publish: PublishOpenSettings): void {
   map = readShortcutMap(process.platform)
   adoptDefaults(readClearedShortcuts())
 
-  ipcMain.handle(SHORTCUTS_LIST, () => snapshot())
-  ipcMain.handle(SHORTCUTS_SET, (_event, id: unknown, accelerator: unknown) => {
+  handleDesktopRequest(SHORTCUTS_LIST, () => snapshot())
+  handleDesktopRequest(SHORTCUTS_SET, (_event, id: unknown, accelerator: unknown) => {
     if (!isShortcutId(id) || (accelerator !== null && typeof accelerator !== 'string'))
       return { ok: false, reason: 'invalid' } satisfies ShortcutWriteResult
     return assign(id, accelerator)
   })
-  ipcMain.handle(SHORTCUTS_RESET, (_event, id: unknown) => {
+  handleDesktopRequest(SHORTCUTS_RESET, (_event, id: unknown) => {
     if (id !== undefined && !isShortcutId(id))
       return snapshot()
     return reset(isShortcutId(id) ? id : undefined)
   })
-  ipcMain.handle(SHORTCUTS_SUSPEND, (event, paused: unknown) => {
+  handleDesktopRequest(SHORTCUTS_SUSPEND, (event, paused: unknown) => {
     if (paused !== true && paused !== false)
       return
     if (paused)

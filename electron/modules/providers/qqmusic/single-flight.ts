@@ -44,12 +44,14 @@ export function createSingleFlight<T>(): SingleFlight<T> {
     run(task: () => Promise<T>): Promise<T> {
       if (inFlight)
         return inFlight
-      inFlight = task().finally(() => {
+      const running = task().finally(() => {
         // Cleared on both outcomes: a failed lookup must not pin every later
         // caller to the same rejection.
-        inFlight = null
+        if (inFlight === running)
+          inFlight = null
       })
-      return inFlight
+      inFlight = running
+      return running
     },
     reset() {
       inFlight = null

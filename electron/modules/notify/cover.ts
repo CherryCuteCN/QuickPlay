@@ -9,6 +9,7 @@
  */
 
 import { nativeImage, net } from 'electron'
+import { ARTWORK_ORIGINS } from '../host/csp.js'
 
 /** Longest a cover fetch may take before the banner is posted without it. */
 const FETCH_TIMEOUT_MS = 3000
@@ -40,17 +41,40 @@ function remember(url: string, image: Electron.NativeImage): void {
 export async function coverImage(url: string | null): Promise<Electron.NativeImage | null> {
   if (!url)
     return null
+  const parsed = URL.parse(url)
+  if (!parsed || parsed.username || parsed.password || !ARTWORK_ORIGINS.includes(parsed.origin))
+    return null
   const cached = cache.get(url)
   if (cached)
     return cached
   try {
-    const response = await net.fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
-    if (!response.ok)
+    const response = await net.fetch(parsed.href, {
+      credentials: 'omit',
+      redirect: 'error',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    })
+    if (!response.ok || !response.body) {
+      await response.body?.cancel()
       return null
-    const bytes = Buffer.from(await response.arrayBuffer())
-    if (bytes.byteLength === 0 || bytes.byteLength > MAX_COVER_BYTES)
+    }
+
+    const chunks: Uint8Array[] = []
+    let size = 0
+    const reader = response.body.getReader()
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done)
+        break
+      size += value.byteLength
+      if (size > MAX_COVER_BYTES) {
+        await reader.cancel()
+        return null
+      }
+      chunks.push(value)
+    }
+    if (size === 0)
       return null
-    const image = nativeImage.createFromBuffer(bytes)
+    const image = nativeImage.createFromBuffer(Buffer.concat(chunks, size))
     // A response that is not an image (an error page, a redirect to html)
     // decodes to an empty image rather than failing.
     if (image.isEmpty())

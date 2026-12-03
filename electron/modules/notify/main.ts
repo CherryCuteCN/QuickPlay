@@ -16,7 +16,8 @@
  *   silent app can say which of the two is responsible.
  */
 
-import { BrowserWindow, Notification, ipcMain } from 'electron'
+import { handleDesktopRequest } from '../host/ipc.js'
+import { BrowserWindow, Notification } from 'electron'
 import { createNoticePlanner, isPermissionDenial, type NowPlayingNotice } from '@quickplay/notify'
 import type { NotifySettings, NotifyStatus } from '../../../shared/notify.js'
 import { NOTIFY_ENABLED_WRITE, NOTIFY_SETTINGS, NOTIFY_STATE, NOTIFY_STATUS } from './contract.js'
@@ -66,9 +67,9 @@ export function installNotifications(): void {
     return
   installed = true
 
-  ipcMain.handle(NOTIFY_SETTINGS, () => readNotifySettings())
-  ipcMain.handle(NOTIFY_STATUS, () => notifyStatus())
-  ipcMain.handle(NOTIFY_ENABLED_WRITE, (_event, raw: unknown) => {
+  handleDesktopRequest(NOTIFY_SETTINGS, () => readNotifySettings())
+  handleDesktopRequest(NOTIFY_STATUS, () => notifyStatus())
+  handleDesktopRequest(NOTIFY_ENABLED_WRITE, (_event, raw: unknown) => {
     if (typeof raw !== 'boolean')
       return readNotifySettings()
     const settings: NotifySettings = { enabled: raw }

@@ -1,5 +1,6 @@
+import { handleDesktopRequest } from '../host/ipc.js'
 import { once } from 'node:events'
-import { app, autoUpdater as nativeUpdater, ipcMain, net, type IpcMainInvokeEvent } from 'electron'
+import { app, autoUpdater as nativeUpdater, net, type IpcMainInvokeEvent } from 'electron'
 import { desktopUpdater, isNewerRelease, latestStableRelease, useReleaseFeed, type UpdateState } from '@quickplay/updater'
 import { rendererUrl } from '../host/url.js'
 import { logger } from '../log/index.js'
@@ -123,22 +124,22 @@ export function installUpdaterModule(): void {
       throw new Error('Invalid updater window')
   }
 
-  ipcMain.handle(UPDATE_READ, (event) => {
+  handleDesktopRequest(UPDATE_READ, (event) => {
     assertSettingsWindow(event)
     return state
   })
-  ipcMain.handle(UPDATE_CHECK, (event) => {
+  handleDesktopRequest(UPDATE_CHECK, (event) => {
     assertSettingsWindow(event)
     return checkOnce()
   })
-  ipcMain.handle(UPDATE_MIRROR, (event, enabled: unknown) => {
+  handleDesktopRequest(UPDATE_MIRROR, (event, enabled: unknown) => {
     assertSettingsWindow(event)
     if (!mirror || typeof enabled !== 'boolean' || state.phase === 'downloading' || state.phase === 'installing')
       return
     saveMirrorPreference(enabled)
     publish({ mirrorEnabled: enabled })
   })
-  ipcMain.handle(UPDATE_INSTALL, (event) => {
+  handleDesktopRequest(UPDATE_INSTALL, (event) => {
     assertSettingsWindow(event)
     if (!updater || (state.phase !== 'ready' && state.phase !== 'installFailed'))
       return

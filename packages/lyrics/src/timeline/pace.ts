@@ -72,7 +72,7 @@ export function measurePace(
     if (line.words.length > 0)
       return (line.words.at(-1)!.end - line.start) / line.weight
     const slot = slots[index]
-    if (slot === null || slot <= 0 || slot > BREAK_SLOT)
+    if (slot === undefined || slot === null || slot <= 0 || slot > BREAK_SLOT)
       return null
     return slot / line.weight
   })

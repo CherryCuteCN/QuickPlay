@@ -1,7 +1,8 @@
 import { app } from 'electron'
-import { existsSync, statSync } from 'node:fs'
-import { join, relative, resolve, sep } from 'node:path'
+import { existsSync, realpathSync } from 'node:fs'
+import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { findPublicFile } from './public-file.js'
 
 // The bundle's `import.meta.url` is dist/main.js, and preload.cjs is emitted beside it.
 const moduleDir = fileURLToPath(new URL('.', import.meta.url))
@@ -21,52 +22,34 @@ export function preloadPath(): string {
   return unpackPath(join(moduleDir, 'preload.cjs'))
 }
 
-const publicFileCache = new Map<string, string | null>()
+const PUBLIC_CACHE_LIMIT = 512
+const publicFileCache = new Map<string, string>()
+let packagedPublicRoot: string | undefined
 
-function isFile(target: string): boolean {
-  try {
-    return statSync(target).isFile()
+export function resolvePublicFile(pathname: string): string | null {
+  if (app.isPackaged) {
+    const cached = publicFileCache.get(pathname)
+    if (cached !== undefined)
+      return cached
   }
-  catch {
-    return false
-  }
-}
 
-function lookupPublicFile(pathname: string): string | null {
-  const root = publicDir()
-  let decoded = pathname
+  let root: string
   try {
-    decoded = decodeURIComponent(pathname)
+    root = packagedPublicRoot ?? realpathSync(publicDir())
   }
   catch {
     return null
   }
-
-  const trimmed = decoded.replace(/^\/+/, '')
-  const candidates = trimmed
-    ? [trimmed, join(trimmed, 'index.html'), `${trimmed}.html`]
-    : ['index.html']
-
-  for (const candidate of candidates) {
-    const target = resolve(root, candidate)
-    const rel = relative(root, target)
-    if (rel.startsWith('..') || rel.includes(`..${sep}`) || (rel !== '' && rel.startsWith(sep)))
-      continue
-    if (!isFile(target))
-      continue
-    return target
+  const file = findPublicFile(root, pathname)
+  if (app.isPackaged) {
+    packagedPublicRoot = root
+    if (file) {
+      if (publicFileCache.size >= PUBLIC_CACHE_LIMIT)
+        publicFileCache.delete(publicFileCache.keys().next().value!)
+      publicFileCache.set(pathname, file)
+    }
   }
-
-  return null
-}
-
-export function resolvePublicFile(pathname: string): string | null {
-  const cached = publicFileCache.get(pathname)
-  if (cached !== undefined)
-    return cached
-  const resolved = lookupPublicFile(pathname)
-  publicFileCache.set(pathname, resolved)
-  return resolved
+  return file
 }
 
 export function staticBuildReady(): boolean {

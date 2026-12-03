@@ -7,7 +7,7 @@
  * overlay from needing to know that QQ Music exists.
  */
 
-import { ipcMain } from 'electron'
+import { handleDesktopRequest } from '../../host/ipc.js'
 import { LYRIC_SHEET } from './contract.js'
 import { resolveLyricSheet } from './registry.js'
 
@@ -22,7 +22,7 @@ export function installLyricIpc(): void {
     return
   installed = true
 
-  ipcMain.handle(LYRIC_SHEET, async (_event, rawProvider: unknown, rawSongId: unknown) => {
+  handleDesktopRequest(LYRIC_SHEET, async (_event, rawProvider: unknown, rawSongId: unknown) => {
     if (typeof rawProvider !== 'string' || !PROVIDER_ID.test(rawProvider))
       return null
     if (typeof rawSongId !== 'string' || !SONG_ID.test(rawSongId))

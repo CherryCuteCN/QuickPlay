@@ -14,7 +14,8 @@
  * lets the app behind show through and, on macOS, drops clicks on those pixels.
  */
 
-import { app, BrowserWindow, ipcMain, screen, type WebContents } from 'electron'
+import { onDesktopMessage } from '../host/ipc.js'
+import { app, BrowserWindow, screen, type WebContents } from 'electron'
 import { isPlayPayload, type PlayPayload } from '../../../shared/player.js'
 import { loadRenderer } from '../host/load.js'
 import { recordPlay } from '../library/journal.js'
@@ -81,7 +82,7 @@ export function installPlayer(): void {
     quitting = true
   })
 
-  ipcMain.on(PLAYER_READY, (event) => {
+  onDesktopMessage(PLAYER_READY, (event) => {
     if (!isPlayerContents(event.sender))
       return
     pageReady = true
@@ -104,7 +105,7 @@ export function installPlayer(): void {
       present(win)
   })
 
-  ipcMain.on(PLAYER_PLAY, (_event, raw: unknown) => {
+  onDesktopMessage(PLAYER_PLAY, (_event, raw: unknown) => {
     if (!isPlayPayload(raw))
       return
     current = raw
@@ -131,7 +132,7 @@ export function installPlayer(): void {
     sendTrack(ensurePlayerWindow())
   })
 
-  ipcMain.on(PLAYER_HIDE, (event) => {
+  onDesktopMessage(PLAYER_HIDE, (event) => {
     if (!isPlayerContents(event.sender))
       return
     concealPlayerWindow()
@@ -145,13 +146,13 @@ export function installPlayer(): void {
    * playing. The play journal is deliberately not touched — that records what the
    * listener chose, and a song that merely came next is not a choice.
    */
-  ipcMain.on(PLAYER_FOLLOW, (event, raw: unknown) => {
+  onDesktopMessage(PLAYER_FOLLOW, (event, raw: unknown) => {
     if (!isPlayerContents(event.sender) || !isPlayPayload(raw))
       return
     current = raw
   })
 
-  ipcMain.on(PLAYER_RESIZE, (event, raw: unknown) => {
+  onDesktopMessage(PLAYER_RESIZE, (event, raw: unknown) => {
     if (!isPlayerContents(event.sender) || typeof raw !== 'number' || !Number.isFinite(raw))
       return
     const win = heldWindow('player')

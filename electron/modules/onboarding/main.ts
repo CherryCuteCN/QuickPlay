@@ -1,4 +1,5 @@
-import { app, BrowserWindow, ipcMain, screen, type IpcMainInvokeEvent } from 'electron'
+import { handleDesktopRequest } from '../host/ipc.js'
+import { app, BrowserWindow, screen, type IpcMainInvokeEvent } from 'electron'
 import { settingsWindowChrome } from '../chrome/main.js'
 import { centeredBounds, revealOnboarding } from './reveal.js'
 import { loadRenderer } from '../host/load.js'
@@ -30,12 +31,12 @@ export function installOnboarding(): (() => boolean) {
     return win
   }
 
-  ipcMain.handle(ONBOARDING_READY, (event) => {
+  handleDesktopRequest(ONBOARDING_READY, (event) => {
     senderWindow(event)
     return { languages: app.getPreferredSystemLanguages() }
   })
   let reveal: Promise<void> | undefined
-  ipcMain.handle(ONBOARDING_REVEAL, (event, animated: unknown) => {
+  handleDesktopRequest(ONBOARDING_REVEAL, (event, animated: unknown) => {
     const win = senderWindow(event)
     reveal ??= revealOnboarding(win, animated === true, store.hasIntro() ? store.claimIntro : undefined).catch((error: unknown) => {
       logger('onboarding').warn('Could not animate the first-run window', { error })
@@ -43,7 +44,7 @@ export function installOnboarding(): (() => boolean) {
     })
     return reveal
   })
-  ipcMain.handle(ONBOARDING_FINISH, (event) => {
+  handleDesktopRequest(ONBOARDING_FINISH, (event) => {
     const win = senderWindow(event)
     store.finish()
     openSettingsWindow()

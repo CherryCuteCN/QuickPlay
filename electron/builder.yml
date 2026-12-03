@@ -12,6 +12,7 @@ directories:
 files:
   - package.json
   - electron/dist/**/*
+  - "!electron/dist/**/*.map"
   - .output/public/**/*
   - "!node_modules/**"
 asar: true

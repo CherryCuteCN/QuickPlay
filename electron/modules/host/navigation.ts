@@ -1,44 +1,28 @@
 import { shell, type WebContents } from 'electron'
-import { APP_HOST, APP_SCHEME, devServerUrl } from './url.js'
+import { isRendererUrl } from './url.js'
 
-function sameOrigin(url: string, base: string): boolean {
-  try {
-    const actual = new URL(url)
-    const expected = new URL(base)
-    // Custom schemes such as `app:` have an opaque origin (`null`) in the
-    // main process, so protocol + host is the comparison that stays exact.
-    return actual.protocol === expected.protocol && actual.host === expected.host
-  }
-  catch {
-    return false
-  }
-}
-
-function isDevUrl(url: string): boolean {
-  const devUrl = devServerUrl()
-  return devUrl !== null && sameOrigin(url, devUrl)
-}
-
-function isAppUrl(url: string): boolean {
-  return sameOrigin(url, `${APP_SCHEME}://${APP_HOST}`)
-}
-
-function isExternalWebUrl(url: string): boolean {
-  return (url.startsWith('https://') || url.startsWith('http://')) && !isDevUrl(url)
+function openExternalLink(value: string): void {
+  const url = URL.parse(value)
+  if (url && (url.protocol === 'https:' || url.protocol === 'http:')
+    && !url.username && !url.password && !isRendererUrl(value))
+    void shell.openExternal(url.href).catch(() => {})
 }
 
 export function attachNavigationGuards(contents: WebContents): void {
   contents.setWindowOpenHandler(({ url }) => {
-    if (isExternalWebUrl(url))
-      void shell.openExternal(url)
+    openExternalLink(url)
     return { action: 'deny' }
   })
 
-  contents.on('will-navigate', (event, url) => {
-    if (isAppUrl(url) || isDevUrl(url))
+  contents.on('will-navigate', (event) => {
+    if (isRendererUrl(event.url))
       return
     event.preventDefault()
-    if (isExternalWebUrl(url))
-      void shell.openExternal(url)
+    openExternalLink(event.url)
   })
+  contents.on('will-redirect', (event) => {
+    if (!isRendererUrl(event.url))
+      event.preventDefault()
+  })
+  contents.on('will-attach-webview', event => event.preventDefault())
 }

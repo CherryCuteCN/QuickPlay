@@ -18,7 +18,8 @@
  * position and loaded pages survive.
  */
 
-import { app, BrowserWindow, ipcMain, screen, systemPreferences, type WebContents } from 'electron'
+import { handleDesktopRequest, onDesktopMessage } from '../host/ipc.js'
+import { app, BrowserWindow, screen, systemPreferences, type WebContents } from 'electron'
 import { MAC_VIBRANCY } from '../chrome/main.js'
 import {
   isLibraryPageRequest,
@@ -126,14 +127,14 @@ export function installLibrary(): void {
     quitting = true
   })
 
-  ipcMain.handle(LIBRARY_PAGE, async (_event, raw: unknown) => {
+  handleDesktopRequest(LIBRARY_PAGE, async (_event, raw: unknown) => {
     const request = parsePageRequest(raw)
     if (!request)
       return null
     return readPage(request)
   })
 
-  ipcMain.handle(LIBRARY_PLAYLIST, async (_event, rawProvider: unknown, rawId: unknown, rawPage: unknown) => {
+  handleDesktopRequest(LIBRARY_PLAYLIST, async (_event, rawProvider: unknown, rawId: unknown, rawPage: unknown) => {
     if (typeof rawProvider !== 'string' || !LIBRARY_PROVIDER_PATTERN.test(rawProvider))
       return null
     if (typeof rawId !== 'string' || !LIBRARY_ID_PATTERN.test(rawId))
@@ -144,9 +145,9 @@ export function installLibrary(): void {
     return readPlaylist(rawProvider, rawId, page)
   })
 
-  ipcMain.handle(LIBRARY_SETTINGS, () => readLibrarySettings())
+  handleDesktopRequest(LIBRARY_SETTINGS, () => readLibrarySettings())
 
-  ipcMain.handle(LIBRARY_SIDE_WRITE, (_event, raw: unknown) => {
+  handleDesktopRequest(LIBRARY_SIDE_WRITE, (_event, raw: unknown) => {
     const current = readLibrarySettings()
     if (!isLibrarySide(raw))
       return current
@@ -164,7 +165,7 @@ export function installLibrary(): void {
     return settings
   })
 
-  ipcMain.handle(LIBRARY_PROVIDER_WRITE, (_event, raw: unknown) => {
+  handleDesktopRequest(LIBRARY_PROVIDER_WRITE, (_event, raw: unknown) => {
     const current = readLibrarySettings()
     if (!isLibraryProviderId(raw))
       return current
@@ -185,24 +186,24 @@ export function installLibrary(): void {
    * surface that reacted to it would then fight the listener's next click. The
    * settings page does not paint the view, so nothing else needs to hear it.
    */
-  ipcMain.handle(LIBRARY_VIEW_WRITE, (_event, raw: unknown) => {
+  handleDesktopRequest(LIBRARY_VIEW_WRITE, (_event, raw: unknown) => {
     const current = readLibrarySettings()
     const view: LibraryView = libraryView(raw)
     writeLibrarySettings({ ...current, view })
     return view
   })
 
-  ipcMain.on(LIBRARY_TOGGLE, () => {
+  onDesktopMessage(LIBRARY_TOGGLE, () => {
     toggleLibraryWindow()
   })
 
-  ipcMain.on(LIBRARY_HIDE, (event) => {
+  onDesktopMessage(LIBRARY_HIDE, (event) => {
     if (!isLibraryContents(event.sender))
       return
     concealLibraryWindow()
   })
 
-  ipcMain.on(LIBRARY_READY, (event) => {
+  onDesktopMessage(LIBRARY_READY, (event) => {
     if (!isLibraryContents(event.sender))
       return
     pageReady = true

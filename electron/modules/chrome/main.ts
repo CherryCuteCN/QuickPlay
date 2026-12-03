@@ -1,6 +1,7 @@
+import { onDesktopMessage } from '../host/ipc.js'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BrowserWindow, ipcMain, nativeTheme } from 'electron'
+import { app, BrowserWindow, nativeTheme } from 'electron'
 import { isThemePreference, WINDOW_CHROME_CHANGED, WINDOW_CHROME_READ, WINDOW_CHROME_WRITE, type ThemePreference } from './contract.js'
 
 export const TITLE_BAR_HEIGHT = 64
@@ -119,11 +120,11 @@ export function installChrome(glassWindows: () => GlassWindows): void {
     return
   chromeChannelReady = true
 
-  ipcMain.on(WINDOW_CHROME_READ, (event) => {
+  onDesktopMessage(WINDOW_CHROME_READ, (event) => {
     event.returnValue = nativeTheme.themeSource
   })
 
-  ipcMain.on(WINDOW_CHROME_WRITE, (event, preference: unknown) => {
+  onDesktopMessage(WINDOW_CHROME_WRITE, (event, preference: unknown) => {
     const win = BrowserWindow.fromWebContents(event.sender)
     if (!win || win.isDestroyed() || !isThemePreference(preference))
       return

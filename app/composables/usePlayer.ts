@@ -45,7 +45,7 @@ export interface PlayRequest {
    * only itself makes all four of them behave like "repeat one". Passing the
    * list is what gives the queue something to walk.
    */
-  queue?: readonly Song[]
+  queue?: ReadonlyArray<Song & { artwork?: string | null }>
   /** Where `song` sits in `queue`. */
   index?: number
 }

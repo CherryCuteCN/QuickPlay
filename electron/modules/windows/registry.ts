@@ -1,6 +1,7 @@
 import { BrowserWindow, app } from 'electron'
 import { installChrome, syncSettingsMaterial } from '../chrome/main.js'
 import { watchRendererErrors } from '../crash/main.js'
+import { registerRendererContents } from '../host/ipc.js'
 import { attachNavigationGuards } from '../host/navigation.js'
 import { preloadPath } from '../host/paths.js'
 import {
@@ -156,6 +157,7 @@ export function heldWindow(slot: DesktopShell): BrowserWindow | null {
 }
 
 function remember(win: BrowserWindow, slot: DesktopShell): void {
+  registerRendererContents(win.webContents)
   if (slot === 'onboarding')
     onboardingWindow = win
   else if (slot === 'main')

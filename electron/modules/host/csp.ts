@@ -15,14 +15,13 @@ import { devServerUrl } from './url.js'
 // one at any time, so the policy allows the provider's domains wholesale instead
 // of pinning one host and breaking the day a mirror rotates. Adding a provider
 // means adding its domains here — never widening this to bare `https:`.
-const QQ_ARTWORK = ['https://y.gtimg.cn', 'https://y.qq.com']
+export const ARTWORK_ORIGINS = ['https://y.gtimg.cn', 'https://y.qq.com']
 const QQ_MEDIA = [
   'https://qqmusic.qq.com',
   'https://*.qqmusic.qq.com',
   'https://*.tc.qq.com',
 ]
 
-const ARTWORK_ORIGINS = QQ_ARTWORK.join(' ')
 const MEDIA_ORIGINS = QQ_MEDIA.join(' ')
 
 export const CONTENT_SECURITY_POLICY = [
@@ -30,7 +29,7 @@ export const CONTENT_SECURITY_POLICY = [
   'script-src \'self\' \'unsafe-inline\'',
   'style-src \'self\' \'unsafe-inline\'',
   'font-src \'self\' data:',
-  `img-src 'self' data: blob: ${ARTWORK_ORIGINS}`,
+  `img-src 'self' data: blob: ${ARTWORK_ORIGINS.join(' ')}`,
   // `blob:` is not needed for progressive playback — a Media Source handle would
   // be the only thing that creates a blob url. It stays here so an embedded
   // media element in a future feature does not need a policy change.
@@ -57,7 +56,7 @@ function devContentSecurityPolicy(): string {
     `script-src 'self' 'unsafe-inline' ${local.join(' ')}`,
     `style-src 'self' 'unsafe-inline' ${local.join(' ')}`,
     'font-src \'self\' data:',
-    `img-src 'self' data: blob: ${ARTWORK_ORIGINS} ${local.join(' ')}`,
+    `img-src 'self' data: blob: ${ARTWORK_ORIGINS.join(' ')} ${local.join(' ')}`,
     `media-src 'self' blob: ${MEDIA_ORIGINS}`,
     `connect-src 'self' ${MEDIA_ORIGINS} ${local.join(' ')} ${sockets.join(' ')}`,
     'object-src \'none\'',
@@ -77,7 +76,7 @@ export function installDevContentSecurityPolicy(): void {
   const origin = new URL(devUrl).origin
   const policy = devContentSecurityPolicy()
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-    if (details.resourceType !== 'mainFrame' || !details.url.startsWith(origin))
+    if (details.resourceType !== 'mainFrame' || URL.parse(details.url)?.origin !== origin)
       return callback({})
     const headers = details.responseHeaders ?? {}
     const existing = Object.keys(headers).some(key => key.toLowerCase() === 'content-security-policy')

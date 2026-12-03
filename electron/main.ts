@@ -60,7 +60,7 @@ function boot(): void {
   }
 
   // Same shape: a development check of the crash path, also invisible to users.
-  if (process.argv.includes(VERIFY_CRASH_ARGUMENT)) {
+  if (isCrashVerification()) {
     void app.whenReady()
       .then(() => runCrashVerification())
       .catch((error: unknown) => reportStartupFailure(error))
@@ -132,17 +132,21 @@ function boot(): void {
  * concurrently is harmless. The crash verification has the same requirement.
  */
 function isAccountDiagnostic(): boolean {
-  return process.argv.includes(DIAG_ACCOUNT_ARGUMENT)
+  return !app.isPackaged && process.argv.includes(DIAG_ACCOUNT_ARGUMENT)
+}
+
+function isCrashVerification(): boolean {
+  return !app.isPackaged && process.argv.includes(VERIFY_CRASH_ARGUMENT)
 }
 
 /** True when this launch is a development diagnostic, which skips the lock. */
 function isDiagnosticLaunch(): boolean {
-  return isAccountDiagnostic() || process.argv.includes(VERIFY_CRASH_ARGUMENT)
+  return isAccountDiagnostic() || isCrashVerification()
 }
 
 const testProfileArgument = '--test-profile='
 const testProfile = process.argv.find(argument => argument.startsWith(testProfileArgument))?.slice(testProfileArgument.length)
-if (testProfile !== undefined) {
+if (!app.isPackaged && testProfile !== undefined) {
   if (!isAbsolute(testProfile))
     throw new Error('--test-profile requires an absolute directory path')
   mkdirSync(testProfile, { recursive: true })

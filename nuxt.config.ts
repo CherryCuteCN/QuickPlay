@@ -105,10 +105,6 @@ export default defineNuxtConfig({
   // Applies to both `nuxt build` and `nuxt generate`.
   nitro: {
     preset: 'static',
-    publicAssets: [
-      { dir: '~/assets/images', baseURL: '/brand' },
-      { dir: '~/assets/music', baseURL: '/brand/audio' },
-    ],
     prerender: {
       crawlLinks: true,
       failOnError: true,

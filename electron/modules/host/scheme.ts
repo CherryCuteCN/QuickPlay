@@ -36,7 +36,7 @@ export function registerAppProtocol(): void {
       return new Response('Bad request', { status: 400 })
     }
 
-    if (url.hostname !== APP_HOST)
+    if (url.host !== APP_HOST || url.username || url.password)
       return new Response('Forbidden', { status: 403 })
 
     const filePath = resolvePublicFile(url.pathname)

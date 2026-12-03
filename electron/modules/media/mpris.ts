@@ -33,6 +33,8 @@ export interface MprisBridge {
 
 let bridge: MprisBridge | null = null
 let loading = false
+let pendingState: MediaState | null = null
+let commandSink: ((event: MediaCommandEvent) => void) | null = null
 
 /** Starts the MPRIS service on Linux. Safe to call once during startup. */
 export function installMpris(): void {
@@ -42,6 +44,10 @@ export function installMpris(): void {
   void createBridge()
     .then((created) => {
       bridge = created
+      if (commandSink)
+        created.listen(commandSink)
+      if (pendingState)
+        created.sync(pendingState)
     })
     .catch(() => {
       // No session bus (headless, or a sandboxed package without the socket):
@@ -50,18 +56,26 @@ export function installMpris(): void {
     })
     .finally(() => {
       loading = false
+      pendingState = null
     })
 }
 
 export function syncMpris(state: MediaState): void {
+  if (loading && !bridge)
+    pendingState = state
   bridge?.sync(state)
 }
 
 export function listenMpris(sink: (event: MediaCommandEvent) => void): void {
+  if (process.platform !== 'linux')
+    return
+  commandSink = sink
   bridge?.listen(sink)
 }
 
 export function destroyMpris(): void {
+  pendingState = null
+  commandSink = null
   bridge?.destroy()
   bridge = null
 }
@@ -108,6 +122,8 @@ async function createBridge(): Promise<MprisBridge> {
     supportedMimeTypes: SUPPORTED_MIME_TYPES,
     supportedInterfaces: ['player'],
   })
+  // The library can report missing or disconnected session buses after construction.
+  player.on('error', () => {})
 
   // Position is a read-only MPRIS property: clients fetch it through `Get`, and
   // this override is the only way to answer.
@@ -172,8 +188,8 @@ async function createBridge(): Promise<MprisBridge> {
   // app": a tray-resident app stops the track and keeps running.
   player.on('quit', () => forward({ command: 'stop' }))
 
-  let lastSignalledMs = 0
-  let hasTrack = false
+  let lastTrack: MediaTrackState | null = null
+  let lastSample: { at: number, playing: boolean } | null = null
 
   player.playbackStatus = Player.PLAYBACK_STATUS_STOPPED
   player.canControl = true
@@ -184,14 +200,20 @@ async function createBridge(): Promise<MprisBridge> {
   player.canGoPrevious = false
 
   function applyTrack(track: MediaTrackState | null): void {
+    if (track?.id === lastTrack?.id
+      && track?.title === lastTrack?.title
+      && track?.artist === lastTrack?.artist
+      && track?.album === lastTrack?.album
+      && track?.artwork === lastTrack?.artwork
+      && track?.durationMs === lastTrack?.durationMs)
+      return
+    lastTrack = track
     if (!track) {
-      hasTrack = false
       player.metadata = {}
       return
     }
-    hasTrack = true
     player.metadata = {
-      'mpris:trackid': player.objectPath(`track/${encodeURIComponent(track.id)}`),
+      'mpris:trackid': player.objectPath(`track/${Buffer.from(track.id, 'utf16le').toString('hex')}`),
       'mpris:length': Math.max(0, Math.round(track.durationMs * 1000)),
       ...(track.artwork ? { 'mpris:artUrl': track.artwork } : {}),
       'xesam:title': track.title,
@@ -202,7 +224,13 @@ async function createBridge(): Promise<MprisBridge> {
 
   return {
     sync(state) {
+      const at = performance.now()
+      const playing = state.status === 'playing'
+      const elapsedMs = lastSample?.playing && playing ? at - lastSample.at : 0
+      const sameTrack = state.track !== null && state.track.id === lastTrack?.id
+      const previousPosition = positionMs
       positionMs = Math.max(0, state.positionMs)
+      lastSample = { at, playing }
       published = state.mode
       applyTrack(state.track)
       player.playbackStatus = state.status === 'playing'
@@ -233,10 +261,8 @@ async function createBridge(): Promise<MprisBridge> {
       // Panels follow position through the `Seeked` signal instead of polling
       // the property, so emit one whenever the position really jumped. A
       // timeupdate four times a second must not flood the bus.
-      if (hasTrack && Math.abs(positionMs - lastSignalledMs) > SEEK_SIGNAL_THRESHOLD_MS) {
-        lastSignalledMs = positionMs
+      if (sameTrack && Math.abs(positionMs - previousPosition - elapsedMs) > SEEK_SIGNAL_THRESHOLD_MS)
         player.seeked(Math.round(positionMs * 1000))
-      }
     },
     listen(next) {
       sink = next

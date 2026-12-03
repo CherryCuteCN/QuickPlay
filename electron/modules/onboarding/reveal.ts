@@ -1,6 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { BrowserWindow, screen, type Display } from 'electron'
 import { syncSettingsMaterial } from '../chrome/main.js'
+import { attachNavigationGuards } from '../host/navigation.js'
 import { rendererUrl } from '../host/url.js'
 import { setRegularWindowOpen } from '../windows/activation.js'
 import { showWindow } from '../windows/registry.js'
@@ -80,6 +81,7 @@ export async function revealOnboarding(window: BrowserWindow, animated: boolean,
       backgroundThrottling: false,
     },
   })
+  attachNavigationGuards(glow.webContents)
   const destroyGlow = () => {
     if (!glow.isDestroyed())
       glow.destroy()

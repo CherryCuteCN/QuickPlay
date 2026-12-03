@@ -12,13 +12,31 @@ export function useStaticBuild(): void {
 }
 
 export function devServerUrl(): string | null {
-  if (preferStaticBuild)
+  if (app.isPackaged || preferStaticBuild)
     return null
-  if (process.env.ELECTRON_RENDERER_URL)
-    return process.env.ELECTRON_RENDERER_URL
-  if (!app.isPackaged && !staticBuildReady())
+  const configured = process.env.ELECTRON_RENDERER_URL
+  if (configured) {
+    const url = URL.parse(configured)
+    if (url && ['http:', 'https:'].includes(url.protocol)
+      && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+      && !url.username && !url.password)
+      return url.href
+  }
+  if (!staticBuildReady())
     return DEV_SERVER_URL
   return null
+}
+
+export function isRendererUrl(value: string): boolean {
+  const url = URL.parse(value)
+  if (!url || url.username || url.password)
+    return false
+  if (url.protocol === `${APP_SCHEME}:` && url.host === APP_HOST)
+    return true
+  if (url.protocol !== 'http:' && url.protocol !== 'https:')
+    return false
+  const devUrl = devServerUrl()
+  return devUrl !== null && url.origin === new URL(devUrl).origin
 }
 
 export function rendererUrl(pathname: string): string {

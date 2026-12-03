@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron'
+import { handleDesktopRequest, onDesktopMessage } from '../host/ipc.js'
 import { createMusicApi, providerIds, QQMusicClient, type QQMusicSearchItem, type QQMusicSearchType } from '@quickplay/providers'
 import {
   isSearchKind,
@@ -185,7 +185,7 @@ export function registerSearchIpc(): void {
   installed = true
   const catalog = createMusicApi({ qqmusic: client() })
 
-  ipcMain.handle(SEARCH_CATALOG, async (event, rawProvider: unknown, raw: unknown) => {
+  handleDesktopRequest(SEARCH_CATALOG, async (event, rawProvider: unknown, raw: unknown) => {
     const fromLibrary = heldWindow('library')?.webContents === event.sender
     if (!fromLibrary && !isSearchContents(event.sender))
       throw new Error('Catalog lookup is unavailable')
@@ -202,7 +202,7 @@ export function registerSearchIpc(): void {
     }
   })
 
-  ipcMain.handle(SEARCH_QUERY, async (event, raw: unknown): Promise<SearchPage> => {
+  handleDesktopRequest(SEARCH_QUERY, async (event, raw: unknown): Promise<SearchPage> => {
     if (!isSearchContents(event.sender))
       return blank()
     const request = parseRequest(raw)
@@ -232,19 +232,19 @@ export function registerSearchIpc(): void {
     }
   })
 
-  ipcMain.on(SEARCH_DISMISS, (event) => {
+  onDesktopMessage(SEARCH_DISMISS, (event) => {
     if (!isSearchContents(event.sender))
       return
     concealSearchWindow()
   })
 
-  ipcMain.on(SEARCH_COMPOSING, (event, raw: unknown) => {
+  onDesktopMessage(SEARCH_COMPOSING, (event, raw: unknown) => {
     if (!isSearchContents(event.sender) || typeof raw !== 'boolean')
       return
     setSearchImeComposing(raw)
   })
 
-  ipcMain.on(SEARCH_RESIZE, (event, raw: unknown) => {
+  onDesktopMessage(SEARCH_RESIZE, (event, raw: unknown) => {
     if (!isSearchContents(event.sender) || typeof raw !== 'number')
       return
     resizeSearchWindow(raw)

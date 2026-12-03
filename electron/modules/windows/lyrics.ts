@@ -16,7 +16,8 @@
  * card takes it back only over the unlock control.
  */
 
-import { app, BrowserWindow, ipcMain, screen, type WebContents } from 'electron'
+import { handleDesktopRequest, onDesktopMessage } from '../host/ipc.js'
+import { app, BrowserWindow, screen, type WebContents } from 'electron'
 import {
   clampLyricFont,
   isLyricClock,
@@ -122,7 +123,7 @@ export function installLyrics(): void {
     quitting = true
   })
 
-  ipcMain.on(LYRICS_READY, (event) => {
+  onDesktopMessage(LYRICS_READY, (event) => {
     if (!isLyricsContents(event.sender))
       return
     pageReady = true
@@ -137,23 +138,23 @@ export function installLyrics(): void {
     sendClock(win)
   })
 
-  ipcMain.on(LYRICS_SYNC, (event) => {
+  onDesktopMessage(LYRICS_SYNC, (event) => {
     if (!isStylist(event.sender))
       return
     publish()
   })
 
-  ipcMain.on(LYRICS_TOGGLE, () => {
+  onDesktopMessage(LYRICS_TOGGLE, () => {
     toggleLyricsWindow()
   })
 
-  ipcMain.on(LYRICS_HIDE, (event) => {
+  onDesktopMessage(LYRICS_HIDE, (event) => {
     if (!isLyricsContents(event.sender))
       return
     concealLyricsWindow()
   })
 
-  ipcMain.on(LYRICS_LOCK, (event, raw: unknown) => {
+  onDesktopMessage(LYRICS_LOCK, (event, raw: unknown) => {
     if (!isParty(event.sender) || typeof raw !== 'boolean')
       return
     placement = { ...placement, locked: raw }
@@ -164,19 +165,19 @@ export function installLyrics(): void {
     publish()
   })
 
-  ipcMain.on(LYRICS_FONT, (event, raw: unknown) => {
+  onDesktopMessage(LYRICS_FONT, (event, raw: unknown) => {
     if (!isStylist(event.sender) || typeof raw !== 'number')
       return
     applyFontSize(raw)
   })
 
-  ipcMain.on(LYRICS_FACE, (event, raw: unknown) => {
+  onDesktopMessage(LYRICS_FACE, (event, raw: unknown) => {
     if (!isStylist(event.sender) || typeof raw !== 'string')
       return
     applyFontFamily(raw)
   })
 
-  ipcMain.handle(LYRICS_FACE_PICK, async (event): Promise<LyricFacePick> => {
+  handleDesktopRequest(LYRICS_FACE_PICK, async (event): Promise<LyricFacePick> => {
     if (!isStylist(event.sender))
       return { name: null, rejected: null }
     const parent = heldWindow('settings')
@@ -192,13 +193,13 @@ export function installLyrics(): void {
     return picked
   })
 
-  ipcMain.handle(LYRICS_FACE_LOAD, (event): Promise<LyricFaceFile | null> => {
+  handleDesktopRequest(LYRICS_FACE_LOAD, (event): Promise<LyricFaceFile | null> => {
     if (!isStylist(event.sender))
       return Promise.resolve(null)
     return readFaceFile()
   })
 
-  ipcMain.on(LYRICS_FACE_CLEAR, (event) => {
+  onDesktopMessage(LYRICS_FACE_CLEAR, (event) => {
     if (!isStylist(event.sender))
       return
     clearFaceFile()
@@ -208,7 +209,7 @@ export function installLyrics(): void {
     broadcastFaceChanged()
   })
 
-  ipcMain.on(LYRICS_CLOCK, (event, raw: unknown) => {
+  onDesktopMessage(LYRICS_CLOCK, (event, raw: unknown) => {
     if (!isPlayerContents(event.sender) || !isLyricClock(raw))
       return
     latest = raw

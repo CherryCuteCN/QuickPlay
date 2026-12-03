@@ -9,11 +9,12 @@ const app = new EventEmitter()
 const ipcMain = new EventEmitter()
 let profile: string
 let overlay: TestWindow | undefined
+let registerRendererContents: typeof import('../../electron/modules/host/ipc').registerRendererContents
 
 vi.mock('electron', () => {
   const display = { x: 0, y: 0, width: 1440, height: 900 }
   return {
-    app: Object.assign(app, { getPath: () => profile }),
+    app: Object.assign(app, { getPath: () => profile, isPackaged: true }),
     ipcMain: Object.assign(ipcMain, { handle: vi.fn() }),
     BrowserWindow: TestWindow,
     dialog: {},
@@ -25,7 +26,10 @@ vi.mock('electron', () => {
 })
 vi.mock('../../electron/modules/host/load.js', () => ({ loadRenderer: vi.fn() }))
 vi.mock('../../electron/modules/windows/registry.js', () => ({
-  attachLyrics: (win: TestWindow) => { overlay = win },
+  attachLyrics: (win: TestWindow) => {
+    registerRendererContents(win.webContents as unknown as Electron.WebContents)
+    overlay = win
+  },
   heldWindow: (slot: string) => slot === 'lyrics' ? overlay ?? null : null,
   webPreferences: () => ({}),
 }))
@@ -34,8 +38,10 @@ class TestWindow extends EventEmitter {
   private visible = false
   webContents = Object.assign(new EventEmitter(), {
     isDestroyed: () => false,
+    mainFrame: { url: 'app://localhost/lyrics' },
     send: vi.fn(),
   })
+  ipcEvent = () => ({ sender: this.webContents, senderFrame: this.webContents.mainFrame })
   isDestroyed = () => false
   isVisible = () => this.visible
   showInactive = () => { this.visible = true }
@@ -52,6 +58,8 @@ async function start() {
   app.removeAllListeners()
   ipcMain.removeAllListeners()
   overlay = undefined
+  const ipc = await import('../../electron/modules/host/ipc')
+  registerRendererContents = ipc.registerRendererContents
   const lyrics = await import('../../electron/modules/windows/lyrics')
   lyrics.installLyrics()
   return lyrics
@@ -73,7 +81,9 @@ it('restores open lyrics after quit and keeps them closed after an explicit hide
   lyrics.toggleLyricsWindow()
   const first = overlay!
   expect(first.isVisible()).toBe(false)
-  ipcMain.emit(LYRICS_READY, { sender: first.webContents })
+  ipcMain.emit(LYRICS_READY, { ...first.ipcEvent(), senderFrame: { url: 'app://localhost/lyrics' } })
+  expect(first.isVisible()).toBe(false)
+  ipcMain.emit(LYRICS_READY, first.ipcEvent())
   expect(first.isVisible()).toBe(true)
   app.emit('before-quit')
   const preventDefault = vi.fn()
@@ -83,10 +93,10 @@ it('restores open lyrics after quit and keeps them closed after an explicit hide
   await start()
   const restored = overlay!
   expect(restored.isVisible()).toBe(false)
-  ipcMain.emit(LYRICS_READY, { sender: restored.webContents })
+  ipcMain.emit(LYRICS_READY, restored.ipcEvent())
   expect(restored.isVisible()).toBe(true)
   expect(restored.webContents.send).toHaveBeenCalledWith(LYRICS_STATE, expect.objectContaining({ open: true }))
-  ipcMain.emit(LYRICS_HIDE, { sender: restored.webContents })
+  ipcMain.emit(LYRICS_HIDE, restored.ipcEvent())
   expect(restored.webContents.send).toHaveBeenCalledWith(LYRICS_STATE, expect.objectContaining({ open: false }))
   vi.advanceTimersByTime(180)
   expect(restored.isVisible()).toBe(false)
@@ -102,7 +112,7 @@ it('defaults to closed for existing profiles and saves a toggle off while loadin
   lyrics.toggleLyricsWindow()
   lyrics.toggleLyricsWindow()
   const win = overlay!
-  ipcMain.emit(LYRICS_READY, { sender: win.webContents })
+  ipcMain.emit(LYRICS_READY, win.ipcEvent())
   expect(win.isVisible()).toBe(false)
   expect(win.webContents.send).toHaveBeenCalledWith(LYRICS_STATE, expect.objectContaining({
     open: false,
@@ -117,7 +127,7 @@ it('saves reopening during the hide animation', async () => {
   const lyrics = await start()
   lyrics.toggleLyricsWindow()
   const win = overlay!
-  ipcMain.emit(LYRICS_READY, { sender: win.webContents })
+  ipcMain.emit(LYRICS_READY, win.ipcEvent())
   lyrics.toggleLyricsWindow()
   lyrics.toggleLyricsWindow()
   vi.advanceTimersByTime(180)

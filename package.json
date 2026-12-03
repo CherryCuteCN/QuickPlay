@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "type": "module",
   "private": true,
+  "packageManager": "pnpm@12.16.1+sha512.091d1dee7927575661b25dab3c2ae31cafc1c54d6b71ed6a6600cf0c1cb10434a447eae14015f1b23e2e6bedeed79df94a932e2164d2832280dce3fb32f656d1",
   "main": "electron/dist/main.js",
   "scripts": {
     "build": "nuxt build",
@@ -11,13 +12,13 @@
     "preview": "nuxt preview",
     "icons:build": "node scripts/build-app-icons.mjs",
     "postinstall": "nuxt prepare",
-    "lint": "oxlint && tsc --noEmit && tsc -p electron/tsconfig.json --noEmit && tsc -p packages/log/tsconfig.json --noEmit && tsc -p packages/providers/tsconfig.json --noEmit && tsc -p packages/player/tsconfig.json --noEmit && tsc -p packages/lyrics/tsconfig.json --noEmit && tsc -p packages/notify/tsconfig.json --noEmit && tsc -p packages/updater/tsconfig.json --noEmit && tsc -p tests/tsconfig.json --noEmit",
+    "lint": "oxlint && tsc -b && tsc -p electron/tsconfig.json --noEmit && tsc -p packages/log/tsconfig.json --noEmit && tsc -p packages/providers/tsconfig.json --noEmit && tsc -p packages/player/tsconfig.json --noEmit && tsc -p packages/lyrics/tsconfig.json --noEmit && tsc -p packages/notify/tsconfig.json --noEmit && tsc -p packages/updater/tsconfig.json --noEmit && tsc -p tests/tsconfig.json --noEmit",
     "lint:fix": "oxlint --fix",
     "test": "vitest run",
     "test:watch": "vitest",
     "prepare": "husky",
     "electron:compile": "tsc -p electron/tsconfig.json && pnpm exec esbuild electron/main.ts --bundle --platform=node --format=esm --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --outfile=electron/dist/main.js --external:electron --sourcemap && pnpm exec esbuild electron/preload.ts --bundle --platform=node --format=cjs --outfile=electron/dist/preload.cjs --external:electron --sourcemap",
-    "electron:dev": "pnpm electron:compile && ELECTRON_RENDERER_URL=http://localhost:3000 electron .",
+    "electron:dev": "pnpm electron:compile && node scripts/run-electron-dev.mjs",
     "electron:diag": "pnpm electron:compile && electron . --diag-account",
     "electron:verify-crash": "pnpm electron:compile && electron . --verify-crash",
     "electron:pack": "pnpm icons:build && pnpm generate && pnpm electron:compile && electron-builder --config electron/builder.yml"

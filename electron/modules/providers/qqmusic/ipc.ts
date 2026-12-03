@@ -8,7 +8,7 @@
  * a signed stream url, and a quality menu — never the session key.
  */
 
-import { ipcMain } from 'electron'
+import { handleDesktopRequest } from '../../host/ipc.js'
 import {
   isQualityRequest,
   QQMUSIC_CANCEL,
@@ -44,28 +44,28 @@ export function installQQMusic(): void {
 
   // The last answer, without a network call. Lets the settings row paint before
   // the round trip finishes.
-  ipcMain.handle(QQMUSIC_CACHED_STATUS, () => cachedStatus())
+  handleDesktopRequest(QQMUSIC_CACHED_STATUS, () => cachedStatus())
   // Forces a trip upstream, for a timer tick or a listener asking for fresh data.
-  ipcMain.handle(QQMUSIC_REFRESH_STATUS, () => publicStatus())
-  ipcMain.handle(QQMUSIC_START, () => startLogin())
-  ipcMain.handle(QQMUSIC_POLL, () => pollLogin())
-  ipcMain.handle(QQMUSIC_CANCEL, () => {
+  handleDesktopRequest(QQMUSIC_REFRESH_STATUS, () => publicStatus())
+  handleDesktopRequest(QQMUSIC_START, () => startLogin())
+  handleDesktopRequest(QQMUSIC_POLL, () => pollLogin())
+  handleDesktopRequest(QQMUSIC_CANCEL, () => {
     cancelLogin()
   })
-  ipcMain.handle(QQMUSIC_REVOKE, () => {
+  handleDesktopRequest(QQMUSIC_REVOKE, () => {
     revokeLogin()
   })
-  ipcMain.handle(QQMUSIC_QUALITIES, async (_event, rawId: unknown) => {
+  handleDesktopRequest(QQMUSIC_QUALITIES, async (_event, rawId: unknown) => {
     if (typeof rawId !== 'string' || rawId.length === 0 || rawId.length > 128)
       return null
     return resolveQualities(rawId)
   })
-  ipcMain.handle(QQMUSIC_HIGHLIGHT, async (_event, rawId: unknown) => {
+  handleDesktopRequest(QQMUSIC_HIGHLIGHT, async (_event, rawId: unknown) => {
     if (typeof rawId !== 'string' || rawId.length === 0 || rawId.length > 128)
       return null
     return resolveHighlight(rawId)
   })
-  ipcMain.handle(QQMUSIC_PLAY, async (_event, rawId: unknown, rawQuality: unknown) => {
+  handleDesktopRequest(QQMUSIC_PLAY, async (_event, rawId: unknown, rawQuality: unknown) => {
     if (typeof rawId !== 'string' || rawId.length === 0 || rawId.length > 128)
       return null
     // Unknown levels fall back to "follow the platform" instead of failing the

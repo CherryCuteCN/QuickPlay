@@ -114,4 +114,19 @@ describe('createSingleFlight', () => {
     await expect(old).resolves.toBe('old account')
     expect(calls).toBe(2)
   })
+
+  it('keeps the replacement flight active when a forgotten flight settles first', async () => {
+    const flight = createSingleFlight<string>()
+    const stale = deferred<string>()
+    const fresh = deferred<string>()
+    const previousRun = flight.run(() => stale.promise)
+    flight.reset()
+    const currentRun = flight.run(() => fresh.promise)
+
+    stale.resolve('old account')
+    await previousRun
+    expect(flight.run(async () => 'unexpected lookup')).toBe(currentRun)
+    fresh.resolve('new account')
+    await expect(currentRun).resolves.toBe('new account')
+  })
 })

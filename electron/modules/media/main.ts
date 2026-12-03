@@ -1,4 +1,5 @@
-import { ipcMain, type WebContents } from 'electron'
+import { onDesktopMessage } from '../host/ipc.js'
+import { type WebContents } from 'electron'
 import { MEDIA_COMMAND, MEDIA_SYNC, isMediaMode, isMediaRepeat, isMediaStatus } from './contract.js'
 import type { MediaCommandEvent, MediaState, MediaTrackState } from './contract.js'
 import { destroyMpris, installMpris, listenMpris, syncMpris } from './mpris.js'
@@ -104,7 +105,7 @@ export function installMedia(): void {
 
   installMpris()
 
-  ipcMain.on(MEDIA_SYNC, (event, raw: unknown) => {
+  onDesktopMessage(MEDIA_SYNC, (event, raw: unknown) => {
     const state = parseState(raw)
     if (!state)
       return

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import {
   deserializeCredential,
@@ -34,6 +34,7 @@ const NICKNAME_TTL_MS = 24 * 60 * 60_000
 
 let loaded = false
 let saved: SavedLogin | null = null
+let accountGeneration = 0
 
 function authPath(): string {
   return join(app.getPath('userData'), AUTH_FILE)
@@ -116,21 +117,38 @@ function readSaved(): SavedLogin | null {
 }
 
 export function writeSaved(credential: QQMusicCredential, nickname: string | null): void {
+  persistLogin(credential, nickname)
+  resetStatus()
+}
+
+function persistLogin(credential: QQMusicCredential, nickname: string | null): void {
+  const nicknameAt = Date.now()
   const secret = JSON.stringify({
     credential: serializeCredential(credential),
     nickname,
-    nicknameAt: Date.now(),
+    nicknameAt,
   })
   const encrypted = safeStorage.isEncryptionAvailable()
   const payload = encrypted
     ? safeStorage.encryptString(secret).toString('base64')
     : Buffer.from(secret, 'utf8').toString('base64')
   const file = authPath()
-  const tmp = `${file}.${process.pid}.tmp`
   mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(tmp, JSON.stringify({ version: 1, encrypted, payload }), { mode: 0o600 })
-  renameSync(tmp, file)
-  saved = { credential, nickname, nicknameAt: Date.now() }
+  const staging = mkdtempSync(`${file}.`)
+  const tmp = join(staging, AUTH_FILE)
+  try {
+    writeFileSync(tmp, JSON.stringify({ version: 1, encrypted, payload }), { mode: 0o600, flag: 'wx' })
+    renameSync(tmp, file)
+  }
+  finally {
+    try {
+      rmSync(staging, { recursive: true, force: true })
+    }
+    catch {
+      // A cleanup failure must not invalidate a credential already committed.
+    }
+  }
+  saved = { credential, nickname, nicknameAt }
   loaded = true
 }
 
@@ -138,9 +156,12 @@ export function clearSaved(): void {
   rmSync(authPath(), { force: true })
   saved = null
   loaded = true
-  // The cached client holds the previous account's plan, and any lookup already
-  // in flight belongs to that account too — drop both so a sign-out followed by
-  // a sign-in cannot serve the old listener's tier.
+  resetStatus()
+}
+
+function resetStatus(): void {
+  accountGeneration += 1
+  client = null
   status = null
   statusFlight.reset()
 }
@@ -171,7 +192,7 @@ function statusClient(credential: QQMusicCredential): QQMusicClient {
  * that runs: a stale-but-painted row beats a blank one, and it is replaced within
  * the same second.
  */
-let status: { at: number, value: QQMusicAuthStatus } | null = null
+let status: QQMusicAuthStatus | null = null
 
 /**
  * The display name, re-read once it is older than {@link NICKNAME_TTL_MS}.
@@ -185,19 +206,12 @@ let status: { at: number, value: QQMusicAuthStatus } | null = null
  * captured at sign-in, and re-reading it on every refresh tick for every existing
  * user is exactly the cost this TTL exists to avoid.
  */
-export async function nicknameFor(login: SavedLogin): Promise<string | null> {
-  if (login.nickname && login.nicknameAt === undefined) {
-    // Adopt the unknown-age name as fresh; next check happens a day from now.
-    writeSaved(login.credential, login.nickname)
-    return login.nickname
-  }
-  if (login.nickname && Date.now() - (login.nicknameAt ?? 0) < NICKNAME_TTL_MS)
-    return login.nickname
+export async function lookupNickname(credential: QQMusicCredential): Promise<string | null> {
   try {
-    return cleanNickname(await fetchQQMusicNickname(login.credential)) ?? login.nickname
+    return cleanNickname(await fetchQQMusicNickname(credential))
   }
   catch {
-    return login.nickname
+    return null
   }
 }
 
@@ -235,20 +249,25 @@ export function publicStatus(): Promise<QQMusicAuthStatus> {
 }
 
 async function loadStatus(): Promise<QQMusicAuthStatus> {
+  const generation = accountGeneration
   const login = readSaved()
   if (!login) {
     status = null
     return { signedIn: false, nickname: null, ...FREE_SUBSCRIPTION }
   }
-  const nickname = await nicknameFor(login)
-  // Only persist when it actually changed, so a steady account does not rewrite
-  // the encrypted file on every refresh.
-  if (nickname !== login.nickname)
-    writeSaved(login.credential, nickname)
+  const needsNickname = !login.nickname
+    || (login.nicknameAt !== undefined && Date.now() - login.nicknameAt >= NICKNAME_TTL_MS)
+  const refreshedNickname = needsNickname ? await lookupNickname(login.credential) : null
+  if (generation !== accountGeneration)
+    return status ?? { signedIn: false, nickname: null, ...FREE_SUBSCRIPTION }
+  const nickname = refreshedNickname ?? login.nickname
+  if (refreshedNickname || (nickname && login.nicknameAt === undefined))
+    persistLogin(login.credential, nickname)
   const subscription = await statusClient(login.credential).getAccount(true)
-  const value: QQMusicAuthStatus = { signedIn: true, nickname, ...subscription }
-  status = { at: Date.now(), value }
-  return value
+  if (generation !== accountGeneration)
+    return status ?? { signedIn: false, nickname: null, ...FREE_SUBSCRIPTION }
+  status = { signedIn: true, nickname, ...subscription }
+  return status
 }
 
 /**
@@ -258,7 +277,7 @@ async function loadStatus(): Promise<QQMusicAuthStatus> {
  * blank row that fills in two seconds later is the thing this avoids.
  */
 export function cachedStatus(): QQMusicAuthStatus | null {
-  return status?.value ?? null
+  return status
 }
 
 /** The saved credential, for host code that has to call upstream itself. */

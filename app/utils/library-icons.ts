@@ -1,7 +1,7 @@
 // Icons for the library sheet. `clientBundleIcons` reads this list because the
 // packaged CSP blocks the Iconify API.
 
-import type { LibrarySection } from '#shared/library'
+import type { LibrarySection } from '../../shared/library'
 
 export const libraryShelves: readonly { id: LibrarySection, icon: string, labelKey: string }[] = [
   // The clock reads as "what I played", the heart as "what I kept", and the
