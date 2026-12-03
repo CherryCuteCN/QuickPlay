@@ -23,6 +23,7 @@ export interface SearchPaletteOptions {
   dismiss: () => void
   /** Hands a picked song to the player capsule (any other kind is ignored). */
   play: (hit: SearchHit) => void
+  openArtist: (hit: SearchHit) => void
 }
 
 /** Order the Tab key walks; also the order the rail paints. */
@@ -220,11 +221,14 @@ export function useSearchPalette(options: SearchPaletteOptions) {
       schedule(query.value)
   }
 
-  /** Hands the pick to the capsule, then closes the palette. */
   function accept(index: number): void {
     const hit = hits.value[index]
     if (!hit)
       return
+    if (hit.kind === 'artist') {
+      options.openArtist(hit)
+      return
+    }
     if (hit.kind === 'song')
       options.play(hit)
     options.dismiss()

@@ -291,6 +291,20 @@
     "more": "Next batch",
     "hint": "Tab switches category",
     "progress": "{shown} / {total}",
+    "catalog": {
+      "backToSearch": "Back to search",
+      "backToArtist": "Back to artist",
+      "platform": "Platform: {name}",
+      "description": "About",
+      "songs": "Songs",
+      "albums": "Albums",
+      "noSongs": "No songs available",
+      "noAlbums": "No albums available",
+      "detailsFailed": "Details could not be loaded.",
+      "listFailed": "This page could not be loaded.",
+      "loadMore": "Load more",
+      "retry": "Retry"
+    },
     "membership": "Premium",
     "memberships": {
       "vip": "VIP",

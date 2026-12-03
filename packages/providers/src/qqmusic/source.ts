@@ -3,7 +3,9 @@
  */
 
 import type {
+  Album,
   AlbumHit,
+  AlbumPage,
   AlbumRef,
   Artist,
   ArtistHit,
@@ -37,6 +39,7 @@ import {
 import { DEFAULT_MEMBERSHIP } from '../music/membership'
 import { FREE_SUBSCRIPTION, type AccountStatus } from '../music/account'
 import type { MusicSource } from '../music/source'
+import { getAlbumDetail, getAlbumSongs, getSingerAlbums, type QQMusicCatalogAlbum } from './api/album'
 import { chooseStream, mergeDeclaredSizes, qualityOffers } from './api/play'
 import { getLibraryPlaylists, getLikedPage, type QQMusicLibraryPlaylist } from './api/library'
 import type { QQMusicClient } from './client'
@@ -66,6 +69,9 @@ export function createQQMusicSource(client: QQMusicClient): MusicSource {
     playlist: (id, page) => playlist(client, id, page),
     artist: id => artist(client, id),
     artistSongs: (id, query) => artistSongs(client, id, query),
+    artistAlbums: (id, page) => artistAlbums(client, id, page),
+    album: async id => mapCatalogAlbum(await getAlbumDetail(client.context(), id)),
+    albumSongs: async (id, page) => mapSongPage(await getAlbumSongs(client.context(), id, page)),
     highlight: id => highlight(client, id),
     qualities: id => qualities(client, id),
     play: (id, quality) => play(client, id, quality),
@@ -215,10 +221,36 @@ async function artist(client: QQMusicClient, id: string): Promise<Artist> {
 
 async function artistSongs(client: QQMusicClient, id: string, query?: ArtistSongsQuery): Promise<SongPage> {
   const result = await client.getSingerSongs(id, { ...pageOf(query), order: query?.order })
+  return mapSongPage(result)
+}
+
+function mapSongPage(result: { total: number, songs: QQMusicSong[], hasMore: boolean }): SongPage {
   return {
     provider: PROVIDER,
     total: result.total,
     songs: result.songs.map(mapSong),
+    hasMore: result.hasMore,
+  }
+}
+
+async function artistAlbums(client: QQMusicClient, id: string, page?: PageQuery): Promise<AlbumPage> {
+  const result = await getSingerAlbums(client.context(), id, page)
+  return { ...result, provider: PROVIDER, albums: result.albums.map(mapCatalogAlbum) }
+}
+
+function mapCatalogAlbum(album: QQMusicCatalogAlbum): Album {
+  const picture = album.pictureMid || album.mid
+  return {
+    provider: PROVIDER,
+    id: album.mid,
+    name: album.name,
+    cover: /^[A-Za-z0-9_]+$/.test(picture)
+      ? `https://y.gtimg.cn/music/photo_new/T002R300x300M000${picture}.jpg`
+      : null,
+    artists: album.singers.map(mapArtistRef),
+    songCount: album.songCount,
+    description: album.description?.trim() || null,
+    releaseDate: album.releaseDate || null,
   }
 }
 
@@ -356,7 +388,7 @@ function mapArtist(detail: QQMusicSingerDetail): Artist {
     provider: PROVIDER,
     id: detail.mid,
     name: detail.name,
-    avatar: detail.avatar,
+    avatar: detail.avatar?.replace(/^http:\/\//i, 'https://').replace(/^\/\//, 'https://') || null,
     introduction: detail.introduction,
   }
 }

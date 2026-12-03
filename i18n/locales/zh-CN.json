@@ -290,6 +290,20 @@
     "more": "下一批",
     "hint": "Tab 切换分类",
     "progress": "{shown} / {total}",
+    "catalog": {
+      "backToSearch": "返回搜索",
+      "backToArtist": "返回歌手",
+      "platform": "平台：{name}",
+      "description": "简介",
+      "songs": "歌曲",
+      "albums": "专辑",
+      "noSongs": "暂无歌曲",
+      "noAlbums": "暂无专辑",
+      "detailsFailed": "暂时无法加载详情。",
+      "listFailed": "暂时无法加载这一页。",
+      "loadMore": "加载更多",
+      "retry": "重试"
+    },
     "membership": "会员",
     "memberships": {
       "vip": "绿钻",

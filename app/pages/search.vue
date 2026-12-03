@@ -8,12 +8,34 @@
  * transition, the rail indicator, and the rows live in their components.
  */
 
-import type { SearchHit } from '#shared/search'
+import type { AlbumRef } from '@quickplay/providers'
+import type { CatalogTarget, SearchHit } from '#shared/search'
 import { readLocaleChoice } from '~/utils/i18n'
 
 definePageMeta({ layout: 'search' })
 
 const { locale, setLocale } = useI18n()
+const artist = shallowRef<CatalogTarget | null>(null)
+const album = shallowRef<CatalogTarget | null>(null)
+const artistDetail = ref<{ focus: () => void } | null>(null)
+
+function openArtist(hit: SearchHit): void {
+  artist.value = { kind: 'artist', provider: hit.provider, id: hit.id, name: hit.title, cover: hit.cover }
+}
+
+function openAlbum(entry: AlbumRef & { cover?: string | null }): void {
+  album.value = { kind: 'album', provider: entry.provider, id: entry.id, name: entry.name, cover: entry.cover ?? null }
+}
+
+function backFromDetail(): void {
+  if (album.value) {
+    album.value = null
+    void nextTick(() => artistDetail.value?.focus())
+    return
+  }
+  artist.value = null
+  void nextTick(() => focusField())
+}
 
 async function applyLocale(): Promise<void> {
   const next = readLocaleChoice()
@@ -99,11 +121,23 @@ const {
   selectKind,
   setComposing,
   reset,
-  onKey,
+  onKey: onPaletteKey,
 } = useSearchPalette({
   dismiss: () => window.quickplay?.search.dismiss(),
   play: openPlayer,
+  openArtist,
 })
+
+function onKey(event: KeyboardEvent): void {
+  if (!artist.value) {
+    onPaletteKey(event)
+    return
+  }
+  if (event.key === 'Escape' && !event.isComposing) {
+    event.preventDefault()
+    backFromDetail()
+  }
+}
 
 const { formatCount } = useSearchDisplay()
 
@@ -132,11 +166,17 @@ function focusField(select = false): void {
  * is dropped by the browser.
  */
 function reveal(): void {
-  reset()
+  resetView()
   wantsFocus = true
   void nextTick(() => {
     focusField(true)
   })
+}
+
+function resetView(): void {
+  artist.value = null
+  album.value = null
+  reset()
 }
 
 function clearQuery(): void {
@@ -151,9 +191,7 @@ const offShown = import.meta.client
     })
   : undefined
 const offReset = import.meta.client
-  ? window.quickplay?.search.onReset(() => {
-      reset()
-    })
+  ? window.quickplay?.search.onReset(resetView)
   : undefined
 
 onScopeDispose(() => {
@@ -172,7 +210,7 @@ onMounted(() => {
 
 <template>
   <div class="qp-search-body">
-    <div class="qp-search-card" :class="open ? 'is-open' : ''">
+    <div v-show="!artist" class="qp-search-card" :class="open ? 'is-open' : ''">
       <SearchField
         ref="fieldApi"
         :model-value="query"
@@ -202,5 +240,14 @@ onMounted(() => {
         />
       </SearchPanel>
     </div>
+    <SearchCatalogDetail
+      v-if="artist"
+      v-show="!album"
+      ref="artistDetail"
+      :target="artist"
+      @back="backFromDetail"
+      @album="openAlbum"
+    />
+    <SearchCatalogDetail v-if="album" :target="album" @back="backFromDetail" />
   </div>
 </template>

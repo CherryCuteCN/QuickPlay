@@ -56,7 +56,7 @@ const PROVIDER_LIMIT = 32
  * The catalog pages 50 rows at a time and a listener can page in a few hundred,
  * so this is a bound against a hostile payload rather than a product limit.
  */
-const QUEUE_LIMIT = 500
+export const QUEUE_LIMIT = 500
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value.slice(0, TEXT_LIMIT) : ''

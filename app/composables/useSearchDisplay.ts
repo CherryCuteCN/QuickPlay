@@ -93,15 +93,15 @@ export function useSearchDisplay() {
    * QQ serves covers from `y.gtimg.cn`, which some networks block even when
    * `y.qq.com` answers, so a failure gets exactly one second chance.
    */
-  function coverSrc(hit: SearchHit, attempt: number): string | undefined {
-    if (!hit.cover)
+  function coverSrc(cover: string | null, attempt: number): string | undefined {
+    if (!cover)
       return undefined
     if (attempt <= 0)
-      return hit.cover
+      return cover
     if (attempt > 1)
       return undefined
-    const alternate = hit.cover.replace('://y.gtimg.cn/', '://y.qq.com/')
-    return alternate === hit.cover ? undefined : alternate
+    const alternate = cover.replace('://y.gtimg.cn/', '://y.qq.com/')
+    return alternate === cover ? undefined : alternate
   }
 
   return {

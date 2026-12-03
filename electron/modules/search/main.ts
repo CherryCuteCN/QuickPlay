@@ -1,13 +1,14 @@
 import { ipcMain } from 'electron'
-import { QQMusicClient, type QQMusicSearchItem, type QQMusicSearchType } from '@quickplay/providers'
+import { createMusicApi, providerIds, QQMusicClient, type QQMusicSearchItem, type QQMusicSearchType } from '@quickplay/providers'
 import {
   isSearchKind,
+  type CatalogRequest,
   type SearchHit,
   type SearchKind,
   type SearchPage,
   type SearchRequest,
 } from '../../../shared/search.js'
-import { SEARCH_COMPOSING, SEARCH_DISMISS, SEARCH_QUERY, SEARCH_RESIZE } from './contract.js'
+import { SEARCH_CATALOG, SEARCH_COMPOSING, SEARCH_DISMISS, SEARCH_QUERY, SEARCH_RESIZE } from './contract.js'
 import { logger } from '../log/index.js'
 import { concealSearchWindow, isSearchContents, resizeSearchWindow, setSearchImeComposing } from '../windows/search.js'
 
@@ -80,6 +81,21 @@ function parseRequest(raw: unknown): SearchRequest | null {
   if (typeof body.page !== 'number' || !Number.isInteger(body.page) || body.page < 1 || body.page > MAX_PAGE)
     return null
   return { keyword, kind: body.kind, page: body.page }
+}
+
+function parseCatalogRequest(raw: unknown): CatalogRequest | null {
+  if (!raw || typeof raw !== 'object')
+    return null
+  const { action, id, page } = raw as Record<string, unknown>
+  if (typeof id !== 'string' || !/^[0-9A-Za-z]{1,128}$/.test(id))
+    return null
+  if (action === 'artist' || action === 'album')
+    return { action, id }
+  if (action !== 'artistSongs' && action !== 'artistAlbums' && action !== 'albumSongs')
+    return null
+  if (typeof page !== 'number' || !Number.isInteger(page) || page < 1 || !Number.isSafeInteger(page * PAGE_SIZE))
+    return null
+  return { action, id, page, limit: PAGE_SIZE }
 }
 
 function toQQ(kind: SearchKind): QQMusicSearchType {
@@ -166,6 +182,23 @@ export function registerSearchIpc(): void {
   if (installed)
     return
   installed = true
+  const catalog = createMusicApi({ qqmusic: client() })
+
+  ipcMain.handle(SEARCH_CATALOG, async (event, rawProvider: unknown, raw: unknown) => {
+    if (!isSearchContents(event.sender))
+      throw new Error('Catalog lookup is unavailable')
+    const provider = providerIds.find(id => id === rawProvider)
+    const request = parseCatalogRequest(raw)
+    if (!provider || !request)
+      throw new Error('Invalid catalog lookup')
+    try {
+      return await catalog.call(provider, request)
+    }
+    catch (error) {
+      log.error('音乐目录请求失败', { action: request.action, provider, error })
+      throw new Error('Catalog lookup failed')
+    }
+  })
 
   ipcMain.handle(SEARCH_QUERY, async (event, raw: unknown): Promise<SearchPage> => {
     if (!isSearchContents(event.sender))

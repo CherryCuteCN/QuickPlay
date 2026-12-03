@@ -7,6 +7,8 @@
 
 import type { AccountStatus } from './account'
 import type {
+  Album,
+  AlbumPage,
   Artist,
   ArtistSongsQuery,
   Highlight,
@@ -35,6 +37,9 @@ export interface MusicSource {
   playlist(id: string, page?: PageQuery): Promise<Playlist>
   artist(id: string): Promise<Artist>
   artistSongs(id: string, query?: ArtistSongsQuery): Promise<SongPage>
+  artistAlbums(id: string, page?: PageQuery): Promise<AlbumPage>
+  album(id: string): Promise<Album>
+  albumSongs(id: string, page?: PageQuery): Promise<SongPage>
   /**
    * The hook point of one song, where its chorus starts.
    *

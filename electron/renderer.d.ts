@@ -9,7 +9,7 @@ import type { LibraryPage, LibraryPageRequest, LibraryPlaylistDetail, LibraryPro
 import type { LyricClock, LyricFaceFile, LyricFacePick, LyricWindowState } from '../shared/lyrics.js'
 import type { NotifySettings, NotifyStatus } from '../shared/notify.js'
 import type { PlayPayload } from '../shared/player.js'
-import type { SearchPage, SearchRequest } from '../shared/search.js'
+import type { CatalogLookup, SearchPage, SearchRequest } from '../shared/search.js'
 import type { ShortcutId, ShortcutState, ShortcutWriteResult } from '../shared/shortcuts.js'
 
 export interface QuickPlayDesktop {
@@ -67,6 +67,7 @@ export interface QuickPlayDesktop {
   }
   search: {
     query: (request: SearchRequest) => Promise<SearchPage>
+    catalog: CatalogLookup
     dismiss: () => void
     resize: (height: number) => void
     setComposing: (active: boolean) => void

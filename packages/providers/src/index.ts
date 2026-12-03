@@ -57,7 +57,9 @@ export {
 export type {
   AccountStatus,
   AccountSubscription,
+  Album,
   AlbumHit,
+  AlbumPage,
   AlbumRef,
   Artist,
   ArtistHit,

@@ -12,6 +12,10 @@ export const searchChromeIcons = [
   'i-lucide-x',
   'i-lucide-search-x',
   'i-lucide-wifi-off',
+  'i-lucide-arrow-left',
+  'i-lucide-chevron-right',
+  'i-lucide-disc-3',
+  'i-lucide-play',
 ] as const
 
 export function searchBundleIcons(): string[] {

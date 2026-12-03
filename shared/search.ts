@@ -2,12 +2,27 @@
 // No DOM, Node, or Electron imports: both typechecks have to accept this file.
 
 import type { Membership } from './membership'
+import type { MusicRequest, MusicResult, ProviderId } from '@quickplay/providers'
 
 export const searchKinds = ['song', 'artist', 'playlist'] as const
 
 export type SearchKind = (typeof searchKinds)[number]
 
-export type SearchProvider = 'qqmusic'
+export type SearchProvider = ProviderId
+
+export interface CatalogTarget {
+  kind: 'artist' | 'album'
+  provider: ProviderId
+  id: string
+  name: string
+  cover: string | null
+}
+
+export type CatalogRequest = Extract<MusicRequest, {
+  action: 'artist' | 'artistSongs' | 'artistAlbums' | 'album' | 'albumSongs'
+}>
+
+export type CatalogLookup = <R extends CatalogRequest>(provider: ProviderId, request: R) => Promise<MusicResult<R>>
 
 export interface SearchRequest {
   keyword: string

@@ -4,8 +4,8 @@
 
 import {cgi, type QQRequestContext} from '../http'
 import type {QQMusicSingerDetail, QQMusicSong} from '../types'
-import {asArray, asNumber, asObject, asString} from '../util'
-import {normalizeSong} from './normalize'
+import {asArray, asObject, asString} from '../util'
+import {normalizeCatalogSongPage} from './normalize'
 import {resolvePage, type PageOptions} from './options'
 
 /** Singer basic info: name, avatar and introduction. */
@@ -42,24 +42,20 @@ export async function getSingerSongs(
   ctx: QQRequestContext,
   singerMid: string,
   options: PageOptions & {order?: 'hot' | 'latest'} = {},
-): Promise<{total: number; songs: QQMusicSong[]}> {
+): Promise<{total: number; songs: QQMusicSong[]; hasMore: boolean}> {
   const {page, limit} = resolvePage(options, 30)
+  const begin = (page - 1) * limit
   const data = asObject(
     await cgi(ctx, {
       module: 'musichall.song_list_server',
       method: 'GetSingerSongList',
       param: {
-        singerMid: singerMid,
+        singerMid,
         order: options.order === 'latest' ? 0 : 1,
-        number: limit,
-        begin: (page - 1) * limit,
+        num: limit,
+        begin,
       },
     }),
   )
-  const total = asNumber(data.totalNum) ?? 0
-  // Each entry nests the song payload under `songInfo`.
-  const songs = asArray(data.songList)
-    .map((entry) => normalizeSong(asObject(entry).songInfo ?? entry))
-    .filter((song): song is QQMusicSong => song !== null)
-  return {total, songs}
+  return normalizeCatalogSongPage(data, begin, limit)
 }

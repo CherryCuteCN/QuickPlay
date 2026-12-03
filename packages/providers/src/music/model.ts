@@ -117,6 +117,7 @@ export interface SongPage {
   provider: ProviderId
   total: number
   songs: Song[]
+  hasMore: boolean
 }
 
 export interface ArtistHit {
@@ -135,6 +136,18 @@ export interface AlbumHit {
   cover: string | null
   artists: ArtistRef[]
   songCount: number | null
+}
+
+export interface Album extends AlbumHit {
+  description: string | null
+  releaseDate: string | null
+}
+
+export interface AlbumPage {
+  provider: ProviderId
+  total: number
+  albums: Album[]
+  hasMore: boolean
 }
 
 export interface PlaylistHit {
@@ -351,6 +364,9 @@ export type MusicRequest =
   | ({ action: 'playlist', id: string } & PageQuery)
   | { action: 'artist', id: string }
   | ({ action: 'artistSongs', id: string } & ArtistSongsQuery)
+  | ({ action: 'artistAlbums', id: string } & PageQuery)
+  | { action: 'album', id: string }
+  | ({ action: 'albumSongs', id: string } & PageQuery)
   | { action: 'highlight', id: string }
   | { action: 'qualities', id: string }
   | { action: 'play', id: string, quality?: PlayQuality }
@@ -378,6 +394,9 @@ export interface MusicResultMap {
   playlist: Playlist
   artist: Artist
   artistSongs: SongPage
+  artistAlbums: AlbumPage
+  album: Album
+  albumSongs: SongPage
   highlight: Highlight
   qualities: QualityOffers
   play: Playback | null

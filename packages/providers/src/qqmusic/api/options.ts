@@ -34,3 +34,7 @@ export function resolvePage(options: PageOptions, defaultLimit: number): {page: 
     limit: Math.min(100, Math.max(1, options.limit ?? defaultLimit)),
   }
 }
+
+export function hasCatalogPageAfter(begin: number, limit: number, count: number, total: number | null): boolean {
+  return count > 0 && (total === null ? count >= limit : begin + limit < total)
+}

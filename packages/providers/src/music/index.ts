@@ -1,5 +1,7 @@
 export type {
+  Album,
   AlbumHit,
+  AlbumPage,
   AlbumRef,
   Artist,
   ArtistHit,

@@ -659,6 +659,251 @@ html.dark.qp-glass .qp-search-member[data-plan='svip'] {
   }
 }
 
+.qp-catalog {
+  display: flex;
+  min-height: 300px;
+  flex-direction: column;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.qp-catalog-toolbar {
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--qp-line);
+}
+
+.qp-catalog-scroll {
+  min-height: 0;
+  padding: 18px 18px 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--qp-scroll) transparent;
+}
+
+.qp-catalog-hero,
+.qp-catalog-meta,
+.qp-catalog-provider,
+.qp-catalog-track-title,
+.qp-catalog-status {
+  display: flex;
+  align-items: center;
+}
+
+.qp-catalog-hero {
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.qp-catalog-artwork {
+  display: grid;
+  width: 48px;
+  aspect-ratio: 1;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--qp-cover);
+  color: var(--ui-text-muted);
+  font-size: 20px;
+}
+
+.qp-catalog-artwork img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.qp-catalog-hero .qp-catalog-artwork {
+  width: 84px;
+  font-size: 32px;
+}
+
+.qp-catalog-artwork.is-artist {
+  border-radius: 50%;
+}
+
+.qp-catalog-hero h1 {
+  margin: 0 0 5px;
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+}
+
+.qp-catalog-meta {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.qp-catalog-provider {
+  gap: 5px;
+  width: fit-content;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: var(--qp-chip);
+}
+
+.qp-catalog-description {
+  margin-bottom: 14px;
+}
+
+.qp-catalog-description summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.qp-catalog-description p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.qp-catalog-description,
+.qp-catalog-meta,
+.qp-catalog-status,
+.qp-catalog-song,
+.qp-catalog-album {
+  color: var(--ui-text-muted);
+  font-size: 12px;
+}
+
+.qp-catalog-button {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  color: var(--ui-text-highlighted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.qp-catalog-button:hover:not(:disabled),
+.qp-catalog-button[aria-pressed='true'],
+.qp-catalog-song:hover,
+.qp-catalog-album:hover {
+  background: var(--qp-select);
+}
+
+.qp-catalog-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.qp-catalog :is(button, summary):focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: -2px;
+}
+
+.qp-catalog-tabs,
+.qp-catalog-list-title {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 7px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--qp-line);
+}
+
+.qp-catalog-list-title {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.qp-catalog-songs,
+.qp-catalog-albums {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qp-catalog-albums {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 6px;
+}
+
+.qp-catalog-album,
+.qp-catalog-song,
+.qp-catalog-track {
+  display: grid;
+  align-items: center;
+  gap: 9px;
+}
+
+.qp-catalog-album,
+.qp-catalog-song {
+  width: 100%;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 6px;
+  border-radius: 8px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.qp-catalog-track {
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-bottom: 1px solid var(--qp-line);
+}
+
+.qp-catalog-song {
+  min-height: 42px;
+  font-variant-numeric: tabular-nums;
+}
+
+.qp-catalog-track-number {
+  display: grid;
+  width: 30px;
+  place-items: center;
+}
+
+.qp-catalog-track-number > :last-child,
+.qp-catalog-song:is(:hover, :focus-visible) .qp-catalog-track-number > :first-child {
+  display: none;
+}
+
+.qp-catalog-song:is(:hover, :focus-visible) .qp-catalog-track-number > :last-child {
+  display: block;
+}
+
+.qp-catalog-track-title {
+  gap: 6px;
+}
+
+.qp-catalog-name {
+  color: var(--ui-text-highlighted);
+  font-size: 13px;
+  font-weight: 620;
+}
+
+.qp-catalog-copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.qp-catalog-copy > span,
+.qp-catalog-track-title .qp-catalog-name,
+.qp-catalog-track-album {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qp-catalog-track-album {
+  display: block;
+  max-width: min(24vw, 160px);
+  color: var(--ui-text-muted);
+}
+
+.qp-catalog-status {
+  min-height: 40px;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .qp-search-panel,
   .qp-search-sheet,

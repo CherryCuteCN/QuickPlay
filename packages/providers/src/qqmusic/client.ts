@@ -282,7 +282,7 @@ async getAccount(refresh = false): Promise<AccountSubscription> {
   async getSingerSongs(
     singerMid: string,
     options: PageOptions & {order?: 'hot' | 'latest'} = {},
-  ): Promise<{total: number; songs: QQMusicSong[]}> {
+  ): Promise<{total: number; songs: QQMusicSong[]; hasMore: boolean}> {
     return singerApi.getSingerSongs(this.context(), singerMid, options)
   }
 

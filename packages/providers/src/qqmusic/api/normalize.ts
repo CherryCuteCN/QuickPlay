@@ -6,6 +6,7 @@ import { membershipFromPay } from '../membership'
 import { declaredSize, QUALITY_SPEC, type QQMusicPlayQuality } from '../types/play'
 import type { QQMusicAlbum, QQMusicSinger, QQMusicSong } from '../types'
 import { asArray, asNumber, asObject, asString, type Json } from '../util'
+import { hasCatalogPageAfter } from './options'
 
 export function normalizeSinger(value: unknown): QQMusicSinger | null {
   const record = asObject(value)
@@ -82,5 +83,17 @@ export function normalizeSong(value: unknown): QQMusicSong | null {  const recor
     sizes: normalizeSizes(file),
     hookAt: normalizeHook(file),
     pay,
+  }
+}
+
+export function normalizeCatalogSongPage(data: Json, begin: number, limit: number) {
+  const total = asNumber(data.totalNum)
+  const entries = asArray(data.songList)
+  return {
+    total: total ?? 0,
+    songs: entries
+      .map(entry => normalizeSong(asObject(entry).songInfo ?? entry))
+      .filter((song): song is QQMusicSong => song !== null),
+    hasMore: hasCatalogPageAfter(begin, limit, entries.length, total),
   }
 }
