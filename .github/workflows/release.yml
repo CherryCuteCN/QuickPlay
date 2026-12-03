@@ -1,0 +1,144 @@
+name: Release desktop installers
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  HUSKY: '0'
+
+jobs:
+  version:
+    name: Validate release version
+    if: github.event.deleted == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.validate.outputs.version }}
+      commit: ${{ steps.validate.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable pnpm
+      - name: Match tag to package.json
+        id: validate
+        env:
+          TAG: ${{ github.ref_name }}
+        run: pnpm exec bash .github/scripts/validate-release-version.sh
+
+  checks:
+    name: Verify release source
+    needs: version
+    uses: ./.github/workflows/verify.yml
+
+  package:
+    name: Package ${{ matrix.platform }}
+    needs: [version, checks]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: mac-universal
+            runner: macos-26
+            assets: QuickPlay-VERSION-mac-universal.dmg QuickPlay-VERSION-mac-universal.zip QuickPlay-VERSION-mac-universal.dmg.blockmap QuickPlay-VERSION-mac-universal.zip.blockmap latest-mac.yml
+          - platform: windows-x64
+            runner: windows-2025
+            assets: QuickPlay-VERSION-Setup.exe QuickPlay-VERSION-Setup.exe.blockmap latest.yml
+          - platform: linux-x64
+            runner: ubuntu-24.04
+            arch: x64
+            assets: QuickPlay-VERSION-linux-x64.AppImage latest-linux.yml
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+            arch: arm64
+            assets: QuickPlay-VERSION-linux-arm64.AppImage latest-linux-arm64.yml
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Build signed and notarized macOS packages
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: pnpm exec bash .github/scripts/package-release.sh mac
+      - name: Build signed Windows installer
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: pnpm exec bash .github/scripts/package-release.sh win
+      - name: Build Linux AppImage
+        if: runner.os == 'Linux'
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: pnpm exec bash .github/scripts/package-release.sh linux "$ARCH"
+      - name: Collect expected release assets
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          EXPECTED_ASSETS: ${{ matrix.assets }}
+        run: pnpm exec bash .github/scripts/collect-release-assets.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.platform }}
+          path: ${{ runner.temp }}/release-assets
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  publish:
+    name: Publish stable GitHub Release
+    needs: [version, package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.commit }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable pnpm
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: release-*
+          path: assets
+      - name: Upload and publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          COMMIT: ${{ needs.version.outputs.commit }}
+        run: pnpm exec bash .github/scripts/publish-release.sh

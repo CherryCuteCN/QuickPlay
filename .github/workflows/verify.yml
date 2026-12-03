@@ -1,28 +1,84 @@
 name: Verify desktop build
 
 on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  HUSKY: '0'
+
 jobs:
+  checks:
+    name: Lint and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NO_COLOR: '1'
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable pnpm
+      - name: Install dependencies
+        id: install
+        shell: bash
+        run: pnpm exec bash .github/scripts/log-check.sh install pnpm install --frozen-lockfile
+      - name: Lint
+        id: lint
+        shell: bash
+        run: pnpm exec bash .github/scripts/log-check.sh lint pnpm lint
+      - name: Test
+        id: test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: pnpm exec bash .github/scripts/log-check.sh test pnpm test
+      - name: Collect failure excerpts
+        if: ${{ failure() && github.event_name == 'pull_request' }}
+        shell: bash
+        env:
+          install_outcome: ${{ steps.install.outcome }}
+          lint_outcome: ${{ steps.lint.outcome }}
+          test_outcome: ${{ steps.test.outcome }}
+        run: pnpm exec bash .github/scripts/collect-pr-diagnostics.sh
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() && github.event_name == 'pull_request' }}
+        with:
+          name: pr-diagnostics-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pr-diagnostics
+          if-no-files-found: ignore
+          retention-days: 3
+
   desktop:
+    name: Smoke build (${{ matrix.os }})
+    if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-2025, macos-26, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     env:
-      HUSKY: '0'
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: corepack enable pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm test
       - run: pnpm electron:pack --dir --publish never -c.electronDist=node_modules/electron/dist
