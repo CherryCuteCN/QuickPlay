@@ -26,7 +26,7 @@ import { buildCrashReport, describeThrown, recordCrash } from './report.js'
 import { crashLogFolder, persistCrashReport } from './store.js'
 
 /** Box title, per source. Kept short — the OS clips long titles. */
-const BOX_TITLE = 'QuickPlay 遇到问题'
+const BOX_TITLE = 'QuickPlay encountered a problem'
 
 let installed = false
 let reporting = false
@@ -59,7 +59,7 @@ export function installCrashHandlers(): void {
   app.on('render-process-gone', (_event, contents, details) => {
     report(
       {
-        summary: `${windowName(contents)}: 渲染进程退出 (${details.reason})，退出码 ${details.exitCode}`,
+        summary: `${windowName(contents)}: renderer process exited (${details.reason}) with code ${details.exitCode}`,
         detail: describeRendererGone(details),
       },
       { source: 'renderer', fatal: false },
@@ -72,7 +72,7 @@ export function installCrashHandlers(): void {
     if (details.reason === 'clean-exit' || shuttingDown)
       return
     report(
-      { summary: `子进程退出 (${details.type}, ${details.reason})，退出码 ${details.exitCode}`, detail: null },
+      { summary: `Child process exited (${details.type}, ${details.reason}) with code ${details.exitCode}`, detail: null },
       { source: 'child', fatal: false },
     )
   })
@@ -105,23 +105,23 @@ function windowName(contents: WebContents): string {
   try {
     const url = contents.getURL()
     if (!url)
-      return '窗口'
+      return 'Window'
     const { pathname } = new URL(url)
-    return pathname === '/' ? '主窗口' : `窗口 ${pathname}`
+    return pathname === '/' ? 'Main window' : `Window ${pathname}`
   }
   catch {
-    return '窗口'
+    return 'Window'
   }
 }
 
 function describeRendererGone(details: Electron.RenderProcessGoneDetails): string | null {
   if (details.reason === 'oom')
-    return '渲染进程因内存不足被系统终止。'
+    return 'The system terminated the renderer process because it ran out of memory.'
   if (details.reason === 'crashed')
-    return '渲染进程崩溃。'
+    return 'The renderer process crashed.'
   if (details.reason === 'killed')
-    return '渲染进程被终止（任务管理器或系统回收）。'
-  return `原因 ${details.reason}，退出码 ${details.exitCode}。`
+    return 'The renderer process was terminated by the task manager or the system.'
+  return `The process exited with code ${details.exitCode} (${details.reason}).`
 }
 
 interface ReportOptions {
@@ -169,7 +169,7 @@ function report(
   options: ReportOptions,
 ): CrashReport | null {
   if (reporting) {
-    logger('crash').warn('崩溃处理进行中，忽略重复报告', { summary: described.summary })
+    logger('crash').warn('Ignoring a duplicate report while handling a crash', { summary: described.summary })
     return latest
   }
   reporting = true
@@ -183,16 +183,16 @@ function report(
     if (boxAllowed(latest.fatal))
       showReport(latest)
     else
-      logger('crash').warn('错误提示过于频繁，本次仅记录', { report: latest.id, source: latest.source })
+      logger('crash').warn('Error dialog limit reached. This error was logged only.', { report: latest.id, source: latest.source })
   }
   catch (error) {
     // Last resort. The log bus may be what just failed, so this cannot go through
     // it — but the box must still appear, so it is tried directly too.
     try {
-      dialog.showErrorBox(BOX_TITLE, `${described.summary}\n\n日志文件:\n${crashLogFolder() ?? '(不可用)'}`)
+      dialog.showErrorBox(BOX_TITLE, `${described.summary}\n\nLog folder:\n${crashLogFolder() ?? '(unavailable)'}`)
     }
     catch {
-      console.error('[crash] 无法显示错误提示', error, described.summary)
+      console.error('[crash] Could not show the error dialog', error, described.summary)
     }
   }
   finally {
@@ -211,15 +211,15 @@ function report(
  * deadlock on an event loop that has not begun.
  */
 function showReport(report: CrashReport): void {
-  const message = `${report.summary}\n\n完整日志:\n${crashLogFolder() ?? '(不可用)'}`
-  logger('crash').info('显示错误提示', { report: report.id, source: report.source, fatal: report.fatal })
+  const message = `${report.summary}\n\nLog folder:\n${crashLogFolder() ?? '(unavailable)'}`
+  logger('crash').info('Showing the error dialog', { report: report.id, source: report.source, fatal: report.fatal })
 
   setImmediate(() => {
     try {
       dialog.showErrorBox(BOX_TITLE, message)
     }
     catch (error) {
-      console.error('[crash] 无法显示错误提示', error)
+      console.error('[crash] Could not show the error dialog', error)
     }
     // A fatal report is the app's last act: once the reader dismisses the box,
     // there is nothing left to return to.
@@ -256,7 +256,7 @@ let exitOnFatal = true
  */
 export function reportStartupFailure(error: unknown): void {
   const described = describeThrown(error)
-  report({ summary: `启动失败: ${described.summary}`, detail: described.detail }, {
+  report({ summary: `Startup failed: ${described.summary}`, detail: described.detail }, {
     source: 'startup',
     fatal: true,
     exitCode: 1,

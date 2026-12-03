@@ -117,7 +117,7 @@ export function persistCrashReport(report: CrashReport, options: PersistOptions 
     pruneArchive(folder, Math.max(1, Math.floor(options.maxFiles ?? DEFAULT_MAX_FILES)))
   } catch (error) {
     // The window still has the report in memory; only the next launch loses it.
-    logger('crash').warn('崩溃报告无法归档', { error })
+    logger('crash').warn('Could not archive the crash report', { error })
   }
 
   if (!PRIMARY_SOURCES.includes(report.source))
@@ -130,7 +130,7 @@ export function persistCrashReport(report: CrashReport, options: PersistOptions 
     mkdirSync(dirname(pointer), { recursive: true })
     writeFileSync(pointer, JSON.stringify(report, null, 2), 'utf8')
   } catch (error) {
-    logger('crash').warn('崩溃报告无法写入磁盘', { error })
+    logger('crash').warn('Could not write the crash report to disk', { error })
   }
   return file
 }

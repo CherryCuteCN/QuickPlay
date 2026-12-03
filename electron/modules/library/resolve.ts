@@ -97,7 +97,7 @@ export async function readPage(request: LibraryPageRequest): Promise<LibraryPage
     .catch((error: unknown) => {
       // A network failure is reported, not flattened into "empty": an empty
       // shelf must mean the listener has nothing, never that we could not ask.
-      log.error('读取音乐库失败', { error, provider: request.provider, section: request.section })
+      log.error('Could not load the music library', { error, provider: request.provider, section: request.section })
       throw error
     })
 
@@ -207,7 +207,7 @@ export async function readPlaylist(
   const result = await api()
     .call(provider, { action: 'playlist', id: playlistId, page, limit: LIBRARY_PAGE_SIZE })
     .catch((error: unknown) => {
-      log.error('读取歌单失败', { error, provider, playlistId })
+      log.error('Could not load the playlist', { error, provider, playlistId })
       throw error
     })
   return {

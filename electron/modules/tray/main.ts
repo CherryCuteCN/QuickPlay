@@ -25,7 +25,7 @@ export function installTray(): void {
     // An empty icon means the pointer is invisible in the menu bar while the
     // Dock stays hidden, i.e. the app looks like it failed to start. Refuse to
     // drop the Dock icon in that case and surface the problem instead.
-    log.error('托盘图标无法解码，保留 Dock 图标')
+    log.error('Could not decode the tray icon. Keeping the Dock icon visible.')
     setTrayAvailable(false)
     return
   }

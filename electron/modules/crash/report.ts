@@ -90,7 +90,7 @@ function safeString(value: unknown): string {
 
 /** Logs the report's headline so the file and the window agree on one line. */
 export function recordCrash(report: CrashReport): void {
-  logger('crash').error(`${report.source} 失败: ${report.summary}`, {
+  logger('crash').error(`${report.source} failed: ${report.summary}`, {
     report: report.id,
     fatal: report.fatal,
   })

@@ -38,7 +38,7 @@ function applyDockIcon(): void {
   }
   catch (error) {
     // A Dock icon is cosmetic; never take the app down over it.
-    log.error('无法设置 Dock 图标', { error })
+    log.error('Could not set the Dock icon', { error })
   }
 }
 
@@ -57,7 +57,7 @@ function sync(): void {
   }
   catch (error) {
     // Never let a Dock/activation failure take the app down with it.
-    log.error('无法设置激活策略', { error })
+    log.error('Could not set the activation policy', { error })
   }
   // Only meaningful while the policy is `regular`; with `accessory` there is no
   // tile to paint, and the call is a harmless no-op.

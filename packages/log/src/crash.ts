@@ -83,22 +83,22 @@ export function formatCrashReport(report: CrashReport): string {
   const env = report.environment
   const head = [
     `QuickPlay ${env.app} (Electron ${env.electron}, Chrome ${env.chrome}, Node ${env.node})`,
-    `平台 ${env.platform}`,
-    `时间 ${formatTimestamp(report.time)}`,
-    `来源 ${report.source}`,
-    `报告编号 ${report.id}`,
+    `Platform ${env.platform}`,
+    `Time ${formatTimestamp(report.time)}`,
+    `Source ${report.source}`,
+    `Report ID ${report.id}`,
   ]
   if (report.logFile)
-    head.push(`日志文件 ${report.logFile}`)
+    head.push(`Log file ${report.logFile}`)
 
   return [
     head.join('\n'),
     '',
-    '──── 错误 ────',
+    '──── Error ────',
     report.summary,
     ...(report.detail ? ['', report.detail] : []),
     '',
-    '──── 日志 ────',
-    ...(report.log.length > 0 ? report.log : ['(没有可用的日志记录)']),
+    '──── Log ────',
+    ...(report.log.length > 0 ? report.log : ['(No log records available)']),
   ].join('\n')
 }

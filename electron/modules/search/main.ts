@@ -197,7 +197,7 @@ export function registerSearchIpc(): void {
       return await catalog.call(provider, request)
     }
     catch (error) {
-      log.error('音乐目录请求失败', { action: request.action, provider, error })
+      log.error('Music catalog request failed', { action: request.action, provider, error })
       throw new Error('Catalog lookup failed')
     }
   })
@@ -227,7 +227,7 @@ export function registerSearchIpc(): void {
       }
     }
     catch (error) {
-      log.error('搜索请求失败', { error })
+      log.error('Search request failed', { error })
       throw new Error(`search failed: ${error instanceof Error ? error.message : String(error)}`)
     }
   })

@@ -15,7 +15,7 @@
  */
 
 import { readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { app, BrowserWindow, dialog } from 'electron'
 import { watchRendererErrors, suppressFatalExit } from '../modules/crash/main.js'
 import { installLogFile, logFilePath, logger } from '../modules/log/index.js'
@@ -76,7 +76,7 @@ export async function runCrashVerification(): Promise<void> {
   const box = boxes[0]
   if (!box.content.includes('probe renderer boom'))
     return fail(`the error box did not carry the failure; content was: ${box.content.slice(0, 200)}`)
-  if (!box.content.includes('logs'))
+  if (!box.content.includes(dirname(file)))
     return fail(`the error box did not point at the log; content was: ${box.content.slice(0, 200)}`)
   step(`error box requested: ${JSON.stringify(box.title)}`)
 

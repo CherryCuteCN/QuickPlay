@@ -106,7 +106,7 @@ function boot(): void {
     // ring in memory is the only record, which is enough to report a failure
     // during ready itself.
     installLogFile()
-    logger('app').info('QuickPlay 启动', {
+    logger('app').info('QuickPlay started', {
       version: app.getVersion(),
       packaged: app.isPackaged,
       platform: process.platform,

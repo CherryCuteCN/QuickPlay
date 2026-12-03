@@ -86,13 +86,13 @@ export function installLogFile(): string | null {
     // `before-quit` covers a normal quit; this covers a path that skips it
     // (`app.exit`, a diagnostic run, a signal) so the last interval is never lost.
     process.on('exit', flushLogFile)
-    logger('log').info('日志文件已打开', { file })
+    logger('log').info('Log file opened', { file })
     return file
   }
   catch (error) {
     // A missing user-data directory is not fatal: the ring still feeds the
     // crash report and the terminal still shows the session.
-    logger('log').error('日志文件不可用', { error })
+    logger('log').error('Log file unavailable', { error })
     return null
   }
 }

@@ -109,7 +109,7 @@ export function installNotifications(): void {
     })
   }
   else {
-    log.warn('系统通知不可用，跳过播放通知')
+    log.warn('System notifications are unavailable. Skipping playback notifications.')
   }
 }
 
@@ -185,7 +185,7 @@ async function present(notice: NowPlayingNotice): Promise<void> {
       // did, so the page is told the OS's answer the moment it arrives.
       broadcast()
     }
-    log.warn(denial ? '播放通知被系统拒绝，本次会话不再尝试' : '播放通知发送失败', {
+    log.warn(denial ? 'The system denied playback notifications. Skipping further attempts for this session.' : 'Could not send the playback notification', {
       error,
       ...(denial
         ? {
@@ -193,8 +193,8 @@ async function present(notice: NowPlayingNotice): Promise<void> {
               // A development run is bundled by Electron.app, so the permission
               // is granted to «Electron», not to QuickPlay — which is why a
               // working packaged build can still be silent here.
-              ? '系统设置 → 通知，允许 QuickPlay（开发运行时是 Electron）发送通知'
-              : '在系统设置的“通知”中允许 QuickPlay 发送通知',
+              ? 'In System Settings > Notifications, allow notifications from QuickPlay (Electron in development).'
+              : 'In your system notification settings, allow notifications from QuickPlay.',
           }
         : {}),
     })

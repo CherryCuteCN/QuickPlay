@@ -18,7 +18,7 @@ function report(overrides: Partial<CrashReport> = {}): CrashReport {
     exitCode: 1,
     summary: 'TypeError: cannot read properties of undefined',
     detail: 'TypeError: cannot read properties of undefined\n    at boot (main.ts:42:7)',
-    log: ['2026-12-02 13:51:07.100 INFO  app 启动', '2026-12-02 13:51:07.200 ERROR crash 失败'],
+    log: ['2026-12-02 13:51:07.100 INFO  app QuickPlay started', '2026-12-02 13:51:07.200 ERROR crash main failed'],
     environment: {
       app: '0.1.0',
       electron: '45.4.1',
@@ -36,10 +36,10 @@ describe('formatCrashReport', () => {
     const text = formatCrashReport(report())
     expect(text).toContain('QuickPlay 0.1.0')
     expect(text).toContain('Electron 45.4.1')
-    expect(text).toContain('darwin arm64')
+    expect(text).toContain('Platform darwin arm64')
 
     const summaryIndex = text.indexOf('TypeError')
-    const logIndex = text.indexOf('INFO  app 启动')
+    const logIndex = text.indexOf('INFO  app QuickPlay started')
     expect(summaryIndex).toBeGreaterThan(-1)
     expect(logIndex).toBeGreaterThan(summaryIndex)
   })
@@ -50,17 +50,17 @@ describe('formatCrashReport', () => {
 
   it('says so when there is no log rather than leaving a blank section', () => {
     const text = formatCrashReport(report({ log: [] }))
-    expect(text).toContain('没有可用的日志记录')
+    expect(text).toContain('No log records available')
   })
 
   it('omits the log file line when no file could be opened', () => {
     const text = formatCrashReport(report({ logFile: null }))
-    expect(text).not.toContain('日志文件')
+    expect(text).not.toContain('Log file')
   })
 
   it('omits the detail section when the failure has no stack', () => {
     const text = formatCrashReport(report({ detail: null }))
-    expect(text.split('──── 错误 ────')[1]?.split('──── 日志 ────')[0]?.trim())
+    expect(text.split('──── Error ────')[1]?.split('──── Log ────')[0]?.trim())
       .toBe('TypeError: cannot read properties of undefined')
   })
 })
