@@ -40,16 +40,7 @@ export const PAN_ANCHOR = 0.36
 
 /** Stiffness of the follow spring, in Hz. */
 const PAN_HZ = 3.1
-/**
- * Damping of the follow spring.
- *
- * Critical (1.0) rather than the under-damped 0.92 it started at. A follow is
- * *continuously* moving: its target walks across the row for the whole line, so any
- * overshoot does not settle once, it oscillates against a moving target for the
- * entire phrase. At 0.92 that showed up as a faint wobble layered on the pan —
- * subtle, but exactly the kind of motion the eye reads as "the text is shaking".
- */
-const PAN_ZETA = 1
+const PAN_OMEGA = PAN_HZ * Math.PI * 2
 
 export interface Spring {
   x: number
@@ -59,9 +50,7 @@ export interface Spring {
 /**
  * Advance one spring by `dt` seconds toward `target`.
  *
- * Sub-stepped at 240 Hz: a spring integrated with one Euler step per frame goes
- * unstable when a frame is dropped, and a dropped frame is exactly when the display
- * most needs the motion to stay smooth.
+ * The closed-form critically damped spring keeps the same response across frame rates.
  *
  * A non-finite target or state is not recoverable by integration — `NaN`
  * propagates through every subsequent step, and a spring that is `NaN` never moves
@@ -76,15 +65,11 @@ export function stepSpring(spring: Spring, target: number, dt: number): number {
     spring.x = Number.isFinite(spring.x) ? spring.x : 0
     spring.v = 0
   }
-  const omega = PAN_HZ * Math.PI * 2
-  const stiffness = omega * omega
-  const damping = 2 * PAN_ZETA * omega
-  const steps = Math.min(6, Math.max(1, Math.ceil(dt / (1 / 240))))
-  const h = dt / steps
-  for (let index = 0; index < steps; index += 1) {
-    spring.v += ((target - spring.x) * stiffness - spring.v * damping) * h
-    spring.x += spring.v * h
-  }
+  const offset = spring.x - target
+  const carry = spring.v + PAN_OMEGA * offset
+  const decay = Math.exp(-PAN_OMEGA * dt)
+  spring.x = target + (offset + carry * dt) * decay
+  spring.v = (spring.v - PAN_OMEGA * carry * dt) * decay
   // Rest is entered deliberately: a spring asymptote never quite arrives, and a row
   // that keeps writing a hundredth of a pixel forever keeps a compositor layer alive
   // for nothing.
@@ -103,8 +88,21 @@ export function stepSpring(spring: Spring, target: number, dt: number): number {
 export function contentShift(content: number, view: number, anchor: number): number {
   if (content <= view + 1)
     return (view - content) / 2
-  const min = view - content
-  return Math.min(0, Math.max(min, view * PAN_ANCHOR - anchor))
+  const distance = content - view
+  const travel = anchor - view * PAN_ANCHOR
+  if (travel <= 0)
+    return 0
+  if (travel >= distance)
+    return -distance
+
+  // Ease into each limit with zero velocity at the edge and full speed on the straight section.
+  const edge = Math.min(24, distance / 2)
+  const fromEdge = Math.min(travel, distance - travel)
+  if (fromEdge >= edge)
+    return -travel
+  const progress = fromEdge / edge
+  const eased = fromEdge * progress * (2 - progress)
+  return travel <= edge ? -eased : eased - distance
 }
 
 /** A drag's shift for one row, clamped to that row's own overflow. */
@@ -113,6 +111,17 @@ export function clampShift(base: number, delta: number, view: number, content: n
     return (view - content) / 2
   const min = view - content
   return Math.min(0, Math.max(min, base + delta))
+}
+
+/** Opacity of a whole glyph as it travels out through the left edge. */
+export function glyphExitOpacity(box: Box, shift: number): number {
+  if (shift >= 0 || box.width <= 0)
+    return 1
+  const visibleEnd = box.left + box.width + shift
+  // Fade over the glyph's own width, with extra room once the line has started moving.
+  const fadeWidth = box.width + Math.min(box.width, -shift)
+  const progress = Math.min(1, Math.max(0, visibleEnd / fadeWidth))
+  return progress * progress * (3 - 2 * progress)
 }
 
 /**

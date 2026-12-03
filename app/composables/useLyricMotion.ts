@@ -38,6 +38,7 @@ import {
   clampShift,
   contentShift,
   crestWeight,
+  glyphExitOpacity,
   glyphFill,
   stepGlyph,
   stepSpring,
@@ -124,7 +125,7 @@ export function useLyricMotion(input: {
   }
 
   /**
-   * Put one row on its offset, and on nothing else.
+   * Move one row and fade any lyric glyphs crossing its left edge.
    *
    * Written straight to the element rather than through a `:style` binding: the offset
    * is recomputed sixty times a second and never read by anything but the compositor.
@@ -133,14 +134,26 @@ export function useLyricMotion(input: {
   function writeRun(run: HTMLElement | null, value: number, which: 'line' | 'trans'): void {
     if (!run)
       return
+    const shift = Math.round(value * 10) / 10
     const last = which === 'line' ? lineWritten : transWritten
-    if (value === last)
+    if (shift === last)
       return
-    if (which === 'line')
-      lineWritten = value
-    else
-      transWritten = value
-    run.style.transform = value === 0 ? '' : `translate3d(${Math.round(value * 10) / 10}px,0,0)`
+    if (which === 'line') {
+      lineWritten = shift
+      for (let index = 0; index < glyphNodes.length; index += 1) {
+        const node = glyphNodes[index]!
+        const paint = glyphPaints[index]!
+        const opacity = Math.round(glyphExitOpacity(glyphBoxes[index]!, shift) * 100) / 100
+        if (opacity !== paint.opacity) {
+          paint.opacity = opacity
+          node.style.opacity = opacity === 1 ? '' : String(opacity)
+        }
+      }
+    }
+    else {
+      transWritten = shift
+    }
+    run.style.transform = shift === 0 ? '' : `translate3d(${shift}px,0,0)`
   }
 
   /** Forget what the rows were last written to, so the next write lands. */
@@ -160,8 +173,8 @@ export function useLyricMotion(input: {
   const glyphRises: number[] = []
   /** Each glyph's velocity, in units per second, so its spring can carry momentum. */
   const glyphSpeeds: number[] = []
-  /** Each glyph's transform as last written, in painted units. */
-  const glyphPaints: Array<{ y: number, scale: number, glow: number }> = []
+  /** Each glyph's painted styles as last written. */
+  const glyphPaints: Array<{ y: number, scale: number, glow: number, opacity: number }> = []
 
   /**
    * What the last glyph layout was built from: the row's text and its width.
@@ -175,6 +188,7 @@ export function useLyricMotion(input: {
 
   function layoutGlyphs(run: HTMLElement): void {
     glyphLayoutKey = run.textContent + '|' + run.scrollWidth
+    lineWritten = Number.NaN
     tokenBoxes.length = 0
     glyphBoxes.length = 0
     glyphRises.length = 0
@@ -188,11 +202,12 @@ export function useLyricMotion(input: {
       glyphRises.push(0)
       glyphSpeeds.push(0)
       glyphNodes.push(node)
-      glyphPaints.push({ y: 0, scale: 1, glow: -1 })
+      glyphPaints.push({ y: 0, scale: 1, glow: -1, opacity: 1 })
       // The trackers start at rest, so the DOM must too — a stale inline transform or
       // halo from before a font change would otherwise survive untouched.
       node.style.transform = ''
       node.style.textShadow = ''
+      node.style.opacity = ''
     }
     // Boxes moved, so the wave's position is stale: re-seed it on the next frame rather
     // than gliding from coordinates that belong to the old layout.
@@ -212,8 +227,13 @@ export function useLyricMotion(input: {
   function measure(): void {
     const line = input.lineRow()
     const trans = input.translationRow()
-    lineRun = runOf(line)
-    transRun = runOf(trans)
+    const nextLineRun = runOf(line)
+    const nextTransRun = runOf(trans)
+    const lineChanged = nextLineRun !== lineRun
+    if (nextTransRun !== transRun)
+      transWritten = Number.NaN
+    lineRun = nextLineRun
+    transRun = nextTransRun
     lineRunWidth = lineRun?.scrollWidth ?? 0
     lineViewWidth = line?.clientWidth ?? 0
     transRunWidth = transRun?.scrollWidth ?? 0
@@ -231,7 +251,7 @@ export function useLyricMotion(input: {
     // values back) but it is a reflow and a full style recalculation per cycle, and what
     // the eye sees of it is the line's glyphs twitching. The cache only has to be rebuilt
     // when its *inputs* changed.
-    if (lineRun && glyphLayoutKey !== lineRun.textContent + '|' + lineRunWidth)
+    if (lineRun && (lineChanged || glyphLayoutKey !== lineRun.textContent + '|' + lineRunWidth))
       layoutGlyphs(lineRun)
   }
 
@@ -323,9 +343,6 @@ export function useLyricMotion(input: {
     }
     lineShift = lineSpring.x
     translationShift = transSpring.x
-    // Quantised to a tenth before it is written: below that the browser re-rounds it
-    // anyway, and a translate that changes every frame by a hundredth of a pixel re-lays
-    // the row's text on the GPU for no visible gain.
     writeRun(lineRun, lineShift, 'line')
     writeRun(transRun, translationShift, 'trans')
   }
@@ -333,23 +350,13 @@ export function useLyricMotion(input: {
   /* ---- dragging ---------------------------------------------------------- */
 
   function shiftBy(baseLine: number, baseTrans: number, delta: number): void {
-    if (lineRun && lineViewWidth > 0) {
-      const next = clampShift(baseLine, delta, lineViewWidth, lineRunWidth)
-      lineSpring.x = next
-      lineSpring.v = 0
-      lineShift = next
-      shiftTarget = next
-      writeRun(lineRun, next, 'line')
-    }
-    if (transRun && transViewWidth > 0) {
-      const next = clampShift(baseTrans, delta, transViewWidth, transRunWidth)
-      transSpring.x = next
-      transSpring.v = 0
-      translationShift = next
-      translationTarget = next
-      writeRun(transRun, next, 'trans')
-    }
+    if (lineRun && lineViewWidth > 0)
+      shiftTarget = clampShift(baseLine, delta, lineViewWidth, lineRunWidth)
+    if (transRun && transViewWidth > 0)
+      translationTarget = clampShift(baseTrans, delta, transViewWidth, transRunWidth)
     userUntil = Date.now() + PAN_HOLD_MS
+    if (dragging.value || motionReduced())
+      easeShift()
   }
 
   function onPanDown(event: PointerEvent, viewport: HTMLElement | null): void {
@@ -359,6 +366,8 @@ export function useLyricMotion(input: {
     dragOriginX = event.clientX
     dragOriginLine = lineShift
     dragOriginTrans = translationShift
+    shiftTarget = lineShift
+    translationTarget = translationShift
     viewport?.setPointerCapture(event.pointerId)
   }
 
@@ -379,9 +388,10 @@ export function useLyricMotion(input: {
 
   /** Pans by an already-normalised wheel delta, in pixels. */
   function panBy(delta: number): void {
-    if (!overflow.value || delta === 0)
+    if (!overflow.value || dragging.value || delta === 0)
       return
-    shiftBy(lineShift, translationShift, -delta)
+    const held = Date.now() < userUntil
+    shiftBy(held ? shiftTarget : lineShift, held ? translationTarget : translationShift, -delta)
   }
 
   /* ---- sweep ------------------------------------------------------------- */
@@ -415,12 +425,16 @@ export function useLyricMotion(input: {
       return fillSweep
     }
     if (head.token !== glideToken) {
-      glideToken = head.token
-      // Only a genuine forward jump needs repairing; a backwards seek (a replay, a
-      // scrub) should land exactly where the voice is, not slide there.
-      if (exact - fillSweep > 1)
+      const previous = tokenBoxes[glideToken]
+      const next = tokenBoxes[head.token]
+      if (head.token !== glideToken + 1) {
+        gapGlide = 0
+      }
+      else if (previous && next && next.left - (previous.left + previous.width) > 1) {
         gapGlide = GAP_GLIDE
-      gapFrom = fillSweep
+        gapFrom = fillSweep
+      }
+      glideToken = head.token
     }
     if (gapGlide > 0) {
       gapGlide = Math.max(0, gapGlide - dt)
@@ -672,9 +686,12 @@ export function useLyricMotion(input: {
   /** Re-measures and re-places, for a type-size step that changes every offset. */
   function reseat(): void {
     measure()
+    advanceSweep()
     follow()
     lineSpring.x = shiftTarget
+    lineSpring.v = 0
     transSpring.x = translationTarget
+    transSpring.v = 0
     lineShift = shiftTarget
     translationShift = translationTarget
     resetRunWrite()
