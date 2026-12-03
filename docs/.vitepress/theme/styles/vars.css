@@ -1,0 +1,237 @@
+/**
+ * QuickPlay documentation palette.
+ *
+ * Mirrors the desktop app (`app/assets/css/theme.css`): near-black ink on a
+ * soft neutral canvas, with muted status colors. The brand accent stays neutral
+ * so the monochrome wordmark and app icon carry the identity.
+ */
+
+:root {
+  /* Tokens lifted from the app. */
+  --qp-canvas: #f4f4f4;
+  --qp-ink: #181818;
+  --qp-surface: #ffffff;
+
+  --vp-c-white: #ffffff;
+  --vp-c-black: #181818;
+  --vp-c-neutral: var(--qp-ink);
+  --vp-c-neutral-inverse: var(--vp-c-white);
+
+  /* Surfaces */
+  --vp-c-bg: var(--qp-canvas);
+  --vp-c-bg-alt: #ededed;
+  --vp-c-bg-elv: var(--qp-surface);
+  --vp-c-bg-soft: #ececec;
+
+  /* Text */
+  --vp-c-text-1: #181818;
+  --vp-c-text-2: #454545;
+  --vp-c-text-3: #6f6f6f;
+
+  /* Lines */
+  --vp-c-border: rgb(24 24 24 / 12%);
+  --vp-c-divider: rgb(24 24 24 / 8%);
+  --vp-c-gutter: #e4e4e4;
+
+  /* Neutral accent */
+  --vp-c-default-1: #383838;
+  --vp-c-default-2: #2b2b2b;
+  --vp-c-default-3: #ededed;
+  --vp-c-default-soft: rgb(24 24 24 / 6%);
+
+  --vp-c-brand-1: #222222;
+  --vp-c-brand-2: #3a3a3a;
+  --vp-c-brand-3: #181818;
+  --vp-c-brand-soft: rgb(24 24 24 / 8%);
+  --vp-c-brand: var(--vp-c-brand-1);
+
+  /* Muted status colors, same hues as the app. */
+  --vp-c-tip-1: #24674d;
+  --vp-c-tip-2: #2f7a5c;
+  --vp-c-tip-3: #24674d;
+  --vp-c-tip-soft: rgb(36 103 77 / 8%);
+
+  --vp-c-note-1: #43586c;
+  --vp-c-note-2: #526a80;
+  --vp-c-note-3: #43586c;
+  --vp-c-note-soft: rgb(67 88 108 / 8%);
+
+  --vp-c-success-1: #24674d;
+  --vp-c-success-2: #2f7a5c;
+  --vp-c-success-3: #24674d;
+  --vp-c-success-soft: rgb(36 103 77 / 8%);
+
+  --vp-c-important-1: #4c4657;
+  --vp-c-important-2: #5d5669;
+  --vp-c-important-3: #4c4657;
+  --vp-c-important-soft: rgb(76 70 87 / 8%);
+
+  --vp-c-warning-1: #6d4a19;
+  --vp-c-warning-2: #85602a;
+  --vp-c-warning-3: #6d4a19;
+  --vp-c-warning-soft: rgb(139 99 36 / 13%);
+
+  --vp-c-danger-1: #952e3e;
+  --vp-c-danger-2: #a94051;
+  --vp-c-danger-3: #952e3e;
+  --vp-c-danger-soft: rgb(149 46 62 / 10%);
+
+  --vp-c-caution-1: #952e3e;
+  --vp-c-caution-2: #a94051;
+  --vp-c-caution-3: #952e3e;
+  --vp-c-caution-soft: rgb(149 46 62 / 10%);
+
+  /* Buttons: solid ink for primary, glass for secondary. */
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-text: #ffffff;
+  --vp-button-brand-bg: #181818;
+  --vp-button-brand-hover-border: transparent;
+  --vp-button-brand-hover-text: #ffffff;
+  --vp-button-brand-hover-bg: #383838;
+  --vp-button-brand-active-border: transparent;
+  --vp-button-brand-active-text: #ffffff;
+  --vp-button-brand-active-bg: #000000;
+
+  --vp-button-alt-border: rgb(24 24 24 / 14%);
+  --vp-button-alt-text: #2b2b2b;
+  --vp-button-alt-bg: rgb(255 255 255 / 60%);
+  --vp-button-alt-hover-border: rgb(24 24 24 / 20%);
+  --vp-button-alt-hover-text: #181818;
+  --vp-button-alt-hover-bg: #ffffff;
+  --vp-button-alt-active-border: rgb(24 24 24 / 20%);
+  --vp-button-alt-active-text: #181818;
+  --vp-button-alt-active-bg: #ededed;
+
+  /* Home hero */
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #181818 30%, #6f6f6f);
+  --vp-home-hero-image-background-image: radial-gradient(closest-side, rgb(24 24 24 / 10%), transparent 72%);
+  --vp-home-hero-image-filter: blur(48px);
+
+  /* Frosted chrome, matching the app's glass surfaces. */
+  --vp-nav-bg-color: rgb(244 244 244 / 78%);
+  --vp-nav-home-bg-color: rgb(244 244 244 / 40%);
+  --vp-nav-backdrop-filter: saturate(180%) blur(16px);
+  --vp-local-nav-bg-color: rgb(244 244 244 / 78%);
+  --vp-sidebar-bg-color: var(--qp-canvas);
+
+  /* Code */
+  --vp-code-block-bg: #ececec;
+  --vp-code-block-divider-color: rgb(24 24 24 / 10%);
+  --vp-code-line-highlight-color: rgb(24 24 24 / 6%);
+  --vp-code-copy-code-bg: rgb(255 255 255 / 70%);
+  --vp-code-copy-code-hover-bg: #ffffff;
+}
+
+.dark {
+  --qp-canvas: #181818;
+  --qp-ink: #fafafa;
+  --qp-surface: #242424;
+
+  --vp-c-white: #ffffff;
+  --vp-c-black: #181818;
+  --vp-c-neutral: var(--qp-ink);
+  --vp-c-neutral-inverse: #1c1c1c;
+
+  /* Surfaces */
+  --vp-c-bg: var(--qp-canvas);
+  --vp-c-bg-alt: #1f1f1f;
+  --vp-c-bg-elv: var(--qp-surface);
+  --vp-c-bg-soft: #202020;
+
+  /* Text */
+  --vp-c-text-1: #e6e6e6;
+  --vp-c-text-2: #c3c3c3;
+  --vp-c-text-3: #8f8f8f;
+
+  /* Lines */
+  --vp-c-border: rgb(255 255 255 / 14%);
+  --vp-c-divider: rgb(255 255 255 / 9%);
+  --vp-c-gutter: #121212;
+
+  /* Neutral accent */
+  --vp-c-default-1: #d4d4d4;
+  --vp-c-default-2: #e6e6e6;
+  --vp-c-default-3: rgb(255 255 255 / 14%);
+  --vp-c-default-soft: rgb(255 255 255 / 6%);
+
+  --vp-c-brand-1: #f2f2f2;
+  --vp-c-brand-2: #d4d4d4;
+  --vp-c-brand-3: #f2f2f2;
+  --vp-c-brand-soft: rgb(255 255 255 / 12%);
+  --vp-c-brand: var(--vp-c-brand-1);
+
+  /* Muted status colors, same hues as the app. */
+  --vp-c-tip-1: #a4d2bc;
+  --vp-c-tip-2: #bde0ce;
+  --vp-c-tip-3: #a4d2bc;
+  --vp-c-tip-soft: rgb(164 210 188 / 12%);
+
+  --vp-c-note-1: #b7c8d8;
+  --vp-c-note-2: #cbdae6;
+  --vp-c-note-3: #b7c8d8;
+  --vp-c-note-soft: rgb(183 200 216 / 12%);
+
+  --vp-c-success-1: #a4d2bc;
+  --vp-c-success-2: #bde0ce;
+  --vp-c-success-3: #a4d2bc;
+  --vp-c-success-soft: rgb(164 210 188 / 12%);
+
+  --vp-c-important-1: #cfc6dd;
+  --vp-c-important-2: #ded7e9;
+  --vp-c-important-3: #cfc6dd;
+  --vp-c-important-soft: rgb(207 198 221 / 12%);
+
+  --vp-c-warning-1: #ebcf9c;
+  --vp-c-warning-2: #f3dfb9;
+  --vp-c-warning-3: #ebcf9c;
+  --vp-c-warning-soft: rgb(235 207 156 / 12%);
+
+  --vp-c-danger-1: #edaab2;
+  --vp-c-danger-2: #f4c5ca;
+  --vp-c-danger-3: #edaab2;
+  --vp-c-danger-soft: rgb(237 170 178 / 12%);
+
+  --vp-c-caution-1: #edaab2;
+  --vp-c-caution-2: #f4c5ca;
+  --vp-c-caution-3: #edaab2;
+  --vp-c-caution-soft: rgb(237 170 178 / 12%);
+
+  /* Buttons: the ink inverts in dark mode. */
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-text: #1c1c1c;
+  --vp-button-brand-bg: #f2f2f2;
+  --vp-button-brand-hover-border: transparent;
+  --vp-button-brand-hover-text: #181818;
+  --vp-button-brand-hover-bg: #ffffff;
+  --vp-button-brand-active-border: transparent;
+  --vp-button-brand-active-text: #181818;
+  --vp-button-brand-active-bg: #dcdcdc;
+
+  --vp-button-alt-border: rgb(255 255 255 / 16%);
+  --vp-button-alt-text: #e6e6e6;
+  --vp-button-alt-bg: rgb(255 255 255 / 8%);
+  --vp-button-alt-hover-border: rgb(255 255 255 / 22%);
+  --vp-button-alt-hover-text: #fafafa;
+  --vp-button-alt-hover-bg: rgb(255 255 255 / 14%);
+  --vp-button-alt-active-border: rgb(255 255 255 / 22%);
+  --vp-button-alt-active-text: #fafafa;
+  --vp-button-alt-active-bg: rgb(255 255 255 / 10%);
+
+  /* Home hero */
+  --vp-home-hero-name-background: linear-gradient(120deg, #fafafa 30%, #8f8f8f);
+  --vp-home-hero-image-background-image: radial-gradient(closest-side, rgb(255 255 255 / 8%), transparent 72%);
+
+  /* Frosted chrome */
+  --vp-nav-bg-color: rgb(24 24 24 / 78%);
+  --vp-nav-home-bg-color: rgb(24 24 24 / 30%);
+  --vp-local-nav-bg-color: rgb(24 24 24 / 78%);
+  --vp-sidebar-bg-color: var(--qp-canvas);
+
+  /* Code */
+  --vp-code-block-bg: #202020;
+  --vp-code-block-divider-color: rgb(255 255 255 / 10%);
+  --vp-code-line-highlight-color: rgb(255 255 255 / 6%);
+  --vp-code-copy-code-bg: rgb(38 38 38 / 80%);
+  --vp-code-copy-code-hover-bg: #2e2e2e;
+}
