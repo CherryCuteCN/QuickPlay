@@ -30,6 +30,7 @@ function openSettingsItem(accelerator: string | null): Electron.MenuItemConstruc
 }
 
 function installMacMenu(accelerator: string | null): void {
+  app.setAboutPanelOptions({ copyright: `© ${new Date().getFullYear()} Cherry Fu` })
   const menu = Menu.buildFromTemplate([
     {
       label: app.name,
