@@ -1,4 +1,5 @@
 name: Release desktop installers
+run-name: Release Build ${{ github.ref_name }}
 
 on:
   push:
