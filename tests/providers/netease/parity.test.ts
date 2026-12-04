@@ -285,9 +285,14 @@ describe('NetEase playback parity', () => {
     const listener = Promise.resolve('free' as const)
 
     const menu = await neteaseQualities(requests, '123', listener)
-    expect(menu.offers.find(offer => offer.id === 'jymaster')).toMatchObject({ reachable: false, streamUnavailable: true })
-    expect(menu.offers.find(offer => offer.id === 'hires')?.reachable).toBe(Boolean(payed))
-    expect(menu.offers.find(offer => offer.id === 'lossless')?.reachable).toBe(Boolean(payed))
+    expect(menu.offers.find(offer => offer.id === 'jymaster')).toMatchObject({
+      reachable: false, membership: 'svip', streamUnavailable: true,
+    })
+    for (const id of ['hires', 'lossless']) {
+      expect(menu.offers.find(offer => offer.id === id)).toMatchObject({
+        reachable: Boolean(payed), membership: payed ? 'free' : 'vip',
+      })
+    }
 
     web.mockClear()
     await expect(playNetease(requests, '123', 'auto', listener)).resolves.toMatchObject({

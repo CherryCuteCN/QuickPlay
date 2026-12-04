@@ -61,14 +61,11 @@ export function lockedReasonKey(tier: QualityOffer, held: Membership | null | un
   // has no such master, and no plan changes that.
   if (tier.declaredBytes === 0)
     return 'player.quality.locked.missing'
+  if (!tierUnlocked(tier, held))
+    return planKey(tier.membership)
   if (tier.streamUnavailable)
     return 'player.quality.locked.streamUnavailable'
-  if (tier.available)
-    return tierUnlocked(tier, held) ? 'player.quality.locked.unavailable' : planKey(tier.membership)
-  // The platform never reported a size for this tier. If the account cannot buy
-  // it anyway, the plan is the honest explanation; otherwise the reason is
-  // genuinely unknown and must not be dressed up as either answer.
-  return tierUnlocked(tier, held) ? 'player.quality.locked.unknown' : planKey(tier.membership)
+  return tier.available ? 'player.quality.locked.unavailable' : 'player.quality.locked.unknown'
 }
 
 /**
@@ -78,10 +75,10 @@ export function lockedReasonKey(tier: QualityOffer, held: Membership | null | un
  * painting "Super VIP" beside "not on this track" is an offer the platform
  * cannot honour.
  */
-export function offersPlan(tier: QualityOffer): boolean {
+export function offersPlan(tier: QualityOffer, held: Membership | null | undefined): boolean {
   if (tier.membership === 'free')
     return false
-  return tier.declaredBytes !== 0 && !tier.streamUnavailable
+  return tier.declaredBytes !== 0 && (!tier.streamUnavailable || !tierUnlocked(tier, held))
 }
 
 function planKey(membership: Membership): string {

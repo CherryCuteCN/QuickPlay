@@ -73,10 +73,16 @@ describe('lockedReasonKey', () => {
       .toBe('player.quality.locked.svip')
   })
 
-  it('shows a completed playback check without guessing the reason', () => {
+  it('shows a completed playback check when the account already has the required plan', () => {
     const checked = tier({ streamUnavailable: true })
-    expect(lockedReasonKey(checked, 'free')).toBe('player.quality.locked.streamUnavailable')
-    expect(offersPlan(checked)).toBe(false)
+    expect(lockedReasonKey(checked, 'svip')).toBe('player.quality.locked.streamUnavailable')
+    expect(offersPlan(checked, 'svip')).toBe(false)
+  })
+
+  it.each(['vip', 'svip'] as const)('shows the %s plan when a check fails and the account lacks it', (membership) => {
+    const checked = tier({ membership, streamUnavailable: true })
+    expect(lockedReasonKey(checked, 'free')).toBe(`player.quality.locked.${membership}`)
+    expect(offersPlan(checked, 'free')).toBe(true)
   })
 
   it('separates "available but refused" from a plan gate', () => {
@@ -89,15 +95,15 @@ describe('lockedReasonKey', () => {
 
 describe('offersPlan', () => {
   it('advertises the plan on a tier the song actually has', () => {
-    expect(offersPlan(tier({ available: true, declaredBytes: 90_000_000 }))).toBe(true)
+    expect(offersPlan(tier({ available: true, declaredBytes: 90_000_000 }), 'free')).toBe(true)
   })
 
   it('does not advertise a plan on a tier the song lacks', () => {
-    expect(offersPlan(tier({ declaredBytes: 0 }))).toBe(false)
+    expect(offersPlan(tier({ declaredBytes: 0, streamUnavailable: true }), 'free')).toBe(false)
   })
 
   it('never advertises a plan on a free tier', () => {
-    expect(offersPlan(tier({ membership: 'free', available: true }))).toBe(false)
+    expect(offersPlan(tier({ membership: 'free', available: true }), 'free')).toBe(false)
   })
 })
 

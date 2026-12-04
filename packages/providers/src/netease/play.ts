@@ -106,9 +106,7 @@ async function probeQualities(
     return {
       ...tier,
       bitrateKbps: bitrate ? Math.round(bitrate / 1000) : tier.bitrateKbps,
-      membership: checkPurchase && checked.includes(tier.quality)
-        ? 'free'
-        : membership === 'vip' && tier.membership === 'free' ? 'vip' : tier.membership,
+      membership: membership === 'vip' && tier.membership === 'free' ? 'vip' : tier.membership,
       available,
       reachable,
       streamUnavailable: playbackChecked,

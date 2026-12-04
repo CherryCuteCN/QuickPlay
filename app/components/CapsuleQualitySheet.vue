@@ -121,7 +121,7 @@ const items = computed(() => [
           {{ t('player.quality.current') }}
         </span>
         <span
-          v-if="item.entry && offersPlan(item.entry)"
+          v-if="item.entry && offersPlan(item.entry, held)"
           class="qp-capsule-tier-plan"
           :data-plan="item.entry.membership"
         >
