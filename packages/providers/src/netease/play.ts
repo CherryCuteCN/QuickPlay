@@ -1,4 +1,4 @@
-import { meetsMembership } from '../music/membership'
+import { meetsMembership, type Membership } from '../music/membership'
 import type { Playback, QualityOffers } from '../music/model'
 import { compareAudioQuality, qualityFromBitrate, reachableOffers, type AudioQuality, type QualityOffer, type QualityRequest } from '../music/quality'
 import { cdnUrl, count, songId, text, NETEASE } from './catalog'
@@ -31,38 +31,62 @@ function qualityOf(value: unknown): AudioQuality | null {
   return typeof value === 'string' && Object.hasOwn(levelQuality, value) ? levelQuality[value]! : null
 }
 
-export async function neteaseQualities(request: NeteaseRequest, id: string): Promise<QualityOffers> {
+export async function neteaseQualities(
+  request: NeteaseRequest,
+  id: string,
+  listener: Promise<Membership>,
+  masterStream?: Promise<Awaited<ReturnType<typeof stream>>>,
+): Promise<QualityOffers> {
   const numericId = songId(id)
-  const payload = await request('v3/song/detail', { c: JSON.stringify([{ id: numericId }]) })
+  const [payload, accountMembership] = await Promise.all([
+    request('v3/song/detail', { c: JSON.stringify([{ id: numericId }]) }),
+    listener,
+  ])
   const song = records(payload.songs).find(song => Number(song.id) === numericId)
   const privilege = records(payload.privileges).find(row => Number(row.id) === numericId) ?? record(song?.privilege)
   const membership = song?.fee === 1 || privilege.fee === 1 ? 'vip' : 'free'
-  const max = qualityOf(privilege.maxBrLevel ?? privilege.playMaxBrLevel)
+  const ceilings = [qualityOf(privilege.maxBrLevel), qualityOf(privilege.playMaxBrLevel)]
+    .filter(level => level !== null)
   const authorized = qualityOf(privilege.plLevel) ?? qualityFromBitrate(Number(privilege.pl) / 1000)
   const allowed = typeof privilege.st !== 'number' || privilege.st >= 0
-  const offers: QualityOffer[] = NETEASE_QUALITY_TIERS.map((tier) => {
+  const offers = await Promise.all(NETEASE_QUALITY_TIERS.map(async (tier): Promise<QualityOffer> => {
     const key = fileKeys[tier.quality]
     const file = record(key ? song?.[key] : undefined)
     const size = count(file.size)
     const bitrate = count(file.br)
     const hasFile = (size ?? 0) > 0 || (bitrate ?? 0) > 0
-    const knownCeiling = max && tier.quality !== 'atmos' && compareAudioQuality(max, tier.quality) < 0
-    const available = hasFile || max === tier.quality || authorized === tier.quality
+    const available = hasFile || ceilings.includes(tier.quality) || authorized === tier.quality
     const reachable = allowed && available && authorized !== null && (
       tier.quality === authorized || (
         tier.quality !== 'atmos' && compareAudioQuality(tier.quality, authorized) <= 0
       )
     )
+    // Song detail can omit the master even when the player endpoint serves it.
+    if (tier.quality === 'master' && !reachable && (masterStream || meetsMembership(accountMembership, tier.membership))) {
+      const file = await (masterStream ?? stream(request, numericId, 'master')).catch(() => null)
+      if (file?.delivered === 'master') {
+        return {
+          ...tier,
+          bitrateKbps: file.bitrateKbps,
+          format: file.format,
+          available: true,
+          reachable: true,
+          declaredBytes: file.size || null,
+        }
+      }
+    }
+    const knownMissing = tier.quality !== 'master' && tier.quality !== 'atmos'
+      && ceilings.length > 0 && ceilings.every(level => compareAudioQuality(level, tier.quality) < 0)
     return {
       ...tier,
       bitrateKbps: bitrate ? Math.round(bitrate / 1000) : tier.bitrateKbps,
       membership: membership === 'vip' && tier.membership === 'free' ? 'vip' : tier.membership,
       available,
       reachable,
-      declaredBytes: size ?? (knownCeiling && !available ? 0 : null),
+      declaredBytes: available ? (size || null) : (size ?? (knownMissing ? 0 : null)),
     }
-  })
-  return { provider: NETEASE, songId: id, offers, membership, best: reachableOffers(offers)[0]?.quality ?? null, accountMembership: 'free' }
+  }))
+  return { provider: NETEASE, songId: id, offers, membership, best: reachableOffers(offers)[0]?.quality ?? null, accountMembership }
 }
 
 async function stream(
@@ -103,11 +127,13 @@ export async function playNetease(
   request: NeteaseRequest,
   id: string,
   quality: QualityRequest = 'auto',
-  menu: Promise<QualityOffers | null> = Promise.resolve(null),
+  listener: Promise<Membership>,
 ): Promise<Playback | null> {
   const numericId = songId(id)
   const desired = quality === 'auto' ? 'master' : quality
-  const [first, details] = await Promise.all([stream(request, numericId, desired), menu])
+  const primary = stream(request, numericId, desired)
+  const menu = neteaseQualities(request, id, listener, desired === 'master' ? primary : undefined).catch(() => null)
+  const [first, details] = await Promise.all([primary, menu])
   function acceptable(candidate: Awaited<ReturnType<typeof stream>>) {
     if (!candidate || (quality === 'auto' && candidate.delivered === 'atmos'))
       return null
@@ -131,7 +157,7 @@ export async function playNetease(
     format: file.format,
     available: true,
     reachable: true,
-    declaredBytes: file.size ?? declared?.declaredBytes ?? null,
+    declaredBytes: file.size || declared?.declaredBytes || null,
   }
   const offers = [...candidates.filter(offer => offer.quality !== file.delivered), actual]
     .sort((left, right) => compareAudioQuality(right.quality, left.quality))

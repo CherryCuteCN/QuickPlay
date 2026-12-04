@@ -35,9 +35,9 @@ function sliceSongs(rows: SongPage['songs'], page?: PageQuery): SongPage {
 export function createNeteaseMusicSource(options: NeteaseMusicOptions = {}): NeteaseMusicSource {
   const request = createNeteaseRequest(options.fetch ?? fetch, options.cookie)
   const profile = options.profile ?? (() => hasNeteaseSession(options.cookie?.() ?? '') ? getNeteaseProfile(request) : Promise.resolve(null))
-  async function qualities(id: string) {
-    const [menu, listener] = await Promise.all([neteaseQualities(request, id), profile().catch(() => null)])
-    return { ...menu, accountMembership: listener?.subscription.membership ?? 'free' }
+  async function membership() {
+    const listener = await profile().catch(() => null)
+    return listener?.subscription.membership ?? 'free'
   }
 
   const lyricSheet = (id: string) => getNeteaseLyrics(request, songId(id))
@@ -130,8 +130,8 @@ export function createNeteaseMusicSource(options: NeteaseMusicOptions = {}): Net
       const { lines } = await lyricSheet(id)
       return { provider: NETEASE, songId: id, highlight: chorusFromLyrics(lines) }
     },
-    qualities,
-    play: (id, quality) => playNetease(request, id, quality, qualities(id).catch(() => null)),
+    qualities: id => neteaseQualities(request, id, membership()),
+    play: (id, quality) => playNetease(request, id, quality, membership()),
     async account() {
       const listener = await profile()
       return { provider: NETEASE, ...(listener?.subscription ?? FREE_SUBSCRIPTION) }

@@ -200,6 +200,47 @@ describe('NetEase playback parity', () => {
     })
   })
 
+  it.each(['hires', 'none'])('recognizes a master in playMaxBrLevel when maxBrLevel is %s', async (maxBrLevel) => {
+    const source = createNeteaseMusicSource({ fetch: routeFetch({
+      '/weapi/v3/song/detail': {
+        songs: [song],
+        privileges: [{ id: 123, plLevel: 'standard', maxBrLevel, playMaxBrLevel: 'jymaster' }],
+      },
+    }) })
+    const menu = await source.qualities('123')
+    expect(menu.offers.find(offer => offer.id === 'jymaster')).toMatchObject({
+      available: true, reachable: false, declaredBytes: null,
+    })
+  })
+
+  it.each(['jymaster', 'hires'])('uses the actual %s stream to verify a master missing from song detail', async (level) => {
+    const fetcher = routeFetch({
+      '/weapi/v3/song/detail': {
+        songs: [{ ...song, hr: { br: 2000000 } }],
+        privileges: [{ id: 123, plLevel: 'hires', maxBrLevel: 'hires' }],
+      },
+      '/weapi/song/enhance/player/url/v1': { data: [
+        { id: 123, url: 'https://m10.music.126.net/track.flac', level, type: 'flac', size: 60000000 },
+      ] },
+    })
+    const source = createNeteaseMusicSource({
+      fetch: fetcher,
+      cookie: () => cookie,
+      profile: async () => ({ ...profile, subscription: { ...profile.subscription, membership: 'svip' } }),
+    })
+    const master = level === 'jymaster'
+    const expected = { available: master, reachable: master, declaredBytes: master ? 60000000 : null }
+    const menu = await source.qualities('123')
+    expect(menu.offers.find(offer => offer.id === 'jymaster')).toMatchObject(expected)
+    expect(menu.best).toBe(master ? 'master' : 'hires')
+
+    fetcher.mockClear()
+    const playback = await source.play('123', 'master')
+    expect(playback).toMatchObject({ delivered: master ? 'master' : 'hires', shortfall: null })
+    expect(playback?.tiers?.find(offer => offer.id === 'jymaster')).toMatchObject(expected)
+    expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith('/player/url/v1'))).toHaveLength(1)
+  })
+
   it('decodes YRC word starts and durations, preserving fallback LRC and matched glosses', async () => {
     const source = createNeteaseMusicSource({ fetch: routeFetch({
       '/weapi/song/lyric/v1': {
