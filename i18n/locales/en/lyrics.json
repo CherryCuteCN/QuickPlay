@@ -1,12 +1,12 @@
 {
   "lyrics": {
     "title": "Lyrics",
-    "idle": "Nothing playing",
-    "loading": "Fetching lyrics",
-    "failed": "Couldn't load lyrics",
-    "empty": "No lyrics for this song",
-    "smaller": "Smaller text",
-    "larger": "Larger text",
+    "idle": "No song is playing",
+    "loading": "Loading lyrics",
+    "failed": "Could not load lyrics",
+    "empty": "Lyrics are unavailable for this song",
+    "smaller": "Decrease text size",
+    "larger": "Increase text size",
     "lock": "Lock lyrics",
     "unlock": "Unlock lyrics",
     "close": "Close lyrics"

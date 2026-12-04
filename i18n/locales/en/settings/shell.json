@@ -1,7 +1,7 @@
 {
   "settings": {
     "shell": {
-      "title": "QuickPlay Settings",
+      "title": "QuickPlay settings",
       "nav": "Settings"
     },
     "nav": {
@@ -12,7 +12,7 @@
       "language": "Language",
       "quality": "Audio quality",
       "shortcuts": "Shortcuts",
-      "providers": "Providers",
+      "providers": "Music services",
       "plugins": "Plugins",
       "about": "About"
     }

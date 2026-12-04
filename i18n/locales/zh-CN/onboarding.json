@@ -1,37 +1,37 @@
 {
   "onboarding": {
-    "title": "QuickPlay首次设置",
+    "title": "设置 QuickPlay",
     "progress": "第 {current} 步，共 {total} 步",
     "systemLanguage": "系统默认",
     "back": "上一步",
-    "skipProvider": "暂时跳过",
-    "finish": "开始使用QuickPlay",
+    "skipProvider": "跳过此步骤",
+    "finish": "开始使用 QuickPlay",
     "continue": "继续",
     "error": "设置保存失败，请重试。",
     "complete": {
       "title": "设置完成，欢迎使用 QuickPlay",
-      "hint": "你可以使用快捷键，或从菜单栏或系统托盘打开 QuickPlay。"
+      "hint": "可使用快捷键打开 QuickPlay，也可从菜单栏或系统托盘打开。"
     },
     "steps": {
       "language": {
         "title": "选择显示语言",
-        "hint": "QuickPlay会从你的系统语言偏好中选择最接近的受支持语言。"
+        "hint": "QuickPlay 默认使用与系统语言偏好最匹配的受支持语言。"
       },
       "theme": {
-        "title": "选一个喜欢的外观",
-        "hint": "选择QuickPlay的主题，也可以让它随系统切换。"
+        "title": "选择外观",
+        "hint": "请选择 QuickPlay 的主题，也可跟随系统外观。"
       },
       "providers": {
-        "title": "连接音乐提供商",
-        "hint": "登录 QQ 音乐或网易云音乐后，即可访问个人曲库和会员权益。你也可以稍后在设置中登录。"
+        "title": "连接音乐平台",
+        "hint": "登录 QQ 音乐或网易云音乐后，可访问个人音乐库并使用会员权益。也可稍后在设置中登录。"
       },
       "shortcuts": {
         "title": "配置快捷键",
-        "hint": "点击快捷键即可修改。想保留默认设置，直接点击「继续」。"
+        "hint": "选择快捷键即可修改。如需保留默认快捷键，请选择「继续」。"
       },
       "playback": {
         "title": "设置播放偏好",
-        "hint": "选择播放音质，并决定切歌时是否显示系统通知。"
+        "hint": "请选择首选音质，并设置是否在开始播放其他歌曲时显示系统通知。"
       }
     }
   }

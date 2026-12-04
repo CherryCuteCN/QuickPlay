@@ -2,10 +2,10 @@
   "settings": {
     "quality": {
       "title": "Audio quality",
-      "group": "Preferred level",
-      "hint": "Each platform names its tiers differently. When your plan or the song itself does not reach a tier, playback drops to the best one that is available.",
-      "accountPlan": "Current plan · {plan}",
-      "accountFree": "Not signed in · Free tiers",
+      "group": "Preferred quality",
+      "hint": "Quality levels vary by service. If your selected quality is unavailable for a song or your membership, playback uses the highest available quality.",
+      "accountPlan": "Current membership · {plan}",
+      "accountFree": "Signed out · Free quality levels",
       "requiresPlan": "Requires {plan}",
       "neteasePlans": {
         "free": "Free",
@@ -18,7 +18,7 @@
         "svip": "Super VIP"
       },
       "levels": {
-        "auto": "Follow the platform",
+        "auto": "Automatic",
         "low": "Low",
         "standard": "Standard",
         "high": "High",
@@ -28,13 +28,13 @@
         "atmos": "Spatial"
       },
       "rungs": {
-        "auto": "The song's own ceiling",
+        "auto": "Highest available quality",
         "low": "96 kbps AAC",
         "standard": "128 kbps MP3",
         "high": "320 kbps MP3",
         "lossless": "CD-quality FLAC",
-        "hires": "24-bit hi-res FLAC",
-        "master": "24-bit/192 kHz master",
+        "hires": "24-bit high-resolution FLAC",
+        "master": "24-bit / 192 kHz master recording",
         "atmos": "Spatial audio mix"
       },
       "plans": {
@@ -43,15 +43,15 @@
         "svip": "Super VIP"
       },
       "locked": {
-        "missing": "Not on this track",
-        "unknown": "Not reported by the platform",
+        "missing": "Unavailable for this song",
+        "unknown": "Availability not reported by the service",
         "unavailable": "Unavailable",
-        "vip": "Needs VIP",
-        "svip": "Needs Super VIP"
+        "vip": "Requires VIP",
+        "svip": "Requires Super VIP"
       },
-      "tiers": "Platform tiers",
-      "tiersEmpty": "Sign in and play a track to see its tiers",
-      "current": "Playing"
+      "tiers": "Music service quality levels",
+      "tiersEmpty": "Sign in and play a song to view its quality levels",
+      "current": "Current quality"
     }
   }
 }

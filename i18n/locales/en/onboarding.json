@@ -1,37 +1,37 @@
 {
   "onboarding": {
-    "title": "QuickPlay setup",
+    "title": "Set up QuickPlay",
     "progress": "Step {current} of {total}",
     "systemLanguage": "System default",
-    "back": "Back",
-    "skipProvider": "Skip for now",
+    "back": "Previous",
+    "skipProvider": "Skip this step",
     "finish": "Start using QuickPlay",
     "continue": "Continue",
-    "error": "Couldn’t save the setting. Try again.",
+    "error": "Could not save the setting. Please try again.",
     "complete": {
       "title": "Welcome to QuickPlay",
-      "hint": "You’re all set. Use your shortcuts or open QuickPlay from the menu bar or system tray."
+      "hint": "Use a keyboard shortcut or open QuickPlay from the menu bar or system tray."
     },
     "steps": {
       "language": {
-        "title": "Choose your language",
-        "hint": "QuickPlay starts with the closest supported language from your system preferences."
+        "title": "Select the display language",
+        "hint": "By default, QuickPlay uses the supported language that best matches your system preferences."
       },
       "theme": {
-        "title": "Make it yours",
-        "hint": "Choose a look for QuickPlay, or let it follow your system."
+        "title": "Choose an appearance",
+        "hint": "Select a theme for QuickPlay or use the system appearance."
       },
       "providers": {
-        "title": "Connect a music provider",
-        "hint": "Sign in to QQ Music or NetEase Cloud Music to access your library and membership. You can do this later in Settings."
+        "title": "Connect a music service",
+        "hint": "Sign in to QQ Music or NetEase Cloud Music to access your library and membership benefits. You can also sign in later in Settings."
       },
       "shortcuts": {
         "title": "Set up keyboard shortcuts",
-        "hint": "Click a shortcut to change it. To keep the defaults, select Continue."
+        "hint": "Select a shortcut to change it. To keep the default shortcuts, select Continue."
       },
       "playback": {
-        "title": "Set up playback",
-        "hint": "Choose your preferred audio quality and whether to show a notification when the song changes."
+        "title": "Set playback preferences",
+        "hint": "Choose your preferred audio quality and whether to receive a system notification when a different song starts."
       }
     }
   }

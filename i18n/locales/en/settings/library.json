@@ -2,27 +2,27 @@
   "settings": {
     "library": {
       "title": "Library",
-      "sideGroup": "Library panel edge",
+      "sideGroup": "Library panel position",
       "sides": {
         "left": "Left",
         "right": "Right"
       },
       "sideHints": {
-        "left": "Docks on the left edge and slides in from it.",
-        "right": "Docks on the right edge and slides in from it. This is the default."
+        "left": "The panel opens from the left edge of the screen.",
+        "right": "The panel opens from the right edge of the screen by default."
       },
-      "sideNote": "An open panel moves right away — no need to reopen it.",
-      "platformGroup": "Platform to read",
+      "sideNote": "Changes apply immediately when the panel is open.",
+      "platformGroup": "Music service",
       "platformHints": {
-        "netease": "“Liked” and “My playlists” are read from NetEase Cloud Music once you are signed in.",
-        "qqmusic": "“Liked” and “My playlists” are read from QQ Music once you are signed in."
+        "netease": "Sign in to view “Liked” and “My playlists” from NetEase Cloud Music.",
+        "qqmusic": "Sign in to view “Liked” and “My playlists” from QQ Music."
       },
-      "platformNote": "The library panel follows the switch; an open panel reloads immediately. Play history always comes from this device.",
-      "shelves": "Shelves included",
+      "platformNote": "Switching services reloads the open library panel. Playback history is stored on this device.",
+      "shelves": "Library categories",
       "shelfHints": {
-        "recent": "Playback history recorded on this device. The platform exposes no recent-play read, so this list stays local.",
-        "liked": "The platform's own “Liked” collection, read once you are signed in.",
-        "playlists": "Playlists you built, read once you are signed in."
+        "recent": "Playback history recorded on this device.",
+        "liked": "Songs you have liked on the selected service. Sign-in is required.",
+        "playlists": "Playlists you have created on the selected service. Sign-in is required."
       }
     }
   }

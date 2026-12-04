@@ -1,28 +1,28 @@
 {
   "search": {
-    "source": "搜索提供商",
+    "source": "搜索平台",
     "title": "搜索",
     "label": "搜索",
     "placeholder": "搜索歌曲、歌手或歌单",
-    "empty": "没有找到相关内容",
-    "failed": "暂时无法搜索",
+    "empty": "未找到相关结果",
+    "failed": "搜索服务暂不可用",
     "loading": "正在搜索",
     "loadingMore": "正在加载",
     "clear": "清除",
-    "more": "下一批",
-    "hint": "Tab 在控件之间移动",
+    "more": "加载更多",
+    "hint": "按 Tab 键可在控件之间切换焦点",
     "progress": "{shown} / {total}",
     "catalog": {
       "backToSearch": "返回搜索",
-      "backToArtist": "返回歌手",
-      "platform": "平台：{name}",
+      "backToArtist": "返回歌手详情",
+      "platform": "音乐平台：{name}",
       "description": "简介",
       "songs": "歌曲",
       "albums": "专辑",
       "noSongs": "暂无歌曲",
       "noAlbums": "暂无专辑",
-      "detailsFailed": "暂时无法加载详情。",
-      "listFailed": "暂时无法加载这一页。",
+      "detailsFailed": "无法加载详情。",
+      "listFailed": "无法加载此页面。",
       "loadMore": "加载更多",
       "retry": "重试"
     },
@@ -31,7 +31,7 @@
       "vip": "绿钻",
       "svip": "超级会员"
     },
-    "kindsLabel": "分类",
+    "kindsLabel": "搜索分类",
     "kinds": {
       "song": "歌曲",
       "artist": "歌手",
@@ -44,7 +44,7 @@
     },
     "providers": {
       "netease": "网易云音乐",
-      "qqmusic": "QQ音乐"
+      "qqmusic": "QQ 音乐"
     }
   }
 }

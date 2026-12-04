@@ -2,31 +2,31 @@
   "settings": {
     "about": {
       "title": "关于",
-      "intro": "QuickPlay是一款采用去中心化、组件化架构的开源跨平台音乐播放器。播放、歌词和音乐服务接入由独立组件负责，可通过适配器接入不同的音乐提供商。",
-      "provider": "你可以在统一的界面中搜索音乐、浏览所选提供商的收藏和歌单、管理播放队列，并在播放时查看同步歌词。",
+      "intro": "QuickPlay 是一款开源的跨平台音乐播放器，采用去中心化的模块化架构。独立组件分别负责播放、歌词和音乐服务接入，并通过适配器连接各音乐平台。",
+      "provider": "QuickPlay 支持搜索音乐、查看所选平台的收藏歌曲和歌单、管理播放队列，以及查看同步歌词。",
       "updates": {
         "title": "软件更新",
-        "currentVersion": "当前版本",
+        "currentVersion": "已安装版本",
         "latestVersion": "最新正式版",
         "check": "检查更新",
         "install": "重启并安装",
         "openReleases": "查看发行版",
-        "mirror": "中国内地下载加速",
-        "mirrorDescription": "在中国内地使用发行版镜像加速安装包下载。",
-        "mirrorUnavailable": "当前构建未配置中国内地镜像。",
-        "mirrorFallback": "镜像下载失败，已切换到GitHub。",
+        "mirror": "中国内地下载镜像",
+        "mirrorDescription": "使用发行版镜像加快中国内地的安装包下载速度。",
+        "mirrorUnavailable": "当前构建未配置中国内地下载镜像。",
+        "mirrorFallback": "下载来源已由镜像切换至 GitHub。",
         "status": {
           "idle": "等待检查更新。",
-          "checking": "正在检查GitHub Releases…",
-          "current": "QuickPlay已是最新版本。",
-          "noRelease": "暂时还没有发布正式版本。",
-          "manual": "请打开GitHub发行版页面手动更新。",
+          "checking": "正在通过 GitHub Releases 检查更新…",
+          "current": "QuickPlay 已是最新版本。",
+          "noRelease": "尚未发布正式版本。",
+          "manual": "请打开 GitHub 发行版页面手动更新 QuickPlay。",
           "downloading": "正在下载更新…",
-          "ready": "更新已下载。重启QuickPlay即可安装。",
+          "ready": "更新已下载。请重启 QuickPlay 以安装更新。",
           "installing": "正在安装更新…",
           "checkFailed": "检查更新失败，请重试。",
           "downloadFailed": "下载更新失败，请重试。",
-          "installFailed": "安装更新失败，请重试或打开GitHub发行版页面。"
+          "installFailed": "无法安装更新。请重试，或打开 GitHub 发行版页面。"
         }
       },
       "links": {
@@ -45,13 +45,13 @@
       },
       "license": {
         "title": "版权与开源许可",
-        "software": "QuickPlay源代码采用Apache License 2.0发布。复制、修改或分发代码时，请遵守该许可证，包括按要求保留版权和许可声明。",
-        "content": "通过第三方服务获取的歌曲、歌词和封面，以及应用内显示的第三方商标，其相关权利归各自权利人所有。",
-        "link": "查看Apache License 2.0全文"
+        "software": "QuickPlay 源代码根据 Apache License 2.0 发布。复制、修改或分发代码须遵守许可证条款，包括按要求保留版权和许可声明。",
+        "content": "从第三方服务获取的歌曲、歌词和封面，以及 QuickPlay 中显示的第三方商标，其相关权利归各自权利人所有。",
+        "link": "查看 Apache License 2.0 全文"
       },
       "disclaimer": {
         "title": "免责声明",
-        "text": "QuickPlay仅供学习交流，按现状提供。担保与责任限制见Apache License 2.0第7、8条。"
+        "text": "QuickPlay 按「现状」提供，仅供学习与技术交流。担保与责任限制见 Apache License 2.0 第 7 条和第 8 条。"
       }
     }
   }

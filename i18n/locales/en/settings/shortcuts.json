@@ -2,26 +2,26 @@
   "settings": {
     "shortcuts": {
       "title": "Shortcuts",
-      "recording": "Press keys",
+      "recording": "Press the desired key combination",
       "unset": "Not set",
-      "reset": "Restore Default",
-      "resetAll": "Restore All Defaults",
+      "reset": "Restore default",
+      "resetAll": "Restore all defaults",
       "resetOne": "Restore the default shortcut for {name}",
-      "unregistered": "The system did not accept this shortcut",
+      "unregistered": "The system could not register this shortcut",
       "actions": {
-        "openSettings": "Open Settings",
-        "openSearch": "Open Search",
-        "openPlayer": "Open Player",
-        "openLyrics": "Open Lyrics",
+        "openSettings": "Open settings",
+        "openSearch": "Open search",
+        "openPlayer": "Open player",
+        "openLyrics": "Open lyrics",
         "openLibrary": "Open library",
-        "cycleMode": "Switch play mode"
+        "cycleMode": "Switch playback mode"
       },
       "conflict": "{keys} is already used by {name}",
       "reasons": {
         "reserved": "{keys} conflicts with a system shortcut",
-        "taken": "{keys} is taken by the system or another app",
-        "invalid": "This shortcut can't be used",
-        "needsModifier": "Add ⌘, Ctrl, or Alt"
+        "taken": "{keys} is already in use by the system or another application",
+        "invalid": "This shortcut is unavailable",
+        "needsModifier": "Include ⌘, Ctrl, or Alt in the shortcut"
       }
     }
   }

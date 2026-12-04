@@ -2,7 +2,7 @@
   "settings": {
     "appearance": {
       "title": "Appearance",
-      "colorGroup": "Interface color",
+      "colorGroup": "Color theme",
       "themes": {
         "light": "Light",
         "dark": "Dark",

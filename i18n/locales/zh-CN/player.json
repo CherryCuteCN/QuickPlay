@@ -7,17 +7,17 @@
     "next": "下一首",
     "close": "隐藏播放器",
     "progress": "播放进度",
-    "highlight": "副歌从这里开始",
+    "highlight": "副歌起点",
     "loading": "正在加载",
     "buffering": "正在缓冲",
-    "failed": "无法播放",
-    "empty": "还没有歌曲",
-    "hint": "在搜索里选一首歌",
+    "failed": "无法播放该歌曲",
+    "empty": "当前未播放歌曲",
+    "hint": "请从搜索结果中选择歌曲",
     "unknownArtist": "未知歌手",
     "mode": {
       "title": "播放模式",
       "modes": {
-        "order": "顺序播放，放完即停",
+        "order": "按顺序播放，结束后停止",
         "all": "列表循环",
         "one": "单曲循环",
         "shuffle": "随机播放"
@@ -26,23 +26,23 @@
     "quality": {
       "open": "切换音质",
       "title": "音质",
-      "current": "正在播放",
+      "current": "当前音质",
       "level": "首选音质",
-      "auto": "跟随平台",
-      "autoHint": "取这首歌和会员都允许的最高一档，没有母带的歌也能按它的上限播放",
-      "empty": "这首歌的档位还在获取",
-      "delivered": "当前 {label}",
+      "auto": "自动选择",
+      "autoHint": "根据当前歌曲和会员等级自动选择可用的最高音质。",
+      "empty": "正在加载可用音质",
+      "delivered": "当前音质：{label}",
       "shortfall": {
-        "account": "想听 {requested}，会员等级只到 {delivered}",
-        "library": "这首歌最高只有 {delivered}，没有 {requested} 版本",
-        "mix": "这首歌只有空间音频混音，已切到 {delivered}",
-        "masterUnavailable": "网易云未返回这首歌的超清母带，当前播放音质为 {delivered}。"
+        "account": "当前会员等级不支持以 {requested} 播放该歌曲，已改用 {delivered}。",
+        "library": "该歌曲不提供 {requested}，当前以 {delivered} 播放。",
+        "mix": "该歌曲仅提供空间音频混音，当前以 {delivered} 播放。",
+        "masterUnavailable": "网易云音乐未提供该歌曲的母带音源，当前以 {delivered} 播放。"
       },
       "locked": {
-        "missing": "该歌曲没有此音质",
-        "unknown": "平台未提供",
+        "missing": "该歌曲不提供此音质",
+        "unknown": "平台未提供可用性信息",
         "unavailable": "暂不可用",
-        "streamUnavailable": "本次未取得此音质的完整音源",
+        "streamUnavailable": "此音质暂无法获取完整音源",
         "vip": "需要绿钻",
         "svip": "需要超级会员"
       },
@@ -65,11 +65,11 @@
     "volume": {
       "open": "音量",
       "title": "音量",
-      "level": "音量大小",
+      "level": "音量",
       "mute": "静音",
       "unmute": "取消静音",
       "close": "关闭",
-      "hint": "只调节QuickPlay自身的音量，系统输出音量保持不变"
+      "hint": "此设置仅调节 QuickPlay 的音量。"
     },
     "lyrics": {
       "open": "打开歌词",

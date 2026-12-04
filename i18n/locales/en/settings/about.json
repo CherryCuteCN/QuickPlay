@@ -2,8 +2,8 @@
   "settings": {
     "about": {
       "title": "About",
-      "intro": "QuickPlay is an open-source, cross-platform music player with a decentralized, modular architecture. Separate components handle playback, lyrics, and service integration, with adapters for different music providers.",
-      "provider": "Search for music, browse saved tracks and playlists from your selected provider, manage your play queue, and follow synced lyrics, all in one interface.",
+      "intro": "QuickPlay is an open-source, cross-platform music player built on a decentralized, modular architecture. Independent components handle playback, lyrics, and music service integration. Adapters connect QuickPlay to supported services.",
+      "provider": "QuickPlay supports music search, access to saved songs and playlists from the selected service, playback queue management, and synchronized lyrics.",
       "updates": {
         "title": "Software updates",
         "currentVersion": "Installed version",
@@ -13,20 +13,20 @@
         "openReleases": "View release",
         "mirror": "Mainland China download mirror",
         "mirrorDescription": "Use the release mirror to speed up installer downloads in mainland China.",
-        "mirrorUnavailable": "A mainland China mirror is unavailable in this build.",
-        "mirrorFallback": "The download switched from the mirror to GitHub.",
+        "mirrorUnavailable": "This build does not provide a download mirror for mainland China.",
+        "mirrorFallback": "The download has switched from the mirror to GitHub.",
         "status": {
           "idle": "Waiting to check for updates.",
           "checking": "Checking GitHub Releases…",
           "current": "QuickPlay is up to date.",
           "noRelease": "No stable release has been published yet.",
-          "manual": "Open the release page to update this installation.",
+          "manual": "Open the GitHub release page to update QuickPlay manually.",
           "downloading": "Downloading the update…",
-          "ready": "Update ready. Restart QuickPlay to install it.",
+          "ready": "The update has been downloaded. Restart QuickPlay to install it.",
           "installing": "Installing the update…",
           "checkFailed": "Could not check for updates. Try again.",
           "downloadFailed": "Could not download the update. Try again.",
-          "installFailed": "Could not install the update. Try again or open the release page."
+          "installFailed": "Could not install the update. Try again or open the GitHub release page."
         }
       },
       "links": {
@@ -40,18 +40,18 @@
         },
         "issues": {
           "title": "Feedback",
-          "description": "Report a bug, request a feature, or raise a content rights concern"
+          "description": "Report a bug, suggest a feature, or report a content rights issue"
         }
       },
       "license": {
         "title": "Copyright and open-source license",
-        "software": "The QuickPlay source code is released under the Apache License 2.0. Follow the license when copying, modifying, or distributing the code, including its requirements for retaining copyright and license notices.",
-        "content": "Rights in songs, lyrics, and cover art obtained from third-party services, as well as third-party trademarks displayed in the app, remain with their respective rights holders.",
+        "software": "The QuickPlay source code is licensed under the Apache License 2.0. Copying, modifying, or distributing the code is subject to the license terms, including requirements to retain copyright and license notices.",
+        "content": "Rights in songs, lyrics, and cover art from third-party services and rights in third-party trademarks displayed in QuickPlay remain with their respective rights holders.",
         "link": "Read the full Apache License 2.0"
       },
       "disclaimer": {
         "title": "Disclaimer",
-        "text": "QuickPlay is provided as is for learning and technical exchange only. See Sections 7 and 8 of the Apache License 2.0 for warranty and liability terms."
+        "text": "QuickPlay is provided “as is” for learning and technical exchange only. See Sections 7 and 8 of the Apache License 2.0 for warranty and liability terms."
       }
     }
   }

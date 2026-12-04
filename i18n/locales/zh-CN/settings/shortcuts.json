@@ -2,12 +2,12 @@
   "settings": {
     "shortcuts": {
       "title": "快捷键",
-      "recording": "请按键",
+      "recording": "请按下所需的组合键",
       "unset": "未设置",
-      "reset": "恢复默认",
-      "resetAll": "全部恢复默认",
-      "resetOne": "恢复{name}的默认快捷键",
-      "unregistered": "系统没有接受这个快捷键",
+      "reset": "恢复默认设置",
+      "resetAll": "恢复所有默认快捷键",
+      "resetOne": "恢复「{name}」的默认快捷键",
+      "unregistered": "系统无法注册此快捷键",
       "actions": {
         "openSettings": "打开设置",
         "openSearch": "打开搜索",
@@ -20,8 +20,8 @@
       "reasons": {
         "reserved": "{keys} 与系统快捷键冲突",
         "taken": "{keys} 已被系统或其他应用占用",
-        "invalid": "无法使用这个快捷键",
-        "needsModifier": "请同时按下⌘、Ctrl或Alt"
+        "invalid": "此快捷键不可用",
+        "needsModifier": "快捷键须包含 ⌘、Ctrl 或 Alt"
       }
     }
   }

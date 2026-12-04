@@ -1,7 +1,7 @@
 {
   "settings": {
     "shell": {
-      "title": "QuickPlay设置",
+      "title": "QuickPlay 设置",
       "nav": "设置"
     },
     "nav": {
@@ -12,7 +12,7 @@
       "language": "语言",
       "quality": "音质",
       "shortcuts": "快捷键",
-      "providers": "提供商",
+      "providers": "音乐平台",
       "plugins": "插件",
       "about": "关于"
     }

@@ -3,7 +3,7 @@
     "plugins": {
       "title": "插件",
       "install": "安装插件",
-      "installHint": "选择 .quickplay-plugin.json 文件。新安装的插件默认停用。",
+      "installHint": "请选择 .quickplay-plugin.json 文件。新安装的插件默认停用。",
       "empty": "尚未安装插件。",
       "enabled": "已启用",
       "disabled": "已停用",
@@ -11,8 +11,8 @@
       "remove": "卸载",
       "cancel": "取消",
       "confirmRemove": "卸载 {name}？",
-      "music": "可向此提供商发送搜索关键词和歌曲 ID。",
-      "musicWithLyrics": "可向此提供商发送搜索关键词和歌曲 ID，并请求歌词。",
+      "music": "插件可向此平台发送搜索关键词和歌曲 ID。",
+      "musicWithLyrics": "插件可向此平台发送搜索关键词和歌曲 ID，以播放歌曲及获取歌词。",
       "errors": {
         "invalid": "此文件不符合 QuickPlay 插件格式。",
         "duplicate": "已安装具有相同 ID 的插件。",
@@ -27,17 +27,17 @@
       "panelPermissions": "启用时授予的应用权限：{permissions}",
       "surfaces": {
         "search": "搜索",
-        "library": "曲库",
+        "library": "音乐库",
         "settings": {
           "plugins": "插件",
           "appearance": "外观",
           "quality": "音质",
-          "lyrics": "歌词设置",
-          "library": "曲库设置",
+          "lyrics": "悬浮歌词",
+          "library": "音乐库设置",
           "notify": "通知",
           "shortcuts": "快捷键",
           "language": "语言",
-          "providers": "提供商",
+          "providers": "音乐平台",
           "about": "关于"
         }
       },
@@ -45,7 +45,7 @@
         "storage": "保存插件私有数据",
         "appearance": {
           "theme": "更改主题",
-          "read": "读取主题"
+          "read": "读取当前主题"
         },
         "playback": {
           "control": "控制播放",
@@ -55,7 +55,7 @@
           "open": "打开插件窗口"
         }
       },
-      "publicNetwork": "可向公开 HTTPS 服务发起请求。",
+      "publicNetwork": "插件可向公开的 HTTPS 服务发送请求。",
       "openWindow": "打开窗口"
     }
   }

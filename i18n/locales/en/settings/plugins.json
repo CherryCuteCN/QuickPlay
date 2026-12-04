@@ -3,7 +3,7 @@
     "plugins": {
       "title": "Plugins",
       "install": "Install plugin",
-      "installHint": "Choose a .quickplay-plugin.json file. Installed plugins start disabled.",
+      "installHint": "Select a .quickplay-plugin.json file. Newly installed plugins are disabled by default.",
       "empty": "No plugins installed.",
       "enabled": "Enabled",
       "disabled": "Disabled",
@@ -11,8 +11,8 @@
       "remove": "Uninstall",
       "cancel": "Cancel",
       "confirmRemove": "Uninstall {name}?",
-      "music": "Can send search terms and song IDs to this provider.",
-      "musicWithLyrics": "Can send search terms and song IDs to this provider for playback and lyrics.",
+      "music": "The plugin can send search terms and song IDs to this service.",
+      "musicWithLyrics": "The plugin can send search terms and song IDs to this service for playback and lyric retrieval.",
       "errors": {
         "invalid": "This file does not match the QuickPlay plugin format.",
         "duplicate": "A plugin with this ID is already installed.",
@@ -24,28 +24,28 @@
       "closePanel": "Close panel",
       "panelError": "The plugin could not complete this action.",
       "panelLocations": "Pages this plugin can extend: {pages}",
-      "panelPermissions": "App permissions when enabled: {permissions}",
+      "panelPermissions": "Permissions granted when enabled: {permissions}",
       "surfaces": {
         "search": "Search",
         "library": "Library",
         "settings": {
           "plugins": "Plugins",
           "appearance": "Appearance",
-          "quality": "Sound quality",
-          "lyrics": "Lyrics settings",
+          "quality": "Audio quality",
+          "lyrics": "Floating lyrics",
           "library": "Library settings",
           "notify": "Notifications",
           "shortcuts": "Shortcuts",
           "language": "Language",
-          "providers": "Providers",
+          "providers": "Music services",
           "about": "About"
         }
       },
       "permissions": {
         "storage": "Save private plugin data",
         "appearance": {
-          "theme": "Change theme",
-          "read": "Read theme"
+          "theme": "Change the theme",
+          "read": "Read the current theme"
         },
         "playback": {
           "control": "Control playback",
@@ -55,7 +55,7 @@
           "open": "Open a plugin window"
         }
       },
-      "publicNetwork": "Can make requests to public HTTPS services.",
+      "publicNetwork": "The plugin can send requests to public HTTPS services.",
       "openWindow": "Open window"
     }
   }

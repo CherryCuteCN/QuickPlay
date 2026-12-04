@@ -5,22 +5,22 @@
       "showTranslation": "Show translation",
       "showRomanization": "Show pronunciation guide",
       "size": "Text size",
-      "smaller": "Smaller text",
-      "larger": "Larger text",
-      "sizeHint": "Affects the floating lyric card only, {min}–{max} pixels. The card grows taller with it.",
+      "smaller": "Decrease text size",
+      "larger": "Increase text size",
+      "sizeHint": "Set the floating lyrics text size from {min} to {max} pixels. The window height adjusts automatically.",
       "file": "Font file",
-      "fileNone": "No font file chosen",
-      "fileHint": "Pick a ttf, otf, woff, or woff2 from this machine. The font's own name doesn't have to match anything installed.",
-      "fileActive": "In use, and still in use after a restart.",
-      "fileFailedNote": "This file has no readable font in it — the words fell back to the app face.",
-      "fileFailed": "That font file could not be parsed. It may be corrupt, or not a font at all. Try another file.",
+      "fileNone": "No font file selected",
+      "fileHint": "Select a local TTF, OTF, WOFF, or WOFF2 file. You can use a font that is not installed on this device.",
+      "fileActive": "This font remains active after restarting QuickPlay.",
+      "fileFailedNote": "Could not load the font file. Floating lyrics are using the application font.",
+      "fileFailed": "Could not read the font file. Select another file in a supported format.",
       "filePick": "Choose file…",
-      "fileReplace": "Replace…",
+      "fileReplace": "Replace file…",
       "fileRemove": "Remove",
-      "fileTooLarge": "That font file is too large (32 MB limit). Try a smaller one.",
+      "fileTooLarge": "The font file exceeds the 32 MB limit. Select a smaller file.",
       "face": "Typeface",
       "faces": {
-        "app": "Match the app",
+        "app": "Use application font",
         "sans": "Sans serif",
         "serif": "Serif",
         "kai": "Kai"
@@ -28,8 +28,8 @@
       "custom": "Custom typeface",
       "customPlaceholder": "e.g. \"Iowan Old Style\", serif",
       "customApply": "Apply",
-      "customHint": "A CSS font-family list, comma separated, tried in order. Leave it empty to match the app's face. The font has to be installed on this machine.",
-      "customInvalid": "That list contains characters a font-family value cannot (a ; or a bracket, for example)."
+      "customHint": "Enter a comma-separated CSS font-family list. Fonts are used in the listed order and must be installed on this device. Leave this field empty to use the application font.",
+      "customInvalid": "The font list contains unsupported characters, such as semicolons or brackets."
     }
   }
 }

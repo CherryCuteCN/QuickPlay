@@ -3,10 +3,10 @@
     "quality": {
       "title": "音质",
       "group": "首选音质",
-      "hint": "每个平台有自己的档位名称。会员等级不够、或这首歌本身没有该档位时，会自动落到能播的最高一档。",
-      "accountPlan": "当前会员 · {plan}",
-      "accountFree": "未登录 · 免费档位",
-      "requiresPlan": "需要{plan}",
+      "hint": "各音乐平台的音质等级有所不同。歌曲或当前会员等级不支持所选音质时，将自动使用可用的最高音质。",
+      "accountPlan": "当前会员等级 · {plan}",
+      "accountFree": "未登录 · 免费音质",
+      "requiresPlan": "需要 {plan}",
       "neteasePlans": {
         "free": "免费",
         "vip": "黑胶 VIP",
@@ -18,7 +18,7 @@
         "svip": "超级会员"
       },
       "levels": {
-        "auto": "跟随平台",
+        "auto": "自动选择",
         "low": "流畅",
         "standard": "标准",
         "high": "高品质",
@@ -28,13 +28,13 @@
         "atmos": "臻品全景声"
       },
       "rungs": {
-        "auto": "按歌曲上限自动选择",
+        "auto": "自动选择可用的最高音质",
         "low": "96 kbps AAC",
         "standard": "128 kbps MP3",
         "high": "320 kbps MP3",
-        "lossless": "CD级FLAC",
-        "hires": "24bit高解析FLAC",
-        "master": "24bit/192kHz母带",
+        "lossless": "CD 级 FLAC",
+        "hires": "24 位高解析度 FLAC",
+        "master": "24 位 / 192 kHz 母带",
         "atmos": "空间音频混音"
       },
       "plans": {
@@ -43,15 +43,15 @@
         "svip": "超级会员"
       },
       "locked": {
-        "missing": "该歌曲没有此音质",
-        "unknown": "平台未提供",
+        "missing": "该歌曲不提供此音质",
+        "unknown": "平台未提供可用性信息",
         "unavailable": "暂不可用",
         "vip": "需要绿钻",
         "svip": "需要超级会员"
       },
-      "tiers": "平台档位",
-      "tiersEmpty": "登录并播放一首歌后，这里会显示它支持的档位",
-      "current": "正在播放"
+      "tiers": "平台音质等级",
+      "tiersEmpty": "登录并播放歌曲后，可查看该歌曲支持的音质等级",
+      "current": "当前音质"
     }
   }
 }

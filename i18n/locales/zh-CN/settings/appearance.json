@@ -2,7 +2,7 @@
   "settings": {
     "appearance": {
       "title": "外观",
-      "colorGroup": "界面颜色",
+      "colorGroup": "颜色主题",
       "themes": {
         "light": "浅色",
         "dark": "深色",

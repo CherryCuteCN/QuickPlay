@@ -7,44 +7,44 @@
     "next": "Next",
     "close": "Hide player",
     "progress": "Playback position",
-    "highlight": "Chorus starts here",
+    "highlight": "Start of chorus",
     "loading": "Loading",
     "buffering": "Buffering",
-    "failed": "Can't play this",
-    "empty": "Nothing playing",
-    "hint": "Pick a song in search",
+    "failed": "Could not play this song",
+    "empty": "No song is playing",
+    "hint": "Select a song from the search results",
     "unknownArtist": "Unknown artist",
     "mode": {
-      "title": "Play mode",
+      "title": "Playback mode",
       "modes": {
-        "order": "Play in order, then stop",
-        "all": "Loop the queue",
-        "one": "Loop this song",
+        "order": "Play in order and stop at the end",
+        "all": "Repeat queue",
+        "one": "Repeat song",
         "shuffle": "Shuffle"
       }
     },
     "quality": {
       "open": "Change audio quality",
       "title": "Audio quality",
-      "current": "Playing",
-      "level": "Preferred level",
-      "auto": "Follow the platform",
-      "autoHint": "Take the best tier this song and account allow — a track with no master plays at its own ceiling",
-      "empty": "This song's tiers are still loading",
-      "delivered": "Delivered {label}",
+      "current": "Current quality",
+      "level": "Preferred quality",
+      "auto": "Automatic",
+      "autoHint": "Selects the highest quality available for the current song and membership.",
+      "empty": "Loading available quality levels",
+      "delivered": "Current quality: {label}",
       "shortfall": {
-        "account": "You asked for {requested}; your plan tops out at {delivered}",
-        "library": "This song only goes up to {delivered} — there is no {requested} version",
-        "mix": "This song only has a spatial mix, so it plays at {delivered}",
-        "masterUnavailable": "NetEase did not serve the master for this track. Playing at {delivered}."
+        "account": "Your membership does not include {requested} for this song. Playing at {delivered}.",
+        "library": "{requested} is unavailable for this song. Playing at {delivered}.",
+        "mix": "This song is available only as a spatial audio mix. Playing at {delivered}.",
+        "masterUnavailable": "NetEase Cloud Music did not provide the master recording for this song. Playing at {delivered}."
       },
       "locked": {
-        "missing": "Not on this track",
-        "unknown": "Not reported by the platform",
+        "missing": "Unavailable for this song",
+        "unknown": "Availability not reported by the service",
         "unavailable": "Unavailable",
-        "streamUnavailable": "No complete stream returned at this quality",
-        "vip": "Needs VIP",
-        "svip": "Needs Super VIP"
+        "streamUnavailable": "A complete audio stream is unavailable at this quality",
+        "vip": "Requires VIP",
+        "svip": "Requires Super VIP"
       },
       "plans": {
         "free": "Free",
@@ -69,7 +69,7 @@
       "mute": "Mute",
       "unmute": "Unmute",
       "close": "Close",
-      "hint": "Adjusts QuickPlay only — your system output stays as it is"
+      "hint": "Adjusts the volume within QuickPlay only."
     },
     "lyrics": {
       "open": "Open lyrics",
