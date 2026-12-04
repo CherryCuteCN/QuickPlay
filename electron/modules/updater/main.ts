@@ -41,10 +41,10 @@ export function installUpdaterModule(): void {
   })
 
   async function check(): Promise<void> {
-    publish({ phase: 'checking', progress: null, mirrorFallback: false })
+    publish({ phase: 'checking', latestVersion: null, progress: null, mirrorFallback: false })
     let usingMirror: URL | undefined
     try {
-      const release = await latestStableRelease((input, init) => net.fetch(input, init))
+      const release = await latestStableRelease(net.request)
       publish({ latestVersion: release?.version ?? null })
       if (!release) {
         publish({ phase: 'noRelease' })
@@ -101,7 +101,10 @@ export function installUpdaterModule(): void {
     }
     catch (error) {
       log.warn('Could not complete the update', { error })
-      publish({ phase: state.phase === 'downloading' ? 'downloadFailed' : 'checkFailed', progress: null })
+      if (state.phase === 'downloading')
+        publish({ phase: 'downloadFailed', progress: null })
+      else
+        publish({ phase: state.latestVersion ? 'manual' : 'checkFailed' })
     }
   }
 

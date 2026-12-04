@@ -29,8 +29,6 @@ export function useReleaseFeed(updater: AppUpdater, release: StableRelease, down
     }
 
     override async getLatestVersion() {
-      if (!release.assets.has(`${this.getDefaultChannelName()}.yml`))
-        throw new Error('The release is missing the update manifest for this platform')
       const info = await super.getLatestVersion()
       if (info.version !== release.version)
         throw new Error('The update manifest does not match the official release version')

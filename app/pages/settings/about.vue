@@ -98,7 +98,7 @@ onBeforeUnmount(() => {
               @click="runUpdateAction(updateBridge.check)"
             />
             <UButton
-              v-if="update?.phase === 'manual' || update?.phase === 'downloadFailed' || update?.phase === 'installFailed'"
+              v-if="update?.phase === 'manual' || update?.phase === 'checkFailed' || update?.phase === 'downloadFailed' || update?.phase === 'installFailed'"
               :label="t('settings.about.updates.openReleases')"
               :to="`${repository}/releases/latest`"
               target="_blank"
