@@ -73,7 +73,7 @@ onBeforeUnmount(() => {
       </SettingsSection>
 
       <SettingsSection v-if="updateBridge">
-        <div class="space-y-4 px-5 py-5">
+        <div class="space-y-4 border-b border-default px-5 py-5">
           <h2 class="text-base font-semibold text-highlighted">
             {{ t('settings.about.updates.title') }}
           </h2>
@@ -116,14 +116,18 @@ onBeforeUnmount(() => {
               {{ t('settings.about.updates.mirrorFallback') }}
             </template>
           </p>
-          <USwitch
-            :model-value="update?.mirrorEnabled ?? false"
-            :disabled="!update?.mirrorAvailable || update.phase === 'downloading' || update.phase === 'installing'"
-            :label="t('settings.about.updates.mirror')"
-            :description="t(update?.mirrorAvailable ? 'settings.about.updates.mirrorDescription' : 'settings.about.updates.mirrorUnavailable')"
-            @update:model-value="setUpdateMirror"
-          />
         </div>
+        <SettingsSwitch
+          :model-value="update?.mirrorEnabled ?? false"
+          :disabled="!update?.mirrorAvailable || update.phase === 'downloading' || update.phase === 'installing'"
+          :label="t('settings.about.updates.mirror')"
+          aria-describedby="update-mirror-description"
+          @update:model-value="setUpdateMirror"
+        >
+          <span id="update-mirror-description" class="text-sm text-muted">
+            {{ t(update?.mirrorAvailable ? 'settings.about.updates.mirrorDescription' : 'settings.about.updates.mirrorUnavailable') }}
+          </span>
+        </SettingsSwitch>
       </SettingsSection>
 
       <SettingsSection>
