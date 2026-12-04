@@ -10,7 +10,7 @@
 
 import type { AlbumRef } from '@quickplay/providers'
 import type { PluginProviderSource } from '@quickplay/plugins'
-import type { CatalogTarget, SearchHit } from '#shared/search'
+import type { CatalogTarget, SearchHit, SearchProvider } from '#shared/search'
 import { readLocaleChoice } from '~/utils/i18n'
 
 definePageMeta({ layout: 'search' })
@@ -138,6 +138,18 @@ const {
 })
 
 const sources = ref<PluginProviderSource[]>([])
+const sourceMenuOpen = ref(false)
+const sourceItems = computed(() => [
+  { value: 'qqmusic', label: t('search.providers.qqmusic') },
+  { value: 'netease', label: t('search.providers.netease') },
+  ...sources.value.map(source => ({ value: source.id, label: source.name })),
+] satisfies { value: SearchProvider; label: string }[])
+const sourceMenuContent = computed(() => ({
+  position: 'popper' as const,
+  align: 'start' as const,
+  sideOffset: 6,
+  'aria-label': t('search.source'),
+}))
 
 async function refreshSources(): Promise<void> {
   sources.value = await window.quickplay?.pluginSources?.().catch(() => []) ?? []
@@ -145,14 +157,15 @@ async function refreshSources(): Promise<void> {
     selectProvider('qqmusic')
 }
 
-function changeSource(event: Event): void {
-  const id = (event.target as HTMLSelectElement).value
-  selectProvider(id === 'netease' ? id : sources.value.find(source => source.id === id)?.id ?? 'qqmusic')
-  focusField()
+function changeSource(id: SearchProvider): void {
+  selectProvider(id)
+  void nextTick(() => focusField())
 }
 
 function onKey(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' && (event.target instanceof HTMLSelectElement || event.target instanceof HTMLButtonElement))
+  if (sourceMenuOpen.value)
+    return
+  if (event.key !== 'Escape' && event.target instanceof HTMLButtonElement)
     return
   if (event.key === 'Tab' && !catalogTarget.value && open.value)
     return
@@ -201,6 +214,7 @@ function reveal(): void {
 }
 
 function resetView(): void {
+  sourceMenuOpen.value = false
   catalogTarget.value = null
   album.value = null
   reset()
@@ -257,23 +271,36 @@ onMounted(() => {
 
       <SearchPanel :open="open">
         <div class="px-4 pt-2">
-          <div class="relative">
-            <ProviderIcon
-              :provider="provider"
-              class="pointer-events-none absolute start-2 top-1/2 size-3.5 -translate-y-1/2"
-            />
-            <select
-              :value="provider"
-              :aria-label="t('search.source')"
-              class="qp-search-source-select w-full rounded-md border border-default bg-default py-1 pe-2 text-sm"
-              :class="provider === 'qqmusic' || provider === 'netease' ? 'ps-7' : 'ps-2'"
-              @change="changeSource"
-            >
-              <option value="qqmusic">{{ t('search.providers.qqmusic') }}</option>
-              <option value="netease">{{ t('search.providers.netease') }}</option>
-              <option v-for="source in sources" :key="source.id" :value="source.id">{{ source.name }}</option>
-            </select>
-          </div>
+          <USelect
+            v-model:open="sourceMenuOpen"
+            :model-value="provider"
+            :items="sourceItems"
+            :aria-label="t('search.source')"
+            :content="sourceMenuContent"
+            color="neutral"
+            variant="soft"
+            size="sm"
+            class="qp-search-source-select h-8 max-w-full cursor-pointer rounded-full font-semibold"
+            :ui="{
+              content: 'qp-search-source-menu rounded-xl shadow-lg',
+              viewport: 'p-1.5',
+              item: 'cursor-pointer rounded-lg',
+              itemTrailingIcon: 'size-4',
+              trailingIcon: 'size-3.5',
+            }"
+            @update:model-value="changeSource"
+          >
+            <template #leading>
+              <UIcon v-if="provider.startsWith('plugin-')" name="i-lucide-puzzle" class="size-4 shrink-0" />
+              <ProviderIcon v-else :provider="provider" class="size-4 shrink-0" />
+            </template>
+            <template #item-leading="{ item }">
+              <span class="qp-search-source-icon">
+                <UIcon v-if="item.value.startsWith('plugin-')" name="i-lucide-puzzle" class="size-4" />
+                <ProviderIcon v-else :provider="item.value" class="size-4" />
+              </span>
+            </template>
+          </USelect>
         </div>
         <SearchKindRail v-if="provider === 'qqmusic' || provider === 'netease'" :kind="kind" :badge="badgeText" @select="selectKind" />
         <SearchResults
