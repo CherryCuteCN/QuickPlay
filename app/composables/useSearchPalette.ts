@@ -23,7 +23,7 @@ export interface SearchPaletteOptions {
   dismiss: () => void
   /** Hands a picked song to the player capsule (any other kind is ignored). */
   play: (hit: SearchHit) => void
-  openArtist: (hit: SearchHit) => void
+  openCatalog: (hit: SearchHit) => void
 }
 
 /** Order the Tab key walks; also the order the rail paints. */
@@ -206,7 +206,7 @@ export function useSearchPalette(options: SearchPaletteOptions) {
   }
 
   function selectKind(next: SearchKind): void {
-    if (provider.value === 'qqmusic')
+    if (provider.value === 'qqmusic' || provider.value === 'netease')
       kind.value = next
   }
 
@@ -236,8 +236,8 @@ export function useSearchPalette(options: SearchPaletteOptions) {
     const hit = hits.value[index]
     if (!hit)
       return
-    if (hit.kind === 'artist') {
-      options.openArtist(hit)
+    if (hit.kind === 'artist' || (hit.kind === 'playlist' && hit.provider === 'netease')) {
+      options.openCatalog(hit)
       return
     }
     if (hit.kind === 'song')

@@ -11,7 +11,7 @@ import type { HighlightPoint } from './highlight'
 import type { AudioQuality, QualityOffer, QualityRequest, QualityShortfall } from './quality'
 import type { LyricLine, LyricSheet, LyricWord } from './lyric'
 
-export const providerIds = ['qqmusic'] as const
+export const providerIds = ['qqmusic', 'netease'] as const
 
 export type ProviderId = (typeof providerIds)[number]
 
@@ -42,6 +42,7 @@ export interface AlbumRef {
   provider: ProviderId
   id: string
   name: string
+  cover?: string | null
 }
 
 export interface Song {

@@ -3,6 +3,14 @@
     "providers": {
       "title": "Providers",
       "empty": "No providers yet",
+      "netease": {
+        "summary": "Scan with the NetEase Cloud Music app",
+        "scanned": "Scanned. Confirm in the NetEase Cloud Music app",
+        "dialogTitle": "Sign in to NetEase Cloud Music",
+        "dialogHint": "Open the scanner in the NetEase Cloud Music app and scan this code.",
+        "qrAlt": "NetEase Cloud Music sign-in QR code",
+        "verificationRequired": "NetEase Cloud Music requires an extra security check. QR sign-in is incomplete. If the mobile app prompts you to verify, complete the check and try again."
+      },
       "qqmusic": {
         "name": "QQ Music",
         "summary": "Sign in by scanning with QQ Music",

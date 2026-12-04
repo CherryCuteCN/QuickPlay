@@ -16,6 +16,7 @@ import { lockedReasonKey, offersPlan, tierDetail } from '~/utils/quality'
 
 const props = defineProps<{
   entries: QualityOffer[]
+  provider: string
   /** The request in force: `auto` or a fixed rung, for the "following" check. */
   following: boolean
   /** The platform tier id currently streaming, when known. */
@@ -62,10 +63,14 @@ const items = computed(() => [
   },
   ...props.entries.map((entry) => {
     const lock = lockedReasonKey(entry, props.held)
+    const planLock = lock === 'player.quality.locked.vip' || lock === 'player.quality.locked.svip'
+    const lockLabel = planLock && props.provider === 'netease'
+      ? t('settings.quality.requiresPlan', { plan: t(`settings.quality.neteasePlans.${entry.membership}`) })
+      : lock && t(lock)
     return {
       value: `tier:${entry.id}`,
       label: entry.label,
-      description: [tierDetail(entry), lock && t(lock)].filter(Boolean).join(' · '),
+      description: [tierDetail(entry), lockLabel].filter(Boolean).join(' · '),
       disabled: !entry.reachable,
       entry,
       onSelect: (event: Event) => {
@@ -130,7 +135,7 @@ const selected = computed(() => [
             class="qp-capsule-tier-plan-icon"
             aria-hidden="true"
           />
-          {{ t(`player.quality.plans.${item.entry.membership}`) }}
+          {{ t(provider === 'netease' ? `settings.quality.neteasePlans.${item.entry.membership}` : `player.quality.plans.${item.entry.membership}`) }}
         </span>
       </template>
     </UListbox>

@@ -38,7 +38,7 @@ export function isLibrarySide(value: unknown): value is LibrarySide {
  * preload, which cannot resolve workspace packages at runtime — the settings
  * store and the IPC validators both read this copy.
  */
-export const libraryProviderIds = ['qqmusic'] as const
+export const libraryProviderIds = ['qqmusic', 'netease'] as const
 
 export type LibraryProviderId = (typeof libraryProviderIds)[number]
 
@@ -176,8 +176,8 @@ export interface LibrarySettings {
  * The defaults a fresh install starts from.
  *
  * The right edge, because the capsule already lives at the bottom centre and a
- * listener reading a list usually has their app content on the left. The first
- * platform, because it is the only one the catalog ships.
+ * listener reading a list usually has their app content on the left. QQ Music
+ * is the initial provider.
  */
 export const DEFAULT_LIBRARY_SETTINGS: LibrarySettings = {
   side: 'right',

@@ -10,7 +10,7 @@
     "loadingMore": "Loading",
     "clear": "Clear",
     "more": "Next batch",
-    "hint": "Tab switches category",
+    "hint": "Tab moves between controls",
     "progress": "{shown} / {total}",
     "catalog": {
       "backToSearch": "Back to search",
@@ -43,6 +43,7 @@
       "plays": "{count} plays"
     },
     "providers": {
+      "netease": "NetEase Cloud Music",
       "qqmusic": "QQ Music"
     }
   }

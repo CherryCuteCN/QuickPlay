@@ -36,6 +36,7 @@ const { coverIcon, coverClass, coverSrc, meta, trailing, membershipBadge } = use
  */
 const attempt = ref(0)
 const src = computed(() => coverSrc(props.hit.cover, attempt.value))
+const opensCatalog = computed(() => props.hit.kind === 'artist' || (props.hit.kind === 'playlist' && props.hit.provider === 'netease'))
 </script>
 
 <template>
@@ -62,7 +63,7 @@ const src = computed(() => coverSrc(props.hit.cover, attempt.value))
           @error="attempt += 1"
         >
         <UIcon v-else :name="coverIcon(hit)" class="qp-search-cover-icon" />
-        <span v-if="hit.kind !== 'artist'" class="qp-search-play" aria-hidden="true">
+        <span v-if="!opensCatalog" class="qp-search-play" aria-hidden="true">
           <svg class="qp-search-play-icon" viewBox="0 0 12 12">
             <path d="M3.2 1.6v8.8l7.2-4.4-7.2-4.4z" />
           </svg>
@@ -75,20 +76,20 @@ const src = computed(() => coverSrc(props.hit.cover, attempt.value))
             v-if="hit.membership && hit.membership !== 'free'"
             class="qp-search-member"
             :data-plan="hit.membership"
-          >{{ membershipBadge(hit.membership) }}</span>
+          >{{ membershipBadge(hit.membership, hit.provider) }}</span>
         </span>
         <span class="qp-search-meta">
           <span v-if="meta(hit)" class="qp-search-sub">{{ meta(hit) }}</span>
           <span class="qp-search-source">
-            <span v-if="hit.provider === 'qqmusic'" class="qp-search-mark" aria-hidden="true">
-              <QQIcon />
+            <span v-if="hit.provider === 'qqmusic' || hit.provider === 'netease'" class="qp-search-mark" aria-hidden="true">
+              <ProviderIcon :provider="hit.provider" />
             </span>
             <span>{{ hit.providerName ?? t(`search.providers.${hit.provider}`) }}</span>
           </span>
         </span>
       </span>
-      <UIcon v-if="hit.kind === 'artist'" name="i-lucide-chevron-right" class="qp-search-time" aria-hidden="true" />
-      <span v-else-if="trailing(hit)" class="qp-search-time">{{ trailing(hit) }}</span>
+      <span v-if="trailing(hit)" class="qp-search-time">{{ trailing(hit) }}</span>
+      <UIcon v-else-if="opensCatalog" name="i-lucide-chevron-right" class="qp-search-time" aria-hidden="true" />
     </button>
   </li>
 </template>

@@ -1,9 +1,11 @@
 import { installLyricPreload } from './lyric/preload.js'
+import { installNeteasePreload } from './netease/preload.js'
 import { installQQMusicPreload } from './qqmusic/preload.js'
 
 export function installProvidersPreload() {
   return {
     qqmusic: installQQMusicPreload(),
+    netease: installNeteasePreload(),
   }
 }
 

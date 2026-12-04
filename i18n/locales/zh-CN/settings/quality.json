@@ -7,6 +7,11 @@
       "accountPlan": "当前会员 · {plan}",
       "accountFree": "未登录 · 免费档位",
       "requiresPlan": "需要{plan}",
+      "neteasePlans": {
+        "free": "免费",
+        "vip": "黑胶 VIP",
+        "svip": "黑胶 SVIP"
+      },
       "platformPlans": {
         "free": "免费",
         "vip": "会员",

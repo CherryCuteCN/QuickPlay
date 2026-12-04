@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./netease": "./src/netease/source.ts",
     "./quality": "./src/music/quality.ts"
   },
   "types": "./src/index.ts"

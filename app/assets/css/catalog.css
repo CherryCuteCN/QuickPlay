@@ -80,7 +80,8 @@
   width: fit-content;
   padding: 3px 8px;
   border-radius: 99px;
-  background: var(--qp-chip);
+  background: var(--qp-brand-tint, var(--qp-chip));
+  color: var(--qp-brand-text, var(--ui-text-muted));
 }
 
 .qp-catalog-description {

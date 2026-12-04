@@ -93,7 +93,7 @@ function platformName(platform: (typeof platforms)[number]): string {
 function planName(membership: Membership): string {
   return selectedProvider.value === 'qqmusic'
     ? t(`settings.quality.plans.${membership}`)
-    : t(`settings.quality.platformPlans.${membership}`)
+    : t(`settings.quality.neteasePlans.${membership}`)
 }
 
 function needsPlan(tier: QualityTier): boolean {
@@ -136,7 +136,7 @@ function tierSpec(tier: QualityTier): string {
         <p class="qp-quality-hint">{{ t('settings.quality.hint') }}</p>
       </SettingsSection>
 
-      <SettingsSection v-if="platforms.length" aria-labelledby="quality-tiers">
+      <SettingsSection v-if="platforms.length" :data-provider="selectedProvider" aria-labelledby="quality-tiers">
         <div class="qp-quality-header">
           <div class="qp-quality-copy">
             <h2 id="quality-tiers" class="qp-quality-title">{{ t('settings.quality.tiers') }}</h2>
@@ -154,7 +154,14 @@ function tierSpec(tier: QualityTier): string {
             :aria-label="t('settings.nav.providers')"
             class="qp-quality-control"
             size="lg"
-          />
+          >
+            <template #leading>
+              <ProviderIcon :provider="selectedProvider" class="size-4 shrink-0" />
+            </template>
+            <template #item-leading="{ item }">
+              <ProviderIcon :provider="item.value" class="size-4 shrink-0" />
+            </template>
+          </USelect>
           <span v-else-if="platforms[0]" class="qp-quality-platform">{{ platformName(platforms[0]) }}</span>
         </div>
 
@@ -273,13 +280,13 @@ function tierSpec(tier: QualityTier): string {
 }
 
 .qp-tier-plan[data-plan='vip'] {
-  background: var(--qp-warning-bg);
-  color: var(--ui-warning);
+  background: var(--qp-brand-tint, var(--qp-warning-bg));
+  color: var(--qp-brand-text, var(--ui-warning));
 }
 
 .qp-tier-plan[data-plan='svip'] {
-  background: var(--ui-bg-accented);
-  color: var(--ui-text-toned);
+  background: var(--qp-brand-tint-strong, var(--ui-bg-accented));
+  color: var(--qp-brand-text, var(--ui-text-toned));
 }
 
 </style>

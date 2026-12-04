@@ -40,12 +40,12 @@ const albumInfo = computed(() => {
 const artistNames = computed(() => albumInfo.value?.artists.map(artist => artist.name).join(' / '))
 
 async function loadDetail(): Promise<void> {
-  if (detailLoading.value)
+  const { provider, id, kind } = props.target
+  if (detailLoading.value || kind === 'playlist')
     return
   detailLoading.value = true
   detailFailed.value = false
   try {
-    const { provider, id, kind } = props.target
     detail.value = await window.quickplay.search.catalog(provider, { action: kind, id })
   }
   catch {
@@ -85,7 +85,7 @@ function usePages<T extends { id: string }>(fetchPage: (page: number) => Promise
 
 const songs = usePages<Song>(async (page) => {
   const { provider, id, kind } = props.target
-  const action = kind === 'artist' ? 'artistSongs' : 'albumSongs'
+  const action = kind === 'playlist' ? 'playlist' : kind === 'artist' ? 'artistSongs' : 'albumSongs'
   const result = await window.quickplay.search.catalog(provider, { action, id, page })
   return { items: result.songs, total: result.total, hasMore: result.hasMore }
 })
@@ -114,7 +114,7 @@ function play(index: number): void {
     artist: song.artists.map(artist => artist.name).join(' / '),
     album: song.album?.name ?? '',
     duration: song.duration,
-    artwork: isArtist.value ? null : cover.value,
+    artwork: song.album?.cover ?? (isArtist.value ? null : cover.value),
     membership: song.membership,
   }))
   const current = queue[index - start]
@@ -139,6 +139,7 @@ onMounted(() => {
 <template>
   <section
     class="qp-catalog"
+    :data-provider="target.provider"
     :class="{ 'qp-catalog-embedded': embedded }"
     :style="embedded ? undefined : { maxHeight: `${maxHeight}px` }"
     :aria-label="detail?.name || target.name"
@@ -146,7 +147,7 @@ onMounted(() => {
     <div class="qp-catalog-toolbar">
       <button ref="backButton" type="button" class="qp-catalog-button" @click="emit('back')">
         <UIcon name="i-lucide-arrow-left" aria-hidden="true" />
-        {{ backLabel ?? t(isArtist ? 'search.catalog.backToSearch' : 'search.catalog.backToArtist') }}
+        {{ backLabel ?? t(target.kind === 'album' ? 'search.catalog.backToArtist' : 'search.catalog.backToSearch') }}
       </button>
     </div>
     <div class="qp-catalog-scroll">
@@ -156,7 +157,7 @@ onMounted(() => {
           <h1>{{ detail?.name || target.name }}</h1>
           <div class="qp-catalog-meta">
             <span class="qp-catalog-provider">
-              <QQIcon v-if="target.provider === 'qqmusic'" class="qp-catalog-mark" aria-hidden="true" />
+              <ProviderIcon :provider="target.provider" class="qp-catalog-mark" />
               {{ t('search.catalog.platform', { name: t(`search.providers.${target.provider}`) }) }}
             </span>
             <span v-if="embedded && albumInfo?.artists.length" class="qp-catalog-artists">
@@ -231,7 +232,7 @@ onMounted(() => {
               <span class="qp-catalog-track-title">
                 <span class="qp-catalog-name">{{ song.name }}</span>
                 <span v-if="song.membership !== 'free'" class="qp-search-member" :data-plan="song.membership">
-                  {{ membershipBadge(song.membership) }}
+                  {{ membershipBadge(song.membership, song.provider) }}
                 </span>
               </span>
               <span v-if="!embedded">{{ song.artists.map(artist => artist.name).join(' / ') }}</span>

@@ -1,3 +1,4 @@
+import type { NeteasePollResult } from './modules/providers/netease/contract.js'
 import type { ThemePreference } from './modules/chrome/contract.js'
 import type { MediaCommandEvent, MediaState } from './modules/media/contract.js'
 import type { QQMusicAuthStatus, QQMusicHighlight, QQMusicPlayback, QQMusicPollResult, QQMusicQrImage, QQMusicQualityMenu, QualityRequest } from './modules/providers/qqmusic/contract.js'
@@ -6,7 +7,7 @@ import type { UpdaterBridge } from './modules/updater/contract.js'
 import type { OnboardingBridge } from './modules/onboarding/contract.js'
 import type { DesktopShell } from './modules/shell/contract.js'
 import type { PluginProviderSource, PluginSettingsBridge, PluginStream, PluginSurfaceBridge } from '@quickplay/plugins'
-import type { LyricSheet } from '@quickplay/providers'
+import type { HighlightPoint, LyricSheet, Playback, QualityOffers } from '@quickplay/providers'
 import type { LibraryPage, LibraryPageRequest, LibraryPlaylistDetail, LibraryProviderId, LibrarySettings, LibraryView } from '../shared/library.js'
 import type { LyricClock, LyricFaceFile, LyricFacePick, LyricWindowState } from '../shared/lyrics.js'
 import type { NotifySettings, NotifyStatus } from '../shared/notify.js'
@@ -39,6 +40,17 @@ export interface QuickPlayDesktop {
     onCommand: (listener: (event: MediaCommandEvent) => void) => () => void
   }
   providers: {
+    netease: {
+      play: (songId: string, quality: QualityRequest) => Promise<Playback | null>
+      highlight: (songId: string) => Promise<HighlightPoint | null>
+      qualities: (songId: string) => Promise<QualityOffers | null>
+      cachedStatus: () => Promise<QQMusicAuthStatus | null>
+      refreshStatus: () => Promise<QQMusicAuthStatus>
+      start: () => Promise<QQMusicQrImage>
+      poll: () => Promise<NeteasePollResult>
+      cancel: () => Promise<void>
+      revoke: () => Promise<void>
+    }
     qqmusic: {
       /** The last answer from memory, no network call; null before the first. */
       cachedStatus: () => Promise<QQMusicAuthStatus | null>

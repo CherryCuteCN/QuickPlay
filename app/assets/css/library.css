@@ -219,8 +219,13 @@ html.qp-glass #__nuxt {
   color: var(--ui-text);
 }
 
+[data-provider='netease'] .qp-lib-platform-chip {
+  background-color: var(--qp-brand-tint);
+  color: var(--qp-brand-text);
+}
+
 .qp-lib-tab.is-current {
-  color: var(--ui-text-highlighted);
+  color: var(--qp-brand-text, var(--ui-text-highlighted));
   font-weight: 650;
 }
 
@@ -455,8 +460,8 @@ html.qp-glass #__nuxt {
   flex: none;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--qp-warning-bg);
-  color: var(--ui-warning);
+  background: var(--qp-brand-tint, var(--qp-warning-bg));
+  color: var(--qp-brand-text, var(--ui-warning));
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -464,8 +469,8 @@ html.qp-glass #__nuxt {
 }
 
 .qp-lib-member[data-plan='svip'] {
-  background: var(--ui-bg-accented);
-  color: var(--ui-text-toned);
+  background: var(--qp-brand-tint-strong, var(--ui-bg-accented));
+  color: var(--qp-brand-text, var(--ui-text-toned));
 }
 
 .qp-lib-meta {

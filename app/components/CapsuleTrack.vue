@@ -59,8 +59,8 @@ const { t } = useI18n()
            the level chip into a stray button. -->
       <span v-if="hasTrack" class="qp-capsule-tags">
         <span v-if="providerLabel" class="qp-capsule-badge">
-          <span class="qp-capsule-mark" aria-hidden="true">
-            <QQIcon v-if="provider === 'qqmusic'" />
+          <span v-if="provider === 'qqmusic' || provider === 'netease'" class="qp-capsule-mark" aria-hidden="true">
+            <ProviderIcon :provider="provider" />
           </span>
           <span>{{ providerLabel }}</span>
         </span>

@@ -172,7 +172,7 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
   const providerLabel = computed(() => {
     if (!hasTrack.value)
       return ''
-    return provider.value === 'qqmusic' ? t('search.providers.qqmusic') : provider.value
+    return provider.value === 'qqmusic' || provider.value === 'netease' ? t(`search.providers.${provider.value}`) : provider.value
   })
 
   /**

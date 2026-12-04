@@ -50,7 +50,7 @@ const QQ_ALBUM_COVER = 'https://y.gtimg.cn/music/photo_new/T002R300x300M000'
  */
 export function songArtwork(song: Song): string | null {
   if (song.provider !== 'qqmusic')
-    return null
+    return secureUrl(song.album?.cover)
   // `mapAlbumRef` stores the album mid in `id`, which is what the CDN pattern
   // expects.
   const mid = song.album?.id ?? ''

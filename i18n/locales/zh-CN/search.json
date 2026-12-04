@@ -10,7 +10,7 @@
     "loadingMore": "正在加载",
     "clear": "清除",
     "more": "下一批",
-    "hint": "Tab切换分类",
+    "hint": "Tab 在控件之间移动",
     "progress": "{shown} / {total}",
     "catalog": {
       "backToSearch": "返回搜索",
@@ -43,6 +43,7 @@
       "plays": "{count} 次播放"
     },
     "providers": {
+      "netease": "网易云音乐",
       "qqmusic": "QQ音乐"
     }
   }

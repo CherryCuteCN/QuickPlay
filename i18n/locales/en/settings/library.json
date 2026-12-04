@@ -14,6 +14,7 @@
       "sideNote": "An open panel moves right away — no need to reopen it.",
       "platformGroup": "Platform to read",
       "platformHints": {
+        "netease": "“Liked” and “My playlists” are read from NetEase Cloud Music once you are signed in.",
         "qqmusic": "“Liked” and “My playlists” are read from QQ Music once you are signed in."
       },
       "platformNote": "The library panel follows the switch; an open panel reloads immediately. Play history always comes from this device.",

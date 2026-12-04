@@ -16,14 +16,14 @@ import { readLocaleChoice } from '~/utils/i18n'
 definePageMeta({ layout: 'search' })
 
 const { t, locale, setLocale } = useI18n()
-const artist = shallowRef<CatalogTarget | null>(null)
+const catalogTarget = shallowRef<CatalogTarget | null>(null)
 const album = shallowRef<CatalogTarget | null>(null)
 const artistDetail = ref<{ focus: () => void } | null>(null)
 
-function openArtist(hit: SearchHit): void {
-  if (hit.provider !== 'qqmusic')
+function openCatalog(hit: SearchHit): void {
+  if ((hit.provider !== 'qqmusic' && hit.provider !== 'netease') || hit.kind === 'song')
     return
-  artist.value = { kind: 'artist', provider: hit.provider, id: hit.id, name: hit.title, cover: hit.cover }
+  catalogTarget.value = { kind: hit.kind, provider: hit.provider, id: hit.id, name: hit.title, cover: hit.cover }
 }
 
 function openAlbum(entry: AlbumRef & { cover?: string | null }): void {
@@ -36,7 +36,7 @@ function backFromDetail(): void {
     void nextTick(() => artistDetail.value?.focus())
     return
   }
-  artist.value = null
+  catalogTarget.value = null
   void nextTick(() => focusField())
 }
 
@@ -134,29 +134,29 @@ const {
 } = useSearchPalette({
   dismiss: () => window.quickplay?.search.dismiss(),
   play: openPlayer,
-  openArtist,
+  openCatalog,
 })
 
 const sources = ref<PluginProviderSource[]>([])
 
 async function refreshSources(): Promise<void> {
   sources.value = await window.quickplay?.pluginSources?.().catch(() => []) ?? []
-  if (!sources.value.some(source => source.id === provider.value))
+  if (provider.value !== 'netease' && !sources.value.some(source => source.id === provider.value))
     selectProvider('qqmusic')
 }
 
 function changeSource(event: Event): void {
   const id = (event.target as HTMLSelectElement).value
-  selectProvider(sources.value.find(source => source.id === id)?.id ?? 'qqmusic')
+  selectProvider(id === 'netease' ? id : sources.value.find(source => source.id === id)?.id ?? 'qqmusic')
   focusField()
 }
 
 function onKey(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' && event.target instanceof HTMLSelectElement)
+  if (event.key !== 'Escape' && (event.target instanceof HTMLSelectElement || event.target instanceof HTMLButtonElement))
     return
-  if (event.key === 'Tab' && !artist.value && open.value && sources.value.length)
+  if (event.key === 'Tab' && !catalogTarget.value && open.value)
     return
-  if (!artist.value) {
+  if (!catalogTarget.value) {
     onPaletteKey(event)
     return
   }
@@ -201,7 +201,7 @@ function reveal(): void {
 }
 
 function resetView(): void {
-  artist.value = null
+  catalogTarget.value = null
   album.value = null
   reset()
 }
@@ -238,8 +238,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="qp-search-body">
-    <div v-show="!artist" class="qp-search-card" :class="open ? 'is-open' : ''">
+  <div class="qp-search-body" :data-provider="provider">
+    <div v-show="!catalogTarget" class="qp-search-card" :class="open ? 'is-open' : ''">
       <SearchField
         ref="fieldApi"
         :model-value="query"
@@ -253,21 +253,29 @@ onMounted(() => {
         @composition-end="setComposing(false)"
       />
 
-      <PluginExtensionSurface v-if="!artist" surface="search" compact />
+      <PluginExtensionSurface v-if="!catalogTarget" surface="search" compact />
 
       <SearchPanel :open="open">
-        <div v-if="sources.length" class="px-4 pt-2">
-          <select
-            :value="provider"
-            :aria-label="t('search.source')"
-            class="w-full rounded-md border border-default bg-default px-2 py-1 text-sm"
-            @change="changeSource"
-          >
-            <option value="qqmusic">{{ t('search.providers.qqmusic') }}</option>
-            <option v-for="source in sources" :key="source.id" :value="source.id">{{ source.name }}</option>
-          </select>
+        <div class="px-4 pt-2">
+          <div class="relative">
+            <ProviderIcon
+              :provider="provider"
+              class="pointer-events-none absolute start-2 top-1/2 size-3.5 -translate-y-1/2"
+            />
+            <select
+              :value="provider"
+              :aria-label="t('search.source')"
+              class="qp-search-source-select w-full rounded-md border border-default bg-default py-1 pe-2 text-sm"
+              :class="provider === 'qqmusic' || provider === 'netease' ? 'ps-7' : 'ps-2'"
+              @change="changeSource"
+            >
+              <option value="qqmusic">{{ t('search.providers.qqmusic') }}</option>
+              <option value="netease">{{ t('search.providers.netease') }}</option>
+              <option v-for="source in sources" :key="source.id" :value="source.id">{{ source.name }}</option>
+            </select>
+          </div>
         </div>
-        <SearchKindRail v-if="provider === 'qqmusic'" :kind="kind" :badge="badgeText" @select="selectKind" />
+        <SearchKindRail v-if="provider === 'qqmusic' || provider === 'netease'" :kind="kind" :badge="badgeText" @select="selectKind" />
         <SearchResults
           :hits="hits"
           :status="status"
@@ -283,10 +291,10 @@ onMounted(() => {
       </SearchPanel>
     </div>
     <SearchCatalogDetail
-      v-if="artist"
+      v-if="catalogTarget"
       v-show="!album"
       ref="artistDetail"
-      :target="artist"
+      :target="catalogTarget"
       @back="backFromDetail"
       @album="openAlbum"
     />

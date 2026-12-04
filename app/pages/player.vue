@@ -94,7 +94,7 @@ const drawer = useCapsuleDrawer({
     // The tier menu is per song, so the first open for a track still has to fetch
     // it; volume needs nothing.
     if (which === 'quality' && tiers.value.length === 0 && payload.value)
-      void refreshTiers(payload.value.id)
+      void refreshTiers(payload.value.id, payload.value.provider)
   },
 })
 
@@ -273,6 +273,7 @@ onScopeDispose(() => {
     <div
       ref="pill"
       class="qp-capsule"
+      :data-provider="hasTrack ? provider : undefined"
       :class="[playing ? 'is-playing' : '', hasTrack ? 'has-track' : 'is-empty', drawerOpen ? 'is-sheeting' : '']"
     >
       <div class="qp-capsule-tint" aria-hidden="true">
@@ -355,6 +356,7 @@ onScopeDispose(() => {
           v-if="panel === 'quality'"
           key="quality"
           :entries="quality.sheetTiers.value"
+          :provider="payload?.provider ?? 'qqmusic'"
           :following="quality.followingPlatform.value"
           :delivered-tier-id="state.quality?.deliveredTierId ?? null"
           :delivered-quality="state.quality?.delivered"

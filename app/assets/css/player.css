@@ -280,8 +280,8 @@ html.dark.qp-glass .qp-capsule {
   gap: 3px;
   padding: 0 7px 0 4px;
   border-radius: 999px;
-  background: var(--qp-chip);
-  color: var(--ui-text-muted);
+  background: var(--qp-brand-tint, var(--qp-chip));
+  color: var(--qp-brand-text, var(--ui-text-muted));
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0;
@@ -304,7 +304,7 @@ html.dark.qp-glass .qp-capsule {
   place-items: center;
 }
 
-.qp-capsule-mark svg {
+.qp-capsule-mark :is(svg, img) {
   display: block;
   width: 12px;
   height: 12px;
@@ -365,6 +365,15 @@ html.dark.qp-glass .qp-capsule {
 
 .qp-capsule-button.is-primary:hover:not(:disabled) {
   background: var(--qp-primary-hover);
+}
+
+.qp-capsule[data-provider='netease'] .qp-capsule-button.is-primary {
+  background: var(--qp-brand-solid);
+  color: var(--qp-brand-on-solid);
+}
+
+.qp-capsule[data-provider='netease'] .qp-capsule-button.is-primary:hover:not(:disabled) {
+  background: var(--qp-brand-hover);
 }
 
 .qp-capsule-button.is-primary:disabled {
@@ -592,13 +601,13 @@ html.dark.qp-glass .qp-capsule {
 }
 
 .qp-capsule-tier-plan[data-plan='vip'] {
-  background: var(--qp-warning-bg);
-  color: var(--ui-warning);
+  background: var(--qp-brand-tint, var(--qp-warning-bg));
+  color: var(--qp-brand-text, var(--ui-warning));
 }
 
 .qp-capsule-tier-plan[data-plan='svip'] {
-  background: var(--ui-bg-accented);
-  color: var(--ui-text-toned);
+  background: var(--qp-brand-tint-strong, var(--ui-bg-accented));
+  color: var(--qp-brand-text, var(--ui-text-toned));
 }
 
 .qp-capsule-tier-plan-icon {
@@ -784,7 +793,7 @@ html.dark.qp-glass .qp-capsule {
   width: 100%;
   height: 100%;
   border-radius: inherit;
-  background: var(--qp-fill);
+  background: var(--qp-brand-text, var(--qp-fill));
   transform-origin: left center;
   /* The engine reports a position several times a second; a short linear tween
      glides the bar instead of stepping it. */

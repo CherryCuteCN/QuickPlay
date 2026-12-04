@@ -17,6 +17,7 @@
     "sourceJournal": "Played on this device",
     "sourcePlatform": "From platform",
     "providers": {
+      "netease": "NetEase Cloud Music",
       "qqmusic": "QQ Music"
     },
     "switchPlatform": "Reading {provider} — click to switch",

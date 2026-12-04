@@ -79,7 +79,9 @@ export function useSearchDisplay() {
    * must not read the same as one a green diamond already covers, because that
    * difference is the whole reason a listener would subscribe.
    */
-  function membershipBadge(level: NonNullable<SearchHit['membership']>): string {
+  function membershipBadge(level: NonNullable<SearchHit['membership']>, provider: SearchHit['provider']): string {
+    if (provider === 'netease' && level === 'vip')
+      return 'VIP'
     if (level === 'svip')
       return t('search.memberships.svip')
     if (level === 'vip')

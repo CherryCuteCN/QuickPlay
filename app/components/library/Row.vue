@@ -132,7 +132,7 @@ function formatDuration(seconds: number | null): string {
           v-if="membership !== 'free'"
           class="qp-lib-member"
           :data-plan="membership"
-        >{{ t(`library.memberships.${membership}`) }}</span>
+        >{{ t(song?.provider === 'netease' ? `settings.quality.neteasePlans.${membership}` : `library.memberships.${membership}`) }}</span>
       </span>
       <span v-if="song && (artists.length || song.album)" class="qp-lib-meta">
         <template v-for="(artist, offset) in artists" :key="offset">

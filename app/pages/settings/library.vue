@@ -143,7 +143,7 @@ onScopeDispose(() => {
           <UIcon
             v-if="ready && side === option"
             name="i-lucide-check"
-            class="size-4 shrink-0 text-primary"
+            class="qp-lib-platform-check size-4 shrink-0"
             aria-hidden="true"
           />
         </button>
@@ -165,13 +165,13 @@ onScopeDispose(() => {
           type="button"
           role="radio"
           class="qp-lib-platform-row"
+          :data-provider="option"
           :aria-checked="ready && provider === option"
           :tabindex="provider === option ? 0 : -1"
           @click="choosePlatform(option)"
         >
           <span class="qp-lib-platform-badge">
-            <QQIcon v-if="option === 'qqmusic'" class="qp-lib-platform-mark" />
-            <UIcon v-else name="i-lucide-radio" class="qp-lib-platform-mark" />
+            <ProviderIcon :provider="option" class="qp-lib-platform-mark" />
           </span>
           <span class="qp-lib-side-copy">
             <span class="qp-lib-side-name">{{ platformName(option) }}</span>
@@ -180,7 +180,7 @@ onScopeDispose(() => {
           <UIcon
             v-if="ready && provider === option"
             name="i-lucide-check"
-            class="size-4 shrink-0 text-primary"
+            class="qp-lib-platform-check size-4 shrink-0"
             aria-hidden="true"
           />
         </button>
@@ -361,8 +361,16 @@ onScopeDispose(() => {
   color: var(--ui-text-highlighted);
 }
 
+.qp-lib-platform-row[data-provider='netease'][aria-checked='true'] {
+  background: var(--qp-brand-tint);
+}
+
+.qp-lib-platform-check {
+  color: var(--qp-brand-text, var(--ui-primary));
+}
+
 .qp-lib-platform-row:focus-visible {
-  outline: 2px solid var(--ui-primary);
+  outline: 2px solid var(--qp-brand-text, var(--ui-primary));
   outline-offset: -2px;
 }
 

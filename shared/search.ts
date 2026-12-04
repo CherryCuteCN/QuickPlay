@@ -12,7 +12,7 @@ export type SearchKind = (typeof searchKinds)[number]
 export type SearchProvider = ProviderId | PluginId
 
 export interface CatalogTarget {
-  kind: 'artist' | 'album'
+  kind: 'artist' | 'album' | 'playlist'
   provider: ProviderId
   id: string
   name: string
@@ -20,7 +20,7 @@ export interface CatalogTarget {
 }
 
 export type CatalogRequest = Extract<MusicRequest, {
-  action: 'artist' | 'artistSongs' | 'artistAlbums' | 'album' | 'albumSongs' | 'song'
+  action: 'artist' | 'artistSongs' | 'artistAlbums' | 'album' | 'albumSongs' | 'song' | 'playlist'
 }>
 
 export type CatalogLookup = <R extends CatalogRequest>(provider: ProviderId, request: R) => Promise<MusicResult<R>>

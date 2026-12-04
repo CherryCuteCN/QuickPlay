@@ -23,7 +23,7 @@
       },
       "providers": {
         "title": "Connect a music provider",
-        "hint": "Sign in to QQ Music to access your library and membership. You can do this later in Settings."
+        "hint": "Sign in to QQ Music or NetEase Cloud Music to access your library and membership. You can do this later in Settings."
       },
       "shortcuts": {
         "title": "Set up keyboard shortcuts",

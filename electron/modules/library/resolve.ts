@@ -31,6 +31,7 @@ import {
 } from '../../../shared/library.js'
 import { LIBRARY_PAGE_SIZE } from '../../../shared/library.js'
 import { logger } from '../log/index.js'
+import { neteaseSource } from '../providers/netease/session.js'
 import { savedCredential } from '../providers/qqmusic/store.js'
 import { recentPlays } from './journal.js'
 import { secureUrl, songArtwork } from './cover.js'
@@ -55,7 +56,7 @@ function api(): ReturnType<typeof createMusicApi> {
     client = new QQMusicClient({ credential })
   else
     client.setCredential(credential)
-  music ??= createMusicApi({ qqmusic: client })
+  music ??= createMusicApi({ qqmusic: client, netease: neteaseSource })
   return music
 }
 

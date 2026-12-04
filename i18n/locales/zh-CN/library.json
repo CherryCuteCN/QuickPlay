@@ -17,6 +17,7 @@
     "sourceJournal": "本机播放记录",
     "sourcePlatform": "来自平台",
     "providers": {
+      "netease": "网易云音乐",
       "qqmusic": "QQ音乐"
     },
     "switchPlatform": "当前平台：{provider}，点击切换",

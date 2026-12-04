@@ -1,6 +1,6 @@
 import { isPluginId } from '@quickplay/plugins'
 import { searchPlugin } from '@quickplay/plugins/host'
-import { createMusicApi, providerIds, QQMusicClient, type QQMusicSearchItem, type QQMusicSearchType } from '@quickplay/providers'
+import { createMusicApi, providerIds, QQMusicClient, type SearchHit as MusicHit } from '@quickplay/providers'
 import {
   isSearchKind,
   type CatalogRequest,
@@ -11,6 +11,7 @@ import {
 } from '../../../shared/search.js'
 import { SEARCH_CATALOG, SEARCH_COMPOSING, SEARCH_DISMISS, SEARCH_QUERY, SEARCH_RESIZE } from './contract.js'
 import { handleDesktopRequest, onDesktopMessage } from '../host/ipc.js'
+import { neteaseSource } from '../providers/netease/session.js'
 import { logger } from '../log/index.js'
 import { pluginStore } from '../plugins/main.js'
 import { concealSearchWindow, isSearchContents, resizeSearchWindow, setSearchImeComposing } from '../windows/search.js'
@@ -23,13 +24,6 @@ const MAX_PAGE = 40
 const KEYWORD_LIMIT = 80
 
 let installed = false
-let music: QQMusicClient | null = null
-
-function client(): QQMusicClient {
-  music ??= new QQMusicClient()
-  return music
-}
-
 function blank(kind: SearchKind = 'song'): SearchPage {
   return { kind, page: 1, total: 0, hasMore: false, items: [] }
 }
@@ -85,7 +79,7 @@ function parseRequest(raw: unknown): SearchRequest | null {
   if (typeof body.page !== 'number' || !Number.isInteger(body.page) || body.page < 1 || body.page > MAX_PAGE)
     return null
   const { provider } = body
-  if (provider !== undefined && provider !== 'qqmusic' && !isPluginId(provider))
+  if (provider !== undefined && provider !== 'qqmusic' && provider !== 'netease' && !isPluginId(provider))
     return null
   return { keyword, kind: body.kind, page: body.page, provider }
 }
@@ -98,15 +92,11 @@ function parseCatalogRequest(raw: unknown): CatalogRequest | null {
     return null
   if (action === 'artist' || action === 'album' || action === 'song')
     return { action, id }
-  if (action !== 'artistSongs' && action !== 'artistAlbums' && action !== 'albumSongs')
+  if (action !== 'artistSongs' && action !== 'artistAlbums' && action !== 'albumSongs' && action !== 'playlist')
     return null
   if (typeof page !== 'number' || !Number.isInteger(page) || page < 1 || !Number.isSafeInteger(page * PAGE_SIZE))
     return null
   return { action, id, page, limit: PAGE_SIZE }
-}
-
-function toQQ(kind: SearchKind): QQMusicSearchType {
-  return kind === 'artist' ? 'singer' : kind
 }
 
 function morePages(page: number, total: number, count: number): boolean {
@@ -118,42 +108,47 @@ function morePages(page: number, total: number, count: number): boolean {
   return total <= 0 && count >= PAGE_SIZE
 }
 
-function mapHit(item: QQMusicSearchItem): SearchHit | null {
+function mapHit(item: MusicHit): SearchHit | null {
+  const provider = item.provider
   switch (item.type) {
     case 'song': {
       const song = item.song
-      if (!song?.mid || !song.name)
+      if (!song.id || !song.name)
         return null
+      const artist = people(song.artists)
+      const album = song.album?.name ?? null
       return {
-        id: song.mid,
+        id: song.id,
         kind: 'song',
         title: song.name,
-        subtitle: join([people(song.singers), song.album?.name ?? null], ' · '),
-        duration: finite(song.interval),
+        subtitle: join([artist, album], ' · '),
+        songArtist: artist ?? '',
+        songAlbum: album ?? '',
+        duration: finite(song.duration),
         songCount: null,
         albumCount: null,
         playCount: null,
         membership: song.membership,
-        cover: albumCover(song.album?.mid),
-        provider: 'qqmusic',
+        cover: song.album?.cover ?? (provider === 'qqmusic' ? albumCover(song.album?.id) : null),
+        provider,
       }
     }
-    case 'singer': {
-      const singer = item.singer
-      if (!singer?.mid || !singer.name)
+    case 'artist': {
+      const artist = item.artist
+      if (!artist.id || !artist.name)
         return null
       return {
-        id: singer.mid,
+        id: artist.id,
         kind: 'artist',
-        title: singer.name,
+        title: artist.name,
         subtitle: null,
         duration: null,
-        songCount: finite(singer.songCount),
-        albumCount: finite(singer.albumCount),
+        songCount: finite(artist.songCount),
+        albumCount: finite(artist.albumCount),
         playCount: null,
         membership: null,
-        cover: coverUrl(singer.avatar),
-        provider: 'qqmusic',
+        cover: coverUrl(artist.avatar),
+        provider,
       }
     }
     case 'album':
@@ -161,26 +156,21 @@ function mapHit(item: QQMusicSearchItem): SearchHit | null {
       return null
     case 'playlist': {
       const playlist = item.playlist
-      if (!playlist || !playlist.name)
+      if (!playlist.name)
         return null
-      const owner = playlist.creatorName?.trim() ?? ''
       return {
-        id: String(playlist.disstid),
+        id: playlist.id,
         kind: 'playlist',
         title: playlist.name,
-        subtitle: owner.length > 0 ? owner : null,
+        subtitle: playlist.owner?.trim() || null,
         duration: null,
         songCount: finite(playlist.songCount),
         albumCount: null,
-        playCount: finite(playlist.listenCount),
+        playCount: finite(playlist.playCount),
         membership: null,
-        cover: coverUrl(playlist.picUrl),
-        provider: 'qqmusic',
+        cover: coverUrl(playlist.cover),
+        provider,
       }
-    }
-    default: {
-      const unreachable: never = item.type
-      return unreachable
     }
   }
 }
@@ -189,7 +179,7 @@ export function registerSearchIpc(): void {
   if (installed)
     return
   installed = true
-  const catalog = createMusicApi({ qqmusic: client() })
+  const catalog = createMusicApi({ qqmusic: new QQMusicClient(), netease: neteaseSource })
 
   handleDesktopRequest(SEARCH_CATALOG, async (event, rawProvider: unknown, raw: unknown) => {
     const fromLibrary = heldWindow('library')?.webContents === event.sender
@@ -245,9 +235,9 @@ export function registerSearchIpc(): void {
       }
     }
     try {
-      const result = await client().search(request.keyword, toQQ(request.kind), {
-        page: request.page,
-        limit: PAGE_SIZE,
+      const provider = request.provider ?? 'qqmusic'
+      const result = await catalog.call(provider, {
+        action: 'search', keyword: request.keyword, type: request.kind, page: request.page, limit: PAGE_SIZE,
       })
       const items = result.items.flatMap((item) => {
         const hit = mapHit(item)

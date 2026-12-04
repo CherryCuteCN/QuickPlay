@@ -5,10 +5,15 @@ Catalog, playback, and account features in QuickPlay come from music providers. 
 | Provider |
 | --- |
 | QQ Music |
+| NetEase Cloud Music |
+
+## NetEase Cloud Music
+
+Open Search and select **NetEase Cloud Music** in the provider menu. QuickPlay connects directly to the NetEase Music web API for songs, artists, albums, public playlists, word-timed lyrics, and streams available to guests. No separate API service is required.
 
 ## Sign in
 
-Open **Settings → Providers** and follow the QR sign-in instructions. Once signed in, liked songs and playlists from the account are available in the library.
+Open **Settings → Providers** and scan the QR code with the matching mobile app. After signing in, select the provider in the library to see liked songs and playlists. Recent plays come from QuickPlay’s local history.
 
 Track and audio quality availability depend on the provider's catalog and your account permissions.
 

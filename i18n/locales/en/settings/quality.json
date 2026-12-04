@@ -7,6 +7,11 @@
       "accountPlan": "Current plan · {plan}",
       "accountFree": "Not signed in · Free tiers",
       "requiresPlan": "Requires {plan}",
+      "neteasePlans": {
+        "free": "Free",
+        "vip": "Vinyl VIP",
+        "svip": "Vinyl SVIP"
+      },
       "platformPlans": {
         "free": "Free",
         "vip": "VIP",

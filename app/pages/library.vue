@@ -334,6 +334,7 @@ onScopeDispose(() => {
   <article
     class="qp-lib-sheet"
     :data-side="side"
+    :data-provider="provider"
   >
     <header class="qp-lib-head">
       <div class="qp-lib-head-copy">

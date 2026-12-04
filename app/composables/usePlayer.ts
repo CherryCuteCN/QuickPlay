@@ -138,9 +138,9 @@ function systemMediaBridge(): SystemMediaBridge | undefined {
  */
 async function resolveStream(track: PlayerTrack, quality: QualityRequest): Promise<ResolvedStream | null> {
   const bridge = window.quickplay
-  if (track.provider !== 'qqmusic')
+  if (track.provider !== 'qqmusic' && track.provider !== 'netease')
     return await bridge?.resolvePluginStream?.(track.provider, track.id) ?? null
-  const playback = await bridge?.providers.qqmusic.play(track.id, quality)
+  const playback = await bridge?.providers[track.provider].play(track.id, quality)
   if (!playback)
     return null
   return {
@@ -178,7 +178,7 @@ export async function playSong(request: PlayRequest): Promise<boolean> {
   if (!bridge)
     return false
   const quality = request.quality ?? qualityPreference.get()
-  const playback = await bridge.providers.qqmusic.play(request.song.id, quality)
+  const playback = await bridge.providers[request.song.provider].play(request.song.id, quality)
   if (!playback)
     return false
   const instance = engine()
@@ -187,7 +187,7 @@ export async function playSong(request: PlayRequest): Promise<boolean> {
   if (request.quality && request.quality !== qualityPreference.get())
     await instance.setQuality(request.quality)
   const track = toTrack(
-    { ...request.song, artwork: request.artwork ?? playback.artwork },
+    { ...request.song, artwork: request.artwork ?? request.song.album?.cover ?? ('artwork' in playback ? playback.artwork : null) },
     playback.url,
   )
   // The pick is the queue when the caller named one: every row becomes an
@@ -221,7 +221,7 @@ function listFor(request: PlayRequest, track: PlayerTrack): PlayerTrack[] {
   // empty url here means "sign this when you get there", not "play nothing".
   return queue.map((song, position) => (position === index
     ? track
-    : toTrack({ ...song, artwork: song.artwork ?? null }, '')))
+    : toTrack({ ...song, artwork: song.artwork ?? song.album?.cover ?? null }, '')))
 }
 
 /**
@@ -235,8 +235,8 @@ export async function playTrackPayload(request: PlayPayload): Promise<boolean> {
   const bridge = window.quickplay
   if (!bridge)
     return false
-  const playback = request.provider === 'qqmusic'
-    ? await bridge.providers.qqmusic.play(request.id, qualityPreference.get())
+  const playback = request.provider === 'qqmusic' || request.provider === 'netease'
+    ? await bridge.providers[request.provider].play(request.id, qualityPreference.get())
     : await bridge.resolvePluginStream?.(request.provider, request.id)
   if (!playback)
     return false
@@ -294,10 +294,14 @@ function payloadTrack(row: PlayPayload): PlayerTrack {
  * row has to name the plan it needs and the renderer has no other way to know
  * which plan the account already holds.
  */
-export async function loadQualities(songId: string): Promise<{ tiers: QualityOffer[], membership: Membership }> {
+export async function loadQualities(songId: string, provider: 'qqmusic' | 'netease' = 'qqmusic'): Promise<{ tiers: QualityOffer[], membership: Membership }> {
   const bridge = window.quickplay
   if (!bridge)
     return { tiers: [], membership: 'free' }
+  if (provider === 'netease') {
+    const menu = await bridge.providers.netease.qualities(songId)
+    return { tiers: menu?.offers ?? [], membership: menu?.accountMembership ?? 'free' }
+  }
   const menu = await bridge.providers.qqmusic.qualities(songId)
   return { tiers: menu?.tiers ?? [], membership: menu?.accountMembership ?? 'free' }
 }
@@ -318,6 +322,8 @@ export async function loadHighlight(provider: string, songId: string): Promise<H
   const bridge = window.quickplay
   if (!bridge || !songId)
     return null
+  if (provider === 'netease')
+    return bridge.providers.netease.highlight(songId)
   if (provider === 'qqmusic') {
     const found = await bridge.providers.qqmusic.highlight(songId)
     if (!found)
@@ -351,7 +357,7 @@ export function usePlayer() {
   })
 
   /** Tiers for the current song: the resolution's menu, else the last probe. */
-  const tiers = ref<QualityOffer[]>([])
+  const tiers = ref<QualityOffer[]>(state.value.quality?.tiers ?? [])
   /** Plan the signed-in account holds; a locked row names what it needs. */
   const accountMembership = ref<Membership>('free')
   /**
@@ -366,28 +372,48 @@ export function usePlayer() {
 
   async function refreshTiers(songId: string | null, provider = 'qqmusic'): Promise<void> {
     const ticket = ++tierTicket
-    if (!songId || provider !== 'qqmusic') {
+    if (!songId || (provider !== 'qqmusic' && provider !== 'netease')) {
       tiers.value = []
       accountMembership.value = 'free'
       return
     }
     // The engine already has a menu once it has resolved; it is authoritative
     // because it reflects what the provider really served.
-    const resolved = instance.getQuality()?.tiers ?? []
+    const track = state.value.track
+    const current = track?.id === songId && track.provider === provider ? instance.getQuality() : null
+    const resolved = current?.tiers ?? []
     if (resolved.length > 0) {
       tiers.value = resolved
-      return
+      if (provider === 'qqmusic')
+        return
     }
-    const probed = await loadQualities(songId).catch(() => ({ tiers: [], membership: 'free' as const }))
+    const probed = await loadQualities(songId, provider).catch(() => ({ tiers: [], membership: 'free' as const }))
     if (ticket !== tierTicket)
       return
-    tiers.value = probed.tiers
+    const latestTrack = state.value.track
+    if (latestTrack && (latestTrack.id !== songId || latestTrack.provider !== provider))
+      return
+    const latestQuality = latestTrack ? instance.getQuality() : null
+    if (probed.tiers.length > 0) {
+      const delivered = latestQuality?.tiers.find(tier => tier.id === latestQuality.deliveredTierId)
+      tiers.value = delivered
+        ? [...probed.tiers.filter(tier => tier.id !== delivered.id), delivered]
+        : probed.tiers
+    }
+    else if (!latestQuality?.tiers.length) {
+      tiers.value = []
+    }
     accountMembership.value = probed.membership
   }
 
+  let previousQuality = state.value.quality
   instance.subscribe((next) => {
-    const resolved = next.quality?.tiers ?? []
-    if (resolved.length > 0) tiers.value = resolved
+    if (next.quality !== previousQuality) {
+      previousQuality = next.quality
+      const resolved = next.quality?.tiers
+      if (resolved?.length)
+        tiers.value = resolved
+    }
     if (next.activeId === null) {
       tierTicket += 1
       tiers.value = []

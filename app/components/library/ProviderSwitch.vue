@@ -36,12 +36,10 @@ const menuContent = computed(() => ({
     @update:model-value="emit('select', $event)"
   >
     <template #leading>
-      <QQIcon v-if="provider === 'qqmusic'" class="size-3.5 shrink-0" />
-      <UIcon v-else name="i-lucide-radio" class="size-3.5 shrink-0" aria-hidden="true" />
+      <ProviderIcon :provider="provider" class="size-3.5 shrink-0" />
     </template>
     <template #item-leading="{ item }">
-      <QQIcon v-if="item.value === 'qqmusic'" class="size-3.5 shrink-0" />
-      <UIcon v-else name="i-lucide-radio" class="size-3.5 shrink-0" aria-hidden="true" />
+      <ProviderIcon :provider="item.value" class="size-3.5 shrink-0" />
     </template>
   </USelect>
 </template>

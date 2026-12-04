@@ -1,9 +1,10 @@
 import type { Provider } from './provider'
 import type { QualityTier } from './music/quality'
 import { createQQMusicProvider } from './qqmusic'
+import { NETEASE_QUALITY_TIERS } from './netease/tiers'
 import { QUALITY_TIERS } from './qqmusic/types/play'
 
-export const providers: readonly Provider[] = [createQQMusicProvider()]
+export const providers: readonly Provider[] = [createQQMusicProvider(), { id: 'netease', name: 'NetEase Cloud Music' }]
 
 /**
  * The tiers each provider sells, for a settings screen that lists them.
@@ -15,4 +16,5 @@ export const providers: readonly Provider[] = [createQQMusicProvider()]
  */
 export const providerQualityTiers: Readonly<Record<string, readonly QualityTier[]>> = {
   qqmusic: QUALITY_TIERS,
+  netease: NETEASE_QUALITY_TIERS,
 }
