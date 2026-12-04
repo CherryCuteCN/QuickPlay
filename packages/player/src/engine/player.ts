@@ -1055,7 +1055,8 @@ export function createPlayer(options: PlayerOptions = {}): Player {
     // Compare against what the playing track actually asked for rather than the
     // shared preference: the preference may already have moved, and reading it
     // here would mistake a real change for a no-op.
-    if (next === outcome?.requested)
+    // Selecting a fixed level again can retry a request that fell back.
+    if (next === outcome?.requested && (next === 'auto' || next === outcome.delivered))
       return
     trackQualityOverride = next
     await applyQuality()

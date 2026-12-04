@@ -157,6 +157,8 @@ export interface QualityOffer extends QualityTier {
   available: boolean
   /** True when the signed-in account can actually stream it right now. */
   reachable: boolean
+  /** A playback request completed without returning a full stream at this tier. */
+  streamUnavailable?: boolean
   /**
    * File size the platform declared for this tier, in bytes.
    *

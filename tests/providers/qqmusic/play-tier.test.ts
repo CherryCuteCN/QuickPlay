@@ -42,7 +42,7 @@ function purlFor(filename: string, reachable: ReadonlySet<string>): string {
 function stubFetch(
   reachable: ReadonlySet<string>,
   songMid = 'mediamid',
-  options: { file?: Record<string, unknown>, clientChannel?: boolean } = {},
+  options: { file?: Record<string, unknown>, clientChannel?: boolean, purchase?: boolean } = {},
 ) {
   const calls: ModuleCall[] = []
   const clientChannel = options.clientChannel ?? true
@@ -61,6 +61,7 @@ function stubFetch(
               mid: 'songmid',
               name: 'Track',
               file: { media_mid: songMid },
+              ...(options.purchase ? { pay: { pay_play: 1, pay_album: 1 } } : {}),
               singer: [{ mid: 's1', name: 'Singer' }],
             },
           },
@@ -88,10 +89,12 @@ function stubFetch(
           code: 0,
           data: {
             sip: ['http://ws.stream.qqmusic.qq.com/'],
-            midurlinfo: filenames.map(filename => ({
-              filename,
-              purl: purlFor(filename, reachable),
-            })),
+            midurlinfo: filenames.map((filename) => {
+              const url = purlFor(filename, reachable)
+              return options.purchase && call.module === VKEY_CLIENT
+                ? { filename, purl: '', wifiurl: url }
+                : { filename, purl: options.purchase ? '' : url }
+            }),
           },
         },
       }), { status: 200 })
@@ -114,6 +117,19 @@ function source(
 }
 
 describe('play', () => {
+  it('plays a purchase from the authenticated client URL without a subscription', async () => {
+    const { fetchImpl } = stubFetch(new Set(['F000']), 'mediamid', { purchase: true })
+    const client = new QQMusicClient({ fetchImpl, credential: { uin: '42', musickey: 'test-session' } })
+    const source = createQQMusicSource(client)
+
+    await expect(source.qualities('songmid')).resolves.toMatchObject({ accountMembership: 'free', best: 'lossless' })
+    await expect(source.play('songmid', 'auto')).resolves.toMatchObject({
+      url: 'http://ws.stream.qqmusic.qq.com/F000mediamidmediamid.flac',
+      delivered: 'lossless',
+      shortfall: null,
+    })
+  })
+
   it('serves the requested tier when the account can reach it', async () => {
     const { play } = source(new Set(['F000', 'M800', 'M500', 'C400']))
     const result = await play('songmid', 'lossless')

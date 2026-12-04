@@ -1,6 +1,8 @@
-import { createCipheriv, createPublicKey, publicEncrypt, randomBytes, constants } from 'node:crypto'
+import { createCipheriv, createHash, createPublicKey, publicEncrypt, randomBytes, randomInt, constants } from 'node:crypto'
 
 export const ORIGIN = 'https://music.163.com'
+const DESKTOP_ORIGIN = 'https://interfacepc.music.163.com'
+const DEVICE_ID = randomBytes(26).toString('hex').toUpperCase()
 const IV = '0102030405060708'
 const WEB_KEY = '0CoJUm6Qyw8W8jud'
 const WEB_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
@@ -56,6 +58,33 @@ export async function postForm(fetcher: typeof fetch, url: string, body: URLSear
     throw new NeteaseApiError(typeof payload.code === 'number' ? payload.code : response.status)
   }
   return { payload: record(await response.json()), cookies: response.headers.getSetCookie() }
+}
+
+export function postDesktopNetease(fetcher: typeof fetch, path: string, data: object, session: Record<string, string>, signal?: AbortSignal) {
+  const now = Date.now()
+  const header = {
+    os: 'pc',
+    osver: 'Microsoft-Windows-10-Professional-build-19045-64bit',
+    appver: '3.1.17.204416',
+    deviceId: DEVICE_ID,
+    versioncode: '140',
+    mobilename: '',
+    buildver: String(Math.floor(now / 1000)),
+    resolution: '1920x1080',
+    channel: 'netease',
+    __csrf: '',
+    ...session,
+    requestId: `${now}_${String(randomInt(1000)).padStart(4, '0')}`,
+  }
+  const uri = `/api/${path}`
+  const body = JSON.stringify({ ...data, e_r: false, header })
+  const digest = createHash('md5').update(`nobody${uri}use${body}md5forencrypt`).digest('hex')
+  const cipher = createCipheriv('aes-128-ecb', 'e82ckenh8dichen8', null)
+  const encrypted = Buffer.concat([cipher.update(`${uri}-36cd479b6b5-${body}-36cd479b6b5-${digest}`), cipher.final()])
+  return postForm(fetcher, `${DESKTOP_ORIGIN}/eapi/${path}`, new URLSearchParams({ params: encrypted.toString('hex').toUpperCase() }), {
+    Cookie: Object.entries(header).map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('; '),
+    'User-Agent': 'NeteaseMusic 9.0.90/5038 (iPhone; iOS 16.2; zh_CN)',
+  }, signal)
 }
 
 /** The upstream web client sends a WEAPI form directly to music.163.com. */

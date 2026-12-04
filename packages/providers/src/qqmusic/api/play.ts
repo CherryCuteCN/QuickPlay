@@ -116,7 +116,7 @@ function readEntry(value: unknown): VkeyEntry {
     filename: asString(record.filename),
     // The web channel reports `purl`; the client channel reports `wifiurl` for
     // the same field, and only the web one reliably echoes `filename`.
-    purl: asString(record.purl) ?? asString(record.wifiurl) ?? null,
+    purl: asString(record.purl) || asString(record.wifiurl) || null,
     result: asNumber(record.result),
     size: asNumber(record.size),
   }
@@ -212,9 +212,26 @@ function buildRequests(
   return requests
 }
 
-/** True when the channel signed at least one of the tiers we asked for. */
-function signedAnything(paired: readonly (VkeyEntry | null)[]): boolean {
-  return paired.some(entry => typeof entry?.purl === 'string' && entry.purl.length > 0)
+async function signedPlayInfos(
+  ctx: QQRequestContext,
+  channel: 'client' | 'web',
+  requests: VkeyRequest[],
+  guid: string,
+): Promise<QQMusicPlayInfo[]> {
+  const response = await requestChannel(ctx, channel, requests, guid)
+  const paired = pairEntries(requests, response)
+  const prefix = response.sip[0] ?? 'http://ws.stream.qqmusic.qq.com/'
+  return requests.map((request, index) => {
+    const entry = paired[index]
+    const purl = entry?.result == null || entry.result === 0 ? entry?.purl : null
+    return {
+      songmid: request.mid,
+      url: purl ? (purl.startsWith('http') ? purl : `${prefix}${purl}`) : null,
+      quality: request.quality,
+      size: entry?.size ?? null,
+      result: entry?.result ?? null,
+    }
+  })
 }
 
 /**
@@ -241,41 +258,27 @@ export async function getQualities(
     return []
   const guid = createGuid()
 
-  let requests = buildRequests('client', songmids, qualities, mediaMids)
-  let response: VkeyResponse | null = null
-  let paired: (VkeyEntry | null)[] = []
+  const client = await signedPlayInfos(ctx, 'client', buildRequests('client', songmids, qualities, mediaMids), guid)
+    .catch(() => [])
+  if (!client.some(info => info.url))
+    return signedPlayInfos(ctx, 'web', buildRequests('web', songmids, qualities, mediaMids), guid)
+  if (!ctx.credential?.uin || !ctx.credential.musickey)
+    return client
 
-  try {
-    const attempt = await requestChannel(ctx, 'client', requests, guid)
-    const candidate = pairEntries(requests, attempt)
-    if (signedAnything(candidate)) {
-      response = attempt
-      paired = candidate
-    }
-  }
-  catch {
-    // Fall through to the legacy channel.
-  }
-
-  if (!response) {
-    requests = buildRequests('web', songmids, qualities, mediaMids)
-    response = await requestChannel(ctx, 'web', requests, guid)
-    paired = pairEntries(requests, response)
-  }
-
-  const fallbackPrefix = response.sip[0] ?? 'http://ws.stream.qqmusic.qq.com/'
-
-  return requests.map((request, index) => {
-    const entry = paired[index]
-    const purl = entry?.purl ?? null
-    return {
-      songmid: request.mid,
-      url: purl ? (purl.startsWith('http') ? purl : `${fallbackPrefix}${purl}`) : null,
-      quality: request.quality,
-      size: entry?.size ?? null,
-      result: entry?.result ?? null,
-    }
+  // A signed standard URL does not answer whether this account can stream the
+  // paid tiers of this song. Check unsigned web-supported tiers individually.
+  const pending = buildRequests('web', songmids, qualities, mediaMids).flatMap((request, index) => (
+    (request.quality === '320' || request.quality === 'flac') && !client[index]?.url ? [{ request, index }] : []
+  ))
+  if (pending.length === 0)
+    return client
+  const web = await signedPlayInfos(ctx, 'web', pending.map(entry => entry.request), guid).catch(() => [])
+  pending.forEach(({ index }, position) => {
+    const verified = web[position]
+    if (verified?.url)
+      client[index] = verified
   })
+  return client
 }
 
 export async function getPlayInfos(

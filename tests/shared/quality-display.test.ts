@@ -56,6 +56,12 @@ describe('lockedReasonKey', () => {
       .toBe('player.quality.locked.svip')
   })
 
+  it('shows a completed playback check without guessing the reason', () => {
+    const checked = tier({ streamUnavailable: true })
+    expect(lockedReasonKey(checked, 'free')).toBe('player.quality.locked.streamUnavailable')
+    expect(offersPlan(checked)).toBe(false)
+  })
+
   it('separates "available but refused" from a plan gate', () => {
     // Master exists, plan covers it, and the provider still refused: regional
     // rights or a purchase-only album. Naming a plan here would be wrong.

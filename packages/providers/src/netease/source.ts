@@ -4,10 +4,11 @@ import type { LyricSheet } from '../music/lyric'
 import type { LibraryPage, PageQuery, SongPage } from '../music/model'
 import type { MusicSource } from '../music/source'
 import { cdnUrl, count, idOf, mapAlbum, mapPlaylist, NETEASE, pagination, SEARCH_FIELDS, searchHit, songId, songs, text } from './catalog'
-import { createNeteaseRequest, NeteaseApiError, record, records, type NeteaseRequest } from './http'
+import { createNeteaseRequest, NeteaseApiError, postDesktopNetease, record, records, type NeteaseRequest } from './http'
 import { getNeteaseLyrics } from './lyric'
 import { getNeteaseProfile, type NeteaseProfile } from './account'
-import { hasNeteaseSession } from './login'
+import { hasNeteaseSession, neteaseSessionCookies } from './login'
+import { createNeteaseNativePlayer } from './native'
 import { neteaseQualities, playNetease } from './play'
 
 export interface NeteaseMusicOptions {
@@ -33,8 +34,23 @@ function sliceSongs(rows: SongPage['songs'], page?: PageQuery): SongPage {
 }
 
 export function createNeteaseMusicSource(options: NeteaseMusicOptions = {}): NeteaseMusicSource {
-  const request = createNeteaseRequest(options.fetch ?? fetch, options.cookie)
+  const fetcher = options.fetch ?? fetch
+  const request = createNeteaseRequest(fetcher, options.cookie)
+  const nativePlayer = createNeteaseNativePlayer(fetcher)
   const profile = options.profile ?? (() => hasNeteaseSession(options.cookie?.() ?? '') ? getNeteaseProfile(request) : Promise.resolve(null))
+
+  function playbackRequests() {
+    const session = neteaseSessionCookies(options.cookie?.() ?? '')
+    if (!session.MUSIC_U)
+      return { web: request }
+    const desktop: NeteaseRequest = async (path, data) => {
+      const { payload } = await postDesktopNetease(fetcher, path, data, session)
+      if (payload.code !== 200)
+        throw new NeteaseApiError(count(payload.code) ?? 0)
+      return payload
+    }
+    return { web: request, desktop, native: nativePlayer(session) }
+  }
   async function membership() {
     const listener = await profile().catch(() => null)
     return listener?.subscription.membership ?? 'free'
@@ -130,8 +146,8 @@ export function createNeteaseMusicSource(options: NeteaseMusicOptions = {}): Net
       const { lines } = await lyricSheet(id)
       return { provider: NETEASE, songId: id, highlight: chorusFromLyrics(lines) }
     },
-    qualities: id => neteaseQualities(request, id, membership()),
-    play: (id, quality) => playNetease(request, id, quality, membership()),
+    qualities: id => neteaseQualities(playbackRequests(), id, membership()),
+    play: (id, quality) => playNetease(playbackRequests(), id, quality, membership()),
     async account() {
       const listener = await profile()
       return { provider: NETEASE, ...(listener?.subscription ?? FREE_SUBSCRIPTION) }

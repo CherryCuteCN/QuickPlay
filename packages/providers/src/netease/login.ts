@@ -1,12 +1,9 @@
-import { createCipheriv, createHash, randomBytes, randomInt } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { count, text } from './catalog'
-import { NeteaseApiError, ORIGIN, postForm, record } from './http'
+import { NeteaseApiError, ORIGIN, postDesktopNetease, record } from './http'
 
-const DESKTOP_ORIGIN = 'https://interfacepc.music.163.com'
 const DESKTOP_QR_TYPE = 3
 const VERIFICATION_REQUIRED = 8821
-const DEVICE_ID = randomBytes(26).toString('hex').toUpperCase()
 const SESSION_COOKIE_NAMES = new Set(['MUSIC_U', '__csrf', 'MUSIC_A', 'NMTID'])
 
 function updateCookies(cookies: Map<string, string>, incoming: string[]) {
@@ -29,13 +26,10 @@ export function hasNeteaseSession(cookie: string): boolean {
   return /(?:^|;\s*)MUSIC_U=[^;]+/.test(cookie)
 }
 
-function encodeDesktopRequest(path: string, data: object): URLSearchParams {
-  const uri = `/api/${path}`
-  const body = JSON.stringify(data)
-  const digest = createHash('md5').update(`nobody${uri}use${body}md5forencrypt`).digest('hex')
-  const cipher = createCipheriv('aes-128-ecb', 'e82ckenh8dichen8', null)
-  const encrypted = Buffer.concat([cipher.update(`${uri}-36cd479b6b5-${body}-36cd479b6b5-${digest}`), cipher.final()])
-  return new URLSearchParams({ params: encrypted.toString('hex').toUpperCase() })
+export function neteaseSessionCookies(cookie: string): Record<string, string> {
+  const cookies = new Map<string, string>()
+  updateCookies(cookies, cookie.split(';'))
+  return Object.fromEntries(cookies)
 }
 
 export function createNeteaseLogin(fetcher: typeof fetch = fetch) {
@@ -50,26 +44,6 @@ export function createNeteaseLogin(fetcher: typeof fetch = fetch) {
   }
 
   function request(path: string, data: object, signal: AbortSignal) {
-    const now = Date.now()
-    const header = {
-      os: 'pc',
-      osver: 'Microsoft-Windows-10-Professional-build-19045-64bit',
-      appver: '3.1.17.204416',
-      deviceId: DEVICE_ID,
-      versioncode: '140',
-      mobilename: '',
-      buildver: String(Math.floor(now / 1000)),
-      resolution: '1920x1080',
-      channel: 'netease',
-      __csrf: '',
-      ...Object.fromEntries(cookies),
-      requestId: `${now}_${String(randomInt(1000)).padStart(4, '0')}`,
-    }
-    const body = encodeDesktopRequest(path, { ...data, type: DESKTOP_QR_TYPE, e_r: false, header })
-    const headers = {
-      Cookie: cookieHeader(Object.entries(header).map(([name, value]) => [name, encodeURIComponent(value)])),
-      'User-Agent': 'NeteaseMusic 9.0.90/5038 (iPhone; iOS 16.2; zh_CN)',
-    }
     const retryFetch: typeof fetch = async (url, init) => {
       const attempt = () => fetcher(url, { ...init, signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) })
       try {
@@ -80,7 +54,7 @@ export function createNeteaseLogin(fetcher: typeof fetch = fetch) {
         return attempt()
       }
     }
-    return postForm(retryFetch, `${DESKTOP_ORIGIN}/eapi/${path}`, body, headers, signal)
+    return postDesktopNetease(retryFetch, path, { ...data, type: DESKTOP_QR_TYPE }, Object.fromEntries(cookies), signal)
   }
 
   return {

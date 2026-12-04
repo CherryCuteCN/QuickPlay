@@ -35,12 +35,14 @@
       "shortfall": {
         "account": "You asked for {requested}; your plan tops out at {delivered}",
         "library": "This song only goes up to {delivered} — there is no {requested} version",
-        "mix": "This song only has a spatial mix, so it plays at {delivered}"
+        "mix": "This song only has a spatial mix, so it plays at {delivered}",
+        "masterUnavailable": "NetEase did not serve the master for this track. Playing at {delivered}."
       },
       "locked": {
         "missing": "Not on this track",
         "unknown": "Not reported by the platform",
         "unavailable": "Unavailable",
+        "streamUnavailable": "No complete stream returned at this quality",
         "vip": "Needs VIP",
         "svip": "Needs Super VIP"
       },

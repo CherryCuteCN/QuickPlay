@@ -356,7 +356,7 @@ onScopeDispose(() => {
           v-if="panel === 'quality'"
           key="quality"
           :entries="quality.sheetTiers.value"
-          :provider="payload?.provider ?? 'qqmusic'"
+          :provider="provider"
           :following="quality.followingPlatform.value"
           :delivered-tier-id="state.quality?.deliveredTierId ?? null"
           :delivered-quality="state.quality?.delivered"

@@ -355,6 +355,26 @@ describe('createPlayer', () => {
     expect(player.getSnapshot().status).toBe('playing')
   })
 
+  it('retries the same fixed quality after the provider served a lower tier', async () => {
+    let masterAvailable = false
+    const { player, resolveCalls } = setup({
+      resolve: async (_track, quality) => quality === 'master' && masterAvailable
+        ? { url: 'https://example.test/master.flac', delivered: 'master' }
+        : { url: 'https://example.test/lossless.flac', delivered: 'lossless' },
+    })
+
+    await player.play(track('a'))
+    await player.setQuality('master')
+    expect(player.getQuality()).toMatchObject({ requested: 'master', delivered: 'lossless' })
+
+    masterAvailable = true
+    await player.setQuality('master')
+    expect(player.getQuality()).toMatchObject({ requested: 'master', delivered: 'master' })
+    const completed = resolveCalls.length
+    await player.setQuality('master')
+    expect(resolveCalls).toHaveLength(completed)
+  })
+
   it('keeps a paused track paused across a level change', async () => {
     const { player, audio } = setup({
       resolve: async () => ({ url: 'https://example.test/a.mp3' }),

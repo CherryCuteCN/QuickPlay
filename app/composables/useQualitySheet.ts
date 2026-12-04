@@ -57,6 +57,8 @@ export function useQualitySheet(session: PlayerCapsuleSession) {
   /** The note under the tier list, or null when the stream arrived as asked. */
   const shortfallText = computed(() => {
     const live = session.state.value.quality
+    if (session.provider.value === 'netease' && live?.requested === 'master' && live.delivered !== 'master')
+      return t('player.quality.shortfall.masterUnavailable', { delivered: t(`player.quality.levels.${live.delivered}`) })
     const key = shortfallNoteKey(live?.shortfall)
     if (!key || !live)
       return null

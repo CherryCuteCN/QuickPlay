@@ -49,6 +49,8 @@ export function lockedReasonKey(tier: QualityOffer, held: Membership | null | un
   // has no such master, and no plan changes that.
   if (tier.declaredBytes === 0)
     return 'player.quality.locked.missing'
+  if (tier.streamUnavailable)
+    return 'player.quality.locked.streamUnavailable'
   if (tier.available)
     return tierUnlocked(tier, held) ? 'player.quality.locked.unavailable' : planKey(tier.membership)
   // The platform never reported a size for this tier. If the account cannot buy
@@ -67,7 +69,7 @@ export function lockedReasonKey(tier: QualityOffer, held: Membership | null | un
 export function offersPlan(tier: QualityOffer): boolean {
   if (tier.membership === 'free')
     return false
-  return tier.declaredBytes !== 0
+  return tier.declaredBytes !== 0 && !tier.streamUnavailable
 }
 
 function planKey(membership: Membership): string {

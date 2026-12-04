@@ -177,6 +177,24 @@ describe('getQualities', () => {
 })
 
 describe('getPlayOptions', () => {
+  it('checks the authenticated legacy channel for a paid tier after the client signs standard', async () => {
+    const { captured, ctx } = context((body: Captured['body']) => {
+      const client = body.req_0.module === 'music.vkey.GetVkey'
+      return musicu((body.req_0.param.filename as string[]).map((filename) => {
+        const allowed = (client && filename.startsWith('M500')) || (!client && filename.startsWith('F000'))
+        return { filename, purl: filename, result: allowed ? 0 : 104003 }
+      }))
+    }, { uin: '42', musickey: 'test-session' })
+
+    const options = await getPlayOptions(ctx, 'a', 'm')
+
+    expect(captured[1]?.body.req_0.param).toMatchObject({ uin: '42', filename: ['F000m.flac', 'M800m.mp3'] })
+    expect(options.find(option => option.quality === '128')?.url).toContain('M500mm.mp3')
+    expect(options.find(option => option.quality === 'flac')?.url).toContain('F000m.flac')
+    expect(options.find(option => option.quality === '320')?.url).toBeNull()
+    expect(options.find(option => option.quality === 'master')?.url).toBeNull()
+  })
+
   it('probes the whole ladder in one request, best first', async () => {
     // Only the lossy rungs are signed here: the account has no paid plan, which
     // is exactly the case the extended tiers used to vanish in.
