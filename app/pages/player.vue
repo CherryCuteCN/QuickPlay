@@ -370,7 +370,7 @@ onScopeDispose(() => {
           v-else-if="panel === 'volume'"
           key="volume"
           :percent="volumePercent"
-          :muted="volume.value.muted"
+          :muted="volume.muted"
           :tier="volumeTier"
           @update:percent="percent => setVolume(percent / 100)"
           @toggle-mute="toggleMuted()"
