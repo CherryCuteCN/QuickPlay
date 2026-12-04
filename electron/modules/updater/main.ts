@@ -1,5 +1,7 @@
 import { handleDesktopRequest } from '../host/ipc.js'
+import { execFile } from 'node:child_process'
 import { once } from 'node:events'
+import { promisify } from 'node:util'
 import { app, autoUpdater as nativeUpdater, net, type IpcMainInvokeEvent } from 'electron'
 import { desktopUpdater, isNewerRelease, latestStableRelease, useReleaseFeed, type UpdateState } from '@quickplay/updater'
 import { rendererUrl } from '../host/url.js'
@@ -7,6 +9,18 @@ import { logger } from '../log/index.js'
 import { heldWindow } from '../windows/registry.js'
 import { UPDATE_CHECK, UPDATE_INSTALL, UPDATE_MIRROR, UPDATE_READ, UPDATE_STATE } from './contract.js'
 import { configuredMirror, readMirrorPreference, saveMirrorPreference } from './store.js'
+
+const runFile = promisify(execFile)
+
+async function isAdHocSigned(): Promise<boolean> {
+  const { stderr } = await runFile('/usr/bin/codesign', ['--display', '--verbose=4', app.getPath('exe')], { timeout: 5_000 })
+  return /^Signature=adhoc$/m.test(stderr)
+}
+
+function isMacSignatureError(error: unknown): boolean {
+  return process.platform === 'darwin' && error instanceof Error
+    && /^Code signature at URL .+ did not pass validation:/.test(error.message)
+}
 
 export function installUpdaterModule(): void {
   const log = logger('updater')
@@ -58,6 +72,10 @@ export function installUpdaterModule(): void {
         publish({ phase: 'manual' })
         return
       }
+      if (process.platform === 'darwin' && await isAdHocSigned()) {
+        publish({ phase: 'manualSignature' })
+        return
+      }
 
       useReleaseFeed(updater, release, () => usingMirror)
       const result = await updater.checkForUpdates()
@@ -79,7 +97,7 @@ export function installUpdaterModule(): void {
           await updater.downloadUpdate()
         }
         catch (error) {
-          if (!usingMirror)
+          if (!usingMirror || isMacSignatureError(error))
             throw error
           log.warn('Update mirror failed, retrying from GitHub', { error })
           usingMirror = undefined
@@ -101,7 +119,9 @@ export function installUpdaterModule(): void {
     }
     catch (error) {
       log.warn('Could not complete the update', { error })
-      if (state.phase === 'downloading')
+      if (state.phase === 'downloading' && isMacSignatureError(error))
+        publish({ phase: 'manualSignature', progress: null })
+      else if (state.phase === 'downloading')
         publish({ phase: 'downloadFailed', progress: null })
       else
         publish({ phase: state.latestVersion ? 'manual' : 'checkFailed' })

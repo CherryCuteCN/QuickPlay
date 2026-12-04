@@ -21,6 +21,7 @@
           "current": "QuickPlay is up to date.",
           "noRelease": "No stable release has been published yet.",
           "manual": "Open the GitHub release page to update QuickPlay manually.",
+          "manualSignature": "macOS requires compatible code signatures for automatic updates. Download the DMG from the GitHub release page and install it manually.",
           "downloading": "Downloading the update…",
           "ready": "The update has been downloaded. Restart QuickPlay to install it.",
           "installing": "Installing the update…",

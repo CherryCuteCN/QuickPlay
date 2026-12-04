@@ -21,6 +21,7 @@
           "current": "QuickPlay 已是最新版本。",
           "noRelease": "尚未发布正式版本。",
           "manual": "请打开 GitHub 发行版页面手动更新 QuickPlay。",
+          "manualSignature": "应用签名不满足 macOS 自动更新要求。请从 GitHub 发行版页面下载 DMG 手动安装。",
           "downloading": "正在下载更新…",
           "ready": "更新已下载。请重启 QuickPlay 以安装更新。",
           "installing": "正在安装更新…",

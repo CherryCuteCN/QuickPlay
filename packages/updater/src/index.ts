@@ -7,6 +7,7 @@ export type UpdatePhase =
   | 'current'
   | 'noRelease'
   | 'manual'
+  | 'manualSignature'
   | 'downloading'
   | 'ready'
   | 'installing'
