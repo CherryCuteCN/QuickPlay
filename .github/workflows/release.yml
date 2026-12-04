@@ -32,7 +32,7 @@ jobs:
         with:
           node-version: 24
       - run: corepack enable pnpm
-      - name: Match tag to package.json
+      - name: Read version from stable tag
         id: validate
         env:
           TAG: ${{ github.ref_name }}
@@ -50,6 +50,7 @@ jobs:
     timeout-minutes: 60
     env:
       RELEASE_WITHOUT_SIGNING_CERTS: ${{ vars.RELEASE_WITHOUT_SIGNING_CERTS }}
+      VERSION: ${{ needs.version.outputs.version }}
     strategy:
       fail-fast: false
       matrix:
@@ -80,6 +81,16 @@ jobs:
       - run: pnpm install --frozen-lockfile
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Set package version from tag
+        shell: bash
+        run: |
+          pnpm exec node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs'
+
+          const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
+          manifest.version = process.env.VERSION
+          writeFileSync('package.json', JSON.stringify(manifest, null, 2) + '\n')
+          NODE
       - name: Build macOS packages
         if: runner.os == 'macOS'
         shell: bash
@@ -105,7 +116,6 @@ jobs:
       - name: Collect expected release assets
         shell: bash
         env:
-          VERSION: ${{ needs.version.outputs.version }}
           EXPECTED_ASSETS: ${{ matrix.assets }}
         run: pnpm exec bash .github/scripts/collect-release-assets.sh
       - uses: actions/upload-artifact@v4

@@ -1,13 +1,13 @@
 # Publishing a stable QuickPlay desktop release
 
-Set the version in the root `package.json` to the release version and merge that change. Tag the release commit and push the tag to GitHub. For example, from the commit with version `0.1.0`:
+Tag the release commit with the desired version and push the tag to GitHub:
 
 ```sh
 git tag v0.1.0
 git push origin v0.1.0
 ```
 
-The **Release desktop installers** workflow checks that the stable tag matches `package.json`, runs lint and tests, and packages the four platforms below. It uploads the installers, update manifests, and blockmaps to a single draft, then publishes it as the latest stable GitHub Release once every upload succeeds. Rerun failed jobs to resume after configuring a missing signing secret or after a transient failure.
+The **Release desktop installers** workflow validates the stable tag and runs lint and tests. Before packaging each platform, it writes the tag's version to `package.json` in the build checkout. It uploads the installers, update manifests, and blockmaps to a single draft, then publishes it as the latest stable GitHub Release once every upload succeeds. Rerun failed jobs to resume after configuring a missing signing secret or after a transient failure.
 
 The CI and release scripts are maintained in [`.github/scripts/`](../.github/scripts/).
 
@@ -44,7 +44,7 @@ Run each packaging command on its target operating system. For signed macOS buil
 | Linux x64 | `pnpm electron:pack --linux AppImage --x64 --publish never` | `QuickPlay-<version>-linux-x86_64.AppImage`, `latest-linux.yml` |
 | Linux ARM64 | `pnpm electron:pack --linux AppImage --arm64 --publish never` | `QuickPlay-<version>-linux-arm64.AppImage`, `latest-linux-arm64.yml` |
 
-The app uses the update manifest associated with the stable release tag. The manifest version must match the version in the root `package.json`. On Linux, both the AppImage and its containing directory must be writable for in-app updates.
+The app uses the update manifest associated with the stable release tag. The manifest and installers use the version derived from that tag. On Linux, both the AppImage and its containing directory must be writable for in-app updates.
 
 ## Mainland China mirror
 
