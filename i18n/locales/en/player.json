@@ -35,8 +35,7 @@
       "shortfall": {
         "account": "Your membership does not include {requested} for this song. Playing at {delivered}.",
         "library": "{requested} is unavailable for this song. Playing at {delivered}.",
-        "mix": "This song is available only as a spatial audio mix. Playing at {delivered}.",
-        "masterUnavailable": "NetEase Cloud Music did not provide the master recording for this song. Playing at {delivered}."
+        "mix": "This song is available only as a spatial audio mix. Playing at {delivered}."
       },
       "locked": {
         "missing": "Unavailable for this song",
@@ -45,11 +44,6 @@
         "streamUnavailable": "A complete audio stream is unavailable at this quality",
         "vip": "Requires VIP",
         "svip": "Requires Super VIP"
-      },
-      "plans": {
-        "free": "Free",
-        "vip": "VIP",
-        "svip": "Super VIP"
       },
       "levels": {
         "low": "Low",

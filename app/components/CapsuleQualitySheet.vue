@@ -11,7 +11,8 @@
  * downgrade the listener cannot act on.
  */
 
-import type { QualityOffer, QualityRequest } from '@quickplay/providers'
+import { isProviderId } from '@quickplay/providers/registry'
+import type { Membership, QualityOffer, QualityRequest } from '@quickplay/providers'
 import { findQualityTier, lockedReasonKey, offersPlan, tierDetail } from '~/utils/quality'
 
 const props = defineProps<{
@@ -35,6 +36,9 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const planName = (membership: Membership) => t(isProviderId(props.provider)
+  ? `musicProviders.${props.provider}.plans.${membership}`
+  : `settings.quality.platformPlans.${membership}`)
 
 const currentTier = computed(() => findQualityTier(props.entries, props.deliveredQuality, props.deliveredTierId))
 
@@ -62,8 +66,8 @@ const items = computed(() => [
   ...props.entries.map((entry) => {
     const lock = lockedReasonKey(entry, props.held)
     const planLock = lock === 'player.quality.locked.vip' || lock === 'player.quality.locked.svip'
-    const lockLabel = planLock && props.provider === 'netease'
-      ? t('settings.quality.requiresPlan', { plan: t(`settings.quality.neteasePlans.${entry.membership}`) })
+    const lockLabel = planLock
+      ? t('settings.quality.requiresPlan', { plan: planName(entry.membership) })
       : lock && t(lock)
     return {
       value: `tier:${entry.id}`,
@@ -130,7 +134,7 @@ const items = computed(() => [
             class="qp-capsule-tier-plan-icon"
             aria-hidden="true"
           />
-          {{ t(provider === 'netease' ? `settings.quality.neteasePlans.${item.entry.membership}` : `player.quality.plans.${item.entry.membership}`) }}
+          {{ planName(item.entry.membership) }}
         </span>
       </template>
     </UListbox>

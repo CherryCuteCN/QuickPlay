@@ -2,6 +2,7 @@
 // process. No DOM, Node, or Electron imports: both typechecks have to accept it.
 
 import type { AlbumRef, ArtistRef } from '@quickplay/providers'
+import { defaultProviderId, isProviderId, providerIds, type ProviderId } from '@quickplay/providers/registry'
 import { DEFAULT_MEMBERSHIP, isMembership, type Membership } from './membership'
 
 /**
@@ -29,22 +30,9 @@ export function isLibrarySide(value: unknown): value is LibrarySide {
   return value === 'left' || value === 'right'
 }
 
-/**
- * Platforms the sheet can read a library from, in the order the switch lists
- * them.
- *
- * Mirrors `providerIds` in `@quickplay/providers` and the host resolver's own
- * list. It is repeated here because this file is bundled into the sandboxed
- * preload, which cannot resolve workspace packages at runtime — the settings
- * store and the IPC validators both read this copy.
- */
-export const libraryProviderIds = ['qqmusic', 'netease'] as const
-
-export type LibraryProviderId = (typeof libraryProviderIds)[number]
-
-export function isLibraryProviderId(value: unknown): value is LibraryProviderId {
-  return typeof value === 'string' && (libraryProviderIds as readonly string[]).includes(value)
-}
+export const libraryProviderIds = providerIds
+export type LibraryProviderId = ProviderId
+export const isLibraryProviderId = isProviderId
 
 /**
  * One song row.
@@ -181,7 +169,7 @@ export interface LibrarySettings {
  */
 export const DEFAULT_LIBRARY_SETTINGS: LibrarySettings = {
   side: 'right',
-  provider: 'qqmusic',
+  provider: defaultProviderId,
   view: DEFAULT_LIBRARY_VIEW,
 }
 

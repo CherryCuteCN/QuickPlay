@@ -1,6 +1,7 @@
 import { isPluginId } from '@quickplay/plugins'
 import { searchPlugin } from '@quickplay/plugins/host'
-import { createMusicApi, providerIds, QQMusicClient, type SearchHit as MusicHit } from '@quickplay/providers'
+import type { SearchHit as MusicHit } from '@quickplay/providers'
+import { defaultProviderId, getProvider, isProviderId } from '@quickplay/providers/registry'
 import {
   isSearchKind,
   type CatalogRequest,
@@ -11,7 +12,7 @@ import {
 } from '../../../shared/search.js'
 import { SEARCH_CATALOG, SEARCH_COMPOSING, SEARCH_DISMISS, SEARCH_QUERY, SEARCH_RESIZE } from './contract.js'
 import { handleDesktopRequest, onDesktopMessage } from '../host/ipc.js'
-import { neteaseSource } from '../providers/netease/session.js'
+import { providerCatalog } from '../providers/index.js'
 import { logger } from '../log/index.js'
 import { pluginStore } from '../plugins/main.js'
 import { concealSearchWindow, isSearchContents, resizeSearchWindow, setSearchImeComposing } from '../windows/search.js'
@@ -26,12 +27,6 @@ const KEYWORD_LIMIT = 80
 let installed = false
 function blank(kind: SearchKind = 'song'): SearchPage {
   return { kind, page: 1, total: 0, hasMore: false, items: [] }
-}
-
-function albumCover(mid: string | undefined): string | null {
-  if (!mid || !/^[0-9A-Za-z]+$/.test(mid))
-    return null
-  return `https://y.gtimg.cn/music/photo_new/T002R300x300M000${mid}.jpg`
 }
 
 function coverUrl(value: string | null | undefined): string | null {
@@ -79,7 +74,7 @@ function parseRequest(raw: unknown): SearchRequest | null {
   if (typeof body.page !== 'number' || !Number.isInteger(body.page) || body.page < 1 || body.page > MAX_PAGE)
     return null
   const { provider } = body
-  if (provider !== undefined && provider !== 'qqmusic' && provider !== 'netease' && !isPluginId(provider))
+  if (provider !== undefined && !isProviderId(provider) && !isPluginId(provider))
     return null
   return { keyword, kind: body.kind, page: body.page, provider }
 }
@@ -129,7 +124,7 @@ function mapHit(item: MusicHit): SearchHit | null {
         albumCount: null,
         playCount: null,
         membership: song.membership,
-        cover: song.album?.cover ?? (provider === 'qqmusic' ? albumCover(song.album?.id) : null),
+        cover: song.album?.cover ?? getProvider(provider)?.albumArtwork?.(song.album?.id) ?? null,
         provider,
       }
     }
@@ -179,13 +174,13 @@ export function registerSearchIpc(): void {
   if (installed)
     return
   installed = true
-  const catalog = createMusicApi({ qqmusic: new QQMusicClient(), netease: neteaseSource })
+  const catalog = providerCatalog('search')
 
   handleDesktopRequest(SEARCH_CATALOG, async (event, rawProvider: unknown, raw: unknown) => {
     const fromLibrary = heldWindow('library')?.webContents === event.sender
     if (!fromLibrary && !isSearchContents(event.sender))
       throw new Error('Catalog lookup is unavailable')
-    const provider = providerIds.find(id => id === rawProvider)
+    const provider = isProviderId(rawProvider) ? rawProvider : null
     const request = parseCatalogRequest(raw)
     if (!provider || !request || (request.action === 'song' && !fromLibrary))
       throw new Error('Invalid catalog lookup')
@@ -235,7 +230,7 @@ export function registerSearchIpc(): void {
       }
     }
     try {
-      const provider = request.provider ?? 'qqmusic'
+      const provider = request.provider ?? defaultProviderId
       const result = await catalog.call(provider, {
         action: 'search', keyword: request.keyword, type: request.kind, page: request.page, limit: PAGE_SIZE,
       })

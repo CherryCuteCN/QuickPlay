@@ -12,7 +12,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { QQMusicClient } from '../../../packages/providers/src/qqmusic/client'
+import { QQMusicClient } from '../../../sources/qqmusic/client'
 
 const CREDENTIAL = { uin: '123456', musickey: 'key' }
 

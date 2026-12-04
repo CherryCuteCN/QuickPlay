@@ -1,11 +1,15 @@
 <script setup lang="ts">
+import type { Membership } from '@quickplay/providers'
+import { getProvider, type ProviderId, type ProviderTranslation } from '@quickplay/providers/registry'
 import { subscriptionLines, type SubscriptionSummary } from '~/utils/subscription'
 
-const props = defineProps<{ provider: 'qqmusic' | 'netease', inline?: boolean }>()
+const props = defineProps<{ provider: ProviderId, inline?: boolean }>()
 
-const { t, locale } = useI18n()
+const { t, te, locale } = useI18n()
 const titleId = useId()
-const providerKey = (key: string) => `settings.providers.${props.provider}.${key}`
+const metadata = computed(() => getProvider(props.provider))
+const providerKey = (key: keyof ProviderTranslation['account']) => `musicProviders.${props.provider}.account.${key}`
+const planName = (membership: Membership) => t(`musicProviders.${props.provider}.plans.${membership}`)
 const accountApi = () => window.quickplay?.providers[props.provider]
 const notice = useNoticeToast()
 
@@ -37,7 +41,7 @@ const signedIn = computed(() => status.value.signedIn)
 const accountName = computed(() => {
   if (signedIn.value && status.value.nickname)
     return status.value.nickname
-  return t(`search.providers.${props.provider}`)
+  return t(`musicProviders.${props.provider}.name`)
 })
 const accountMeta = computed(() => {
   if (!signedIn.value)
@@ -45,31 +49,33 @@ const accountMeta = computed(() => {
   // The plan is part of the account line, not a separate row: it is the reason
   // some quality tiers stay locked, and it belongs where the account is named.
   if (status.value.membership !== 'free')
-    return `${status.value.nickname ?? t('settings.providers.qqmusic.signedIn')} · ${t(`settings.quality.${props.provider === 'qqmusic' ? 'plans' : 'neteasePlans'}.${status.value.membership}`)}`
+    return `${status.value.nickname ?? t('settings.providers.account.signedIn')} · ${planName(status.value.membership)}`
   if (status.value.nickname)
-    return `${status.value.nickname} · ${t('settings.quality.plans.free')}`
-  return t('settings.providers.qqmusic.signedIn')
+    return `${status.value.nickname} · ${planName('free')}`
+  return t('settings.providers.account.signedIn')
 })
 const canRefresh = computed(() => ['expired', 'refused', 'error', 'verification'].includes(phase.value))
 const showQr = computed(() => phase.value !== 'verification')
 const phaseText = computed(() => {
   switch (phase.value) {
     case 'loading':
-      return t('settings.providers.qqmusic.loading')
+      return t('settings.providers.account.loading')
     case 'scanned':
       return t(providerKey('scanned'))
     case 'expired':
-      return t('settings.providers.qqmusic.expired')
+      return t('settings.providers.account.expired')
     case 'refused':
-      return t('settings.providers.qqmusic.refused')
+      return t('settings.providers.account.refused')
     case 'error':
-      return t('settings.providers.qqmusic.error')
+      return t('settings.providers.account.error')
     case 'unavailable':
-      return t('settings.providers.qqmusic.unavailable')
-    case 'verification':
-      return t('settings.providers.netease.verificationRequired')
+      return t('settings.providers.account.unavailable')
+    case 'verification': {
+      const key = providerKey('verificationRequired')
+      return t(te(key) ? key : 'settings.providers.account.error')
+    }
     default:
-      return t('settings.providers.qqmusic.waiting')
+      return t('settings.providers.account.waiting')
   }
 })
 
@@ -89,7 +95,7 @@ const expiryLine = computed(() => {
   if (!expiry)
     return ''
   const date = new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }).format(expiry.at)
-  return t(expiry.expired ? 'settings.providers.qqmusic.expiredOn' : 'settings.providers.qqmusic.expiresOn', { date })
+  return t(expiry.expired ? 'settings.providers.account.expiredOn' : 'settings.providers.account.expiresOn', { date })
 })
 
 const renewal = computed(() => subscriptionLines(status.value).renewal)
@@ -107,17 +113,17 @@ const renewalText = computed(() => {
   if (!value)
     return ''
   if (!value.enabled)
-    return t('settings.providers.qqmusic.renewOff')
+    return t('settings.providers.account.renewOff')
   switch (value.period) {
     case 'month':
-      return t('settings.providers.qqmusic.renewOn')
+      return t('settings.providers.account.renewOn')
     case 'quarter':
-      return t('settings.providers.qqmusic.renewOnQuarter')
+      return t('settings.providers.account.renewOnQuarter')
     case 'year':
-      return t('settings.providers.qqmusic.renewOnYear')
+      return t('settings.providers.account.renewOnYear')
     default:
       // No period reported: say it renews, without inventing a billing cycle.
-      return t('settings.providers.qqmusic.renewUnknownPeriod')
+      return t('settings.providers.account.renewUnknownPeriod')
   }
 })
 
@@ -153,7 +159,7 @@ async function follow(current: number) {
       // NetEase saves the confirmed profile with the session. QQ refreshes
       // the membership details separately after the QR flow completes.
       const signedIn = { signedIn: true, nickname: result.nickname, membership: 'free' as const, expiresAt: null, autoRenew: null, renewPeriod: null }
-      const readStatus = props.provider === 'netease' ? api.cachedStatus : api.refreshStatus
+      const readStatus = metadata.value?.signInStatus === 'cached' ? api.cachedStatus : api.refreshStatus
       status.value = await readStatus().catch(() => null) ?? signedIn
       notice.success(t('settings.notice.signedIn'), { description: result.nickname ?? undefined })
       return
@@ -383,7 +389,7 @@ onBeforeUnmount(() => {
           :data-plan="status.membership"
         >
           <UIcon name="i-lucide-crown" class="size-3" aria-hidden="true" />
-          {{ t(`settings.quality.${provider === 'qqmusic' ? 'plans' : 'neteasePlans'}.${status.membership}`) }}
+          {{ planName(status.membership) }}
         </span>
       </span>
       <span class="qp-provider-meta">
@@ -415,8 +421,8 @@ onBeforeUnmount(() => {
         class="qp-qq-refresh-status"
         :class="{ 'is-busy': refreshing }"
         :disabled="!ready || refreshing"
-        :title="t('settings.providers.qqmusic.refreshStatus')"
-        :aria-label="t('settings.providers.qqmusic.refreshStatus')"
+        :title="t('settings.providers.account.refreshStatus')"
+        :aria-label="t('settings.providers.account.refreshStatus')"
         :aria-busy="refreshing"
         @click="refreshNow"
       >
@@ -434,7 +440,7 @@ onBeforeUnmount(() => {
         :disabled="!ready"
         @click="confirmRevoke = true"
       >
-        {{ t('settings.providers.qqmusic.revoke') }}
+        {{ t('settings.providers.account.revoke') }}
       </button>
       <button
         v-else
@@ -443,7 +449,7 @@ onBeforeUnmount(() => {
         :disabled="!ready || revoking"
         @click="revoke"
       >
-        {{ t('settings.providers.qqmusic.revokeConfirm') }}
+        {{ t('settings.providers.account.revokeConfirm') }}
       </button>
     </span>
     <button
@@ -456,7 +462,7 @@ onBeforeUnmount(() => {
       <span class="qp-qq-glyph">
         <ProviderIcon :provider="provider" />
       </span>
-      {{ t('settings.providers.qqmusic.login') }}
+      {{ t('settings.providers.account.login') }}
     </button>
   </div>
 
@@ -483,7 +489,7 @@ onBeforeUnmount(() => {
             {{ t(providerKey('dialogTitle')) }}
           </h2>
           <button type="button" class="qp-qq-close" @click="closeDialog">
-            {{ t('settings.providers.qqmusic.close') }}
+            {{ t('settings.providers.account.close') }}
           </button>
         </header>
         <p v-if="showQr" class="qp-qq-hint">
@@ -503,7 +509,7 @@ onBeforeUnmount(() => {
           {{ phaseText }}
         </p>
         <button v-if="canRefresh" type="button" class="qp-qq-refresh" @click="begin">
-          {{ t('settings.providers.qqmusic.refresh') }}
+          {{ t('settings.providers.account.refresh') }}
         </button>
       </div>
     </div>

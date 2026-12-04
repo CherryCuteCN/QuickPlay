@@ -41,10 +41,6 @@
       "songs": "{count} songs",
       "albums": "{count} albums",
       "plays": "{count} plays"
-    },
-    "providers": {
-      "netease": "NetEase Cloud Music",
-      "qqmusic": "QQ Music"
     }
   }
 }

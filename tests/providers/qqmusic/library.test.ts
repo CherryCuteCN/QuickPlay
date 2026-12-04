@@ -15,8 +15,8 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { createQQMusicSource } from '../../../packages/providers/src/qqmusic/source'
-import type { QQMusicClient } from '../../../packages/providers/src/qqmusic/client'
+import { createQQMusicSource } from '../../../sources/qqmusic/source'
+import type { QQMusicClient } from '../../../sources/qqmusic/client'
 
 /** One `v_playlist` row, trimmed to the fields under test but spelled as upstream spells them. */
 function playlistRow(overrides: Record<string, unknown>) {

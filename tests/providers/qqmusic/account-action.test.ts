@@ -9,8 +9,8 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { createQQMusicSource } from '../../../packages/providers/src/qqmusic/source'
-import type { QQMusicClient } from '../../../packages/providers/src/qqmusic/client'
+import { createQQMusicSource } from '../../../sources/qqmusic/source'
+import type { QQMusicClient } from '../../../sources/qqmusic/client'
 import type { AccountSubscription } from '../../../packages/providers/src/music/account'
 
 function client(getAccount: () => Promise<AccountSubscription>): QQMusicClient {

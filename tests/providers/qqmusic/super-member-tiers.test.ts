@@ -12,10 +12,10 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { declaredSize, QUALITY_TIERS } from '../../../packages/providers/src/qqmusic/types/play'
-import { qualityOffers } from '../../../packages/providers/src/qqmusic/api/play'
-import type { QQMusicPlayOption } from '../../../packages/providers/src/qqmusic/types/play'
-import { normalizeSong } from '../../../packages/providers/src/qqmusic/api/normalize'
+import { declaredSize, QUALITY_TIERS } from '../../../sources/qqmusic/types/play'
+import { qualityOffers } from '../../../sources/qqmusic/api/play'
+import type { QQMusicPlayOption } from '../../../sources/qqmusic/types/play'
+import { normalizeSong } from '../../../sources/qqmusic/api/normalize'
 import { audioQualities, audioQualityInfo } from '../../../packages/providers/src/music/quality'
 
 describe('declaredSize', () => {

@@ -16,10 +16,6 @@
     },
     "sourceJournal": "Played on this device",
     "sourcePlatform": "From the selected music service",
-    "providers": {
-      "netease": "NetEase Cloud Music",
-      "qqmusic": "QQ Music"
-    },
     "switchPlatform": "Current service: {provider}. Select to switch.",
     "platformGroup": "Select a music service",
     "systemLiked": "Liked songs on this service",
@@ -33,10 +29,6 @@
     "signIn": "Sign in to view your music library",
     "signInHint": "Sign in under Settings → Music services to view your liked songs and playlists.",
     "moveLeft": "Move to the left edge",
-    "moveRight": "Move to the right edge",
-    "memberships": {
-      "vip": "VIP",
-      "svip": "Super VIP"
-    }
+    "moveRight": "Move to the right edge"
   }
 }

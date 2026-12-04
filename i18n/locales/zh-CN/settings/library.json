@@ -13,10 +13,6 @@
       },
       "sideNote": "面板已打开时，位置变更立即生效。",
       "platformGroup": "音乐平台",
-      "platformHints": {
-        "netease": "登录后可查看网易云音乐中的「我喜欢」和「我的歌单」。",
-        "qqmusic": "登录后可查看 QQ 音乐中的「我喜欢」和「我的歌单」。"
-      },
       "platformNote": "切换平台后，已打开的音乐库面板会立即重新加载。播放记录保存在本机。",
       "shelves": "音乐库分类",
       "shelfHints": {

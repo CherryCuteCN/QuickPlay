@@ -12,7 +12,7 @@ import {
   membershipFromPay,
   membershipFromPlayValue,
   membershipFromVipInfo,
-} from '../../../packages/providers/src/qqmusic/membership'
+} from '../../../sources/qqmusic/membership'
 
 describe('membershipFromPlayValue', () => {
   it('treats zero and negatives as free', () => {

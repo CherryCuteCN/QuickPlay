@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createMusicApi } from '../../../packages/providers/src'
-import { createNeteaseMusicSource } from '../../../packages/providers/src/netease/source'
+import { createNeteaseMusicSource } from '../../../sources/netease/source'
 
 const song = {
   id: 123,

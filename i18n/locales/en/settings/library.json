@@ -13,10 +13,6 @@
       },
       "sideNote": "Changes apply immediately when the panel is open.",
       "platformGroup": "Music service",
-      "platformHints": {
-        "netease": "Sign in to view “Liked” and “My playlists” from NetEase Cloud Music.",
-        "qqmusic": "Sign in to view “Liked” and “My playlists” from QQ Music."
-      },
       "platformNote": "Switching services reloads the open library panel. Playback history is stored on this device.",
       "shelves": "Library categories",
       "shelfHints": {

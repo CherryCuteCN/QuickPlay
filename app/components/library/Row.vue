@@ -8,6 +8,7 @@
  * artist and album buttons so each action has its own hit target.
  */
 
+import { isProviderId } from '@quickplay/providers/registry'
 import type { LibraryPlaylistRow, LibrarySong } from '#shared/library'
 
 const props = defineProps<{
@@ -132,7 +133,7 @@ function formatDuration(seconds: number | null): string {
           v-if="membership !== 'free'"
           class="qp-lib-member"
           :data-plan="membership"
-        >{{ t(song?.provider === 'netease' ? `settings.quality.neteasePlans.${membership}` : `library.memberships.${membership}`) }}</span>
+        >{{ t(isProviderId(song?.provider) ? `musicProviders.${song.provider}.plans.${membership}` : `settings.quality.platformPlans.${membership}`) }}</span>
       </span>
       <span v-if="song && (artists.length || song.album)" class="qp-lib-meta">
         <template v-for="(artist, offset) in artists" :key="offset">

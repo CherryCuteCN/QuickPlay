@@ -2,25 +2,14 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import {
-  cancelNeteaseLogin, neteaseCachedStatus, neteaseStatus, pollNeteaseLogin,
-  revokeNeteaseLogin, startNeteaseLogin,
-} from '../../electron/modules/providers/netease/session'
+import { toDataURL } from 'qrcode'
+import { createNeteaseSession } from '../../sources/netease/desktop/session'
 
 const mocks = vi.hoisted(() => ({ profile: vi.fn(), qrPoll: vi.fn() }))
 let directory: string
 
-vi.mock('electron', () => ({
-  app: { getPath: () => directory },
-  safeStorage: {
-    isEncryptionAvailable: () => true,
-    getSelectedStorageBackend: () => 'keychain',
-    encryptString: () => Buffer.from('encrypted-session'),
-  },
-}))
-
-vi.mock('@quickplay/providers/netease', async (original) => ({
-  ...await original<typeof import('@quickplay/providers/netease')>(),
+vi.mock('../../sources/netease/source', async (original) => ({
+  ...await original<typeof import('../../sources/netease/source')>(),
   createNeteaseLogin: () => ({
     cancel: () => {},
     start: async () => 'https://music.163.com/login?codekey=test',
@@ -28,6 +17,21 @@ vi.mock('@quickplay/providers/netease', async (original) => ({
   }),
   getNeteaseProfile: mocks.profile,
 }))
+
+const {
+  cancelNeteaseLogin, neteaseCachedStatus, neteaseStatus, pollNeteaseLogin,
+  revokeNeteaseLogin, startNeteaseLogin,
+} = createNeteaseSession({
+  userDataPath: () => directory,
+  encryptionAvailable: () => true,
+  durableEncryptionAvailable: () => true,
+  encrypt: () => Buffer.from('encrypted-session'),
+  decrypt: () => 'MUSIC_U=test-session',
+  async qrImage(value) {
+    const qr = await toDataURL(value, { width: 240, margin: 2 })
+    return { imageBase64: qr.slice(qr.indexOf(',') + 1), mimeType: 'image/png' }
+  },
+})
 
 const listener = {
   id: '42',

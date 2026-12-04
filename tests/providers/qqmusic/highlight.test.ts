@@ -9,9 +9,9 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { hookOf } from '../../../packages/providers/src/qqmusic/api/highlight'
-import { normalizeSong } from '../../../packages/providers/src/qqmusic/api/normalize'
-import type { QQMusicLyric } from '../../../packages/providers/src/qqmusic/types'
+import { hookOf } from '../../../sources/qqmusic/api/highlight'
+import { normalizeSong } from '../../../sources/qqmusic/api/normalize'
+import type { QQMusicLyric } from '../../../sources/qqmusic/types'
 
 /** A song payload shaped like the real one, carrying only what the tests read. */
 function song(file: Record<string, unknown> = {}) {

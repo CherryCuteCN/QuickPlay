@@ -16,8 +16,8 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { getAccountSubscription } from '../../../packages/providers/src/qqmusic/api/user'
-import type { QQRequestContext } from '../../../packages/providers/src/qqmusic/http'
+import { getAccountSubscription } from '../../../sources/qqmusic/api/user'
+import type { QQRequestContext } from '../../../sources/qqmusic/http'
 
 interface Captured {
   body: {

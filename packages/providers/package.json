@@ -5,7 +5,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./netease": "./src/netease/source.ts",
+    "./netease": "./src/netease.ts",
+    "./registry": "./src/registry.ts",
+    "./desktop": "./src/desktop/index.ts",
+    "./icons": "./src/icons.ts",
+    "./theme.css": "./src/theme.css",
     "./quality": "./src/music/quality.ts"
   },
   "types": "./src/index.ts"

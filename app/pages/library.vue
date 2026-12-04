@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getProvider } from '@quickplay/providers/registry'
 /**
  * The library sheet.
  *
@@ -335,6 +336,7 @@ onScopeDispose(() => {
     class="qp-lib-sheet"
     :data-side="side"
     :data-provider="provider"
+    :data-provider-theme="getProvider(provider)?.theme"
   >
     <header class="qp-lib-head">
       <div class="qp-lib-head-copy">

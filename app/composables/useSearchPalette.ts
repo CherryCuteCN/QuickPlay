@@ -13,6 +13,7 @@
  *   new keyword means the old rows are simply not the answer any more.
  */
 
+import { defaultProviderId, getProvider, isProviderId } from '@quickplay/providers/registry'
 import type { SearchHit, SearchKind, SearchProvider } from '#shared/search'
 import { searchKindTabs } from '~/utils/search-icons'
 
@@ -36,7 +37,7 @@ const PAGE_STEP = 7
 export function useSearchPalette(options: SearchPaletteOptions) {
   const query = ref('')
   const kind = ref<SearchKind>('song')
-  const provider = ref<SearchProvider>('qqmusic')
+  const provider = ref<SearchProvider>(defaultProviderId)
   const hits = ref<SearchHit[]>([])
   const status = ref<SearchStatus>('idle')
   const active = ref(0)
@@ -206,7 +207,7 @@ export function useSearchPalette(options: SearchPaletteOptions) {
   }
 
   function selectKind(next: SearchKind): void {
-    if (provider.value === 'qqmusic' || provider.value === 'netease')
+    if (isProviderId(provider.value))
       kind.value = next
   }
 
@@ -236,7 +237,7 @@ export function useSearchPalette(options: SearchPaletteOptions) {
     const hit = hits.value[index]
     if (!hit)
       return
-    if (hit.kind === 'artist' || (hit.kind === 'playlist' && hit.provider === 'netease')) {
+    if (hit.kind === 'artist' || (hit.kind === 'playlist' && getProvider(hit.provider)?.searchPlaylistDetails)) {
       options.openCatalog(hit)
       return
     }

@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { providerIds } from '@quickplay/providers/registry'
 defineProps<{ inline?: boolean }>()
 </script>
 
 <template>
   <SettingsSection>
-    <ProviderAccount provider="qqmusic" :inline="inline" />
-    <ProviderAccount provider="netease" :inline="inline" />
+    <ProviderAccount v-for="provider in providerIds" :key="provider" :provider="provider" :inline="inline" />
   </SettingsSection>
 </template>

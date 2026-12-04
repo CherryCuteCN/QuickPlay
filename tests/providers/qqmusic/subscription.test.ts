@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest'
 import {
   parseVipDate,
   subscriptionFromVipInfo,
-} from '../../../packages/providers/src/qqmusic/membership'
+} from '../../../sources/qqmusic/membership'
 
 /** 2030-01-01 23:59:59.999 in Beijing time. */
 const END_OF_2030_01_01 = Date.parse('2030-01-01T23:59:59.999+08:00')

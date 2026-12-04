@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import type { QQRequestContext } from '../../../packages/providers/src/qqmusic/http'
-import { getAccountSubscription } from '../../../packages/providers/src/qqmusic/api/user'
-import { subscriptionFromVipInfo } from '../../../packages/providers/src/qqmusic/membership'
+import type { QQRequestContext } from '../../../sources/qqmusic/http'
+import { getAccountSubscription } from '../../../sources/qqmusic/api/user'
+import { subscriptionFromVipInfo } from '../../../sources/qqmusic/membership'
 
 /**
  * Runs the account lookup against the payloads dumped from a real signed-in

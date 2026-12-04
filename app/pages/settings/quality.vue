@@ -3,18 +3,17 @@ import {
   audioQualities,
   DEFAULT_QUALITY_REQUEST,
   meetsMembership,
-  providerQualityTiers,
-  providers,
   type Membership,
   type QualityRequest,
   type QualityTier,
 } from '@quickplay/providers'
+import { getProvider, providers, type ProviderId } from '@quickplay/providers/registry'
 import { membershipWeight } from '~/utils/membership'
 import { qualityPreference } from '~/utils/quality-preference'
 
 definePageMeta({ layout: 'settings' })
 
-const { t, te } = useI18n()
+const { t } = useI18n()
 const preference = qualityPreference()
 const requests: QualityRequest[] = ['auto', ...[...audioQualities].reverse()]
 const requestItems = computed(() => requests.map(value => ({
@@ -31,13 +30,14 @@ const selectedQuality = computed({
   },
 })
 
-const platforms = providers.filter(({ id }) => providerQualityTiers[id]?.length)
+const platforms = providers.filter(provider => provider.qualityTiers.length)
 const platformItems = computed(() => platforms.map(platform => ({
   value: platform.id,
   label: platformName(platform),
 })))
-const selectedProvider = ref(platforms[0]?.id ?? '')
-const tiers = computed(() => [...(providerQualityTiers[selectedProvider.value] ?? [])]
+const selectedProvider = ref<ProviderId | ''>(platforms[0]?.id ?? '')
+const metadata = computed(() => getProvider(selectedProvider.value))
+const tiers = computed(() => [...(metadata.value?.qualityTiers ?? [])]
   .sort((left, right) =>
     audioQualities.indexOf(right.quality) - audioQualities.indexOf(left.quality)
     || membershipWeight(left.membership) - membershipWeight(right.membership),
@@ -67,8 +67,7 @@ watch([ready, selectedProvider], async ([mounted, provider], _, onCleanup) => {
   if (!mounted || !provider)
     return
 
-  const bridges: Partial<Record<string, PlanStatusBridge>> = window.quickplay?.providers ?? {}
-  const bridge = bridges[provider]
+  const bridge: PlanStatusBridge | undefined = window.quickplay?.providers[provider]
   if (!bridge)
     return
 
@@ -86,14 +85,11 @@ watch([ready, selectedProvider], async ([mounted, provider], _, onCleanup) => {
 })
 
 function platformName(platform: (typeof platforms)[number]): string {
-  const key = `library.providers.${platform.id}`
-  return te(key) ? t(key) : platform.name
+  return t(`musicProviders.${platform.id}.name`)
 }
 
 function planName(membership: Membership): string {
-  return selectedProvider.value === 'qqmusic'
-    ? t(`settings.quality.plans.${membership}`)
-    : t(`settings.quality.neteasePlans.${membership}`)
+  return t(`musicProviders.${selectedProvider.value}.plans.${membership}`)
 }
 
 function needsPlan(tier: QualityTier): boolean {

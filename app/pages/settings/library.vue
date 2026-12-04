@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getProvider } from '@quickplay/providers/registry'
 /**
  * Where the library sheet docks, and which platform it reads.
  *
@@ -53,7 +54,7 @@ function hint(id: LibrarySettings['side']): string {
 }
 
 function platformName(id: LibraryProviderId): string {
-  return t(`library.providers.${id}`)
+  return t(`musicProviders.${id}.name`)
 }
 
 async function choose(next: LibrarySettings['side']): Promise<void> {
@@ -166,6 +167,7 @@ onScopeDispose(() => {
           role="radio"
           class="qp-lib-platform-row"
           :data-provider="option"
+          :data-provider-theme="getProvider(option)?.theme"
           :aria-checked="ready && provider === option"
           :tabindex="provider === option ? 0 : -1"
           @click="choosePlatform(option)"
@@ -175,7 +177,7 @@ onScopeDispose(() => {
           </span>
           <span class="qp-lib-side-copy">
             <span class="qp-lib-side-name">{{ platformName(option) }}</span>
-            <span class="qp-lib-side-hint">{{ t(`settings.library.platformHints.${option}`) }}</span>
+            <span class="qp-lib-side-hint">{{ t(`musicProviders.${option}.libraryHint`) }}</span>
           </span>
           <UIcon
             v-if="ready && provider === option"
@@ -361,7 +363,7 @@ onScopeDispose(() => {
   color: var(--ui-text-highlighted);
 }
 
-.qp-lib-platform-row[data-provider='netease'][aria-checked='true'] {
+.qp-lib-platform-row[data-provider-theme='brand'][aria-checked='true'] {
   background: var(--qp-brand-tint);
 }
 

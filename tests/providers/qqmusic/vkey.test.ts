@@ -9,8 +9,8 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
-import { getPlayOptions, getQualities } from '../../../packages/providers/src/qqmusic/api/play'
-import type { QQRequestContext } from '../../../packages/providers/src/qqmusic/http'
+import { getPlayOptions, getQualities } from '../../../sources/qqmusic/api/play'
+import type { QQRequestContext } from '../../../sources/qqmusic/http'
 
 interface Captured {
   url: string

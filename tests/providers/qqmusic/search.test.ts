@@ -12,8 +12,8 @@
  *   envelope returns whichever tab `search_type` names.
  */
 import { describe, expect, it } from 'vitest'
-import { search, searchSongs } from '../../../packages/providers/src/qqmusic/api/search'
-import type { QQRequestContext } from '../../../packages/providers/src/qqmusic/http'
+import { search, searchSongs } from '../../../sources/qqmusic/api/search'
+import type { QQRequestContext } from '../../../sources/qqmusic/http'
 
 interface Captured {
   url: string

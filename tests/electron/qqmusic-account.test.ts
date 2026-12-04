@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { QQMusicCredential } from '@quickplay/providers'
-import { cancelLogin, pollLogin, startLogin } from '../../electron/modules/providers/qqmusic/session'
-import { cachedStatus, clearSaved, publicStatus, savedCredential, writeSaved } from '../../electron/modules/providers/qqmusic/store'
+import { createQQMusicSession } from '../../sources/qqmusic/desktop/session'
+import { createQQMusicStore } from '../../sources/qqmusic/desktop/store'
 
 const mocks = vi.hoisted(() => ({
   nickname: vi.fn(),
@@ -14,16 +14,8 @@ const mocks = vi.hoisted(() => ({
 
 let profile: string
 
-vi.mock('electron', () => ({
-  app: { getPath: () => profile },
-  safeStorage: { isEncryptionAvailable: () => false },
-}))
-vi.mock('@quickplay/providers', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@quickplay/providers')>(),
+vi.mock('../../sources/qqmusic/auth', () => ({
   fetchQQMusicNickname: mocks.nickname,
-  QQMusicClient: class {
-    getAccount = mocks.account
-  },
   QQMusicQrLogin: class {
     check = mocks.check
     close() {}
@@ -32,6 +24,20 @@ vi.mock('@quickplay/providers', async (importOriginal) => ({
     }
   },
 }))
+vi.mock('../../sources/qqmusic/client', () => ({
+  QQMusicClient: class {
+    getAccount = mocks.account
+  },
+}))
+
+const store = createQQMusicStore({
+  userDataPath: () => profile,
+  encryptionAvailable: () => false,
+  encrypt: () => { throw new Error('No secure storage') },
+  decrypt: () => { throw new Error('No secure storage') },
+})
+const { cachedStatus, clearSaved, publicStatus, savedCredential, writeSaved } = store
+const { cancelLogin, pollLogin, startLogin } = createQQMusicSession(store)
 
 const credential: QQMusicCredential = { uin: '123', musickey: 'test-token' }
 

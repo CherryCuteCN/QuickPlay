@@ -13,7 +13,7 @@ import {
   QUALITY_ORDER,
   QUALITY_SPEC,
   type QQMusicPlayQuality,
-} from '../../../packages/providers/src/qqmusic/types/play'
+} from '../../../sources/qqmusic/types/play'
 import { normalizeAudioQuality } from '../../../packages/providers/src/music/quality'
 
 const NATIVE: QQMusicPlayQuality[] = ['m4a', '128', '320', 'flac', 'hires', 'master', 'atmos']

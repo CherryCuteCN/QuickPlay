@@ -7,11 +7,6 @@
       "accountPlan": "Current membership · {plan}",
       "accountFree": "Signed out · Free quality levels",
       "requiresPlan": "Requires {plan}",
-      "neteasePlans": {
-        "free": "Free",
-        "vip": "Vinyl VIP",
-        "svip": "Vinyl SVIP"
-      },
       "platformPlans": {
         "free": "Free",
         "vip": "VIP",
@@ -36,11 +31,6 @@
         "hires": "24-bit high-resolution FLAC",
         "master": "24-bit / 192 kHz master recording",
         "atmos": "Spatial audio mix"
-      },
-      "plans": {
-        "free": "Free",
-        "vip": "VIP",
-        "svip": "Super VIP"
       },
       "locked": {
         "missing": "Unavailable for this song",

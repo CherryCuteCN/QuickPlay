@@ -6,7 +6,7 @@ import type { WebContents } from 'electron'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ONBOARDING_FINISH } from '../../electron/modules/onboarding/contract'
 import { PLAYER_PLAY } from '../../electron/modules/player/contract'
-import { QQMUSIC_PLAY } from '../../electron/modules/providers/qqmusic/contract'
+import { providerChannels } from '../../electron/modules/providers/contract'
 import { SHORTCUTS_LIST, SHORTCUTS_SET, SHORTCUTS_SUSPEND } from '../../electron/modules/shortcuts/contract'
 
 const mocks = vi.hoisted(() => ({
@@ -144,9 +144,10 @@ it('keeps the desktop locked until setup closes, then enables features without o
   expect(mocks.toggleSearch).not.toHaveBeenCalled()
 
   const play = vi.fn()
-  ipc.handleDesktopRequest(QQMUSIC_PLAY, play)
+  const playChannel = providerChannels({ id: 'qqmusic' }).play
+  ipc.handleDesktopRequest(playChannel, play)
   ipc.onDesktopMessage(PLAYER_PLAY, play)
-  expect(() => requests.get(QQMUSIC_PLAY)!(event)).toThrow('Invalid desktop IPC sender')
+  expect(() => requests.get(playChannel)!(event)).toThrow('Invalid desktop IPC sender')
   ipcMain.emit(PLAYER_PLAY, event)
   expect(play).not.toHaveBeenCalled()
 

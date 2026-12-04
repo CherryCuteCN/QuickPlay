@@ -16,10 +16,6 @@
     },
     "sourceJournal": "本机播放记录",
     "sourcePlatform": "来自音乐平台",
-    "providers": {
-      "netease": "网易云音乐",
-      "qqmusic": "QQ 音乐"
-    },
     "switchPlatform": "切换音乐平台（当前为 {provider}）",
     "platformGroup": "选择音乐平台",
     "systemLiked": "平台收藏",
@@ -33,10 +29,6 @@
     "signIn": "登录后查看个人音乐库",
     "signInHint": "请前往「设置 → 音乐平台」登录，以查看喜欢的歌曲和个人歌单。",
     "moveLeft": "移到屏幕左侧",
-    "moveRight": "移到屏幕右侧",
-    "memberships": {
-      "vip": "绿钻",
-      "svip": "超级会员"
-    }
+    "moveRight": "移到屏幕右侧"
   }
 }

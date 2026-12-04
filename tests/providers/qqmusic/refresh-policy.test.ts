@@ -15,7 +15,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { QQMusicClient } from '../../../packages/providers/src/qqmusic/client'
+import { QQMusicClient } from '../../../sources/qqmusic/client'
 
 const ROOT = join(__dirname, '../../..')
 

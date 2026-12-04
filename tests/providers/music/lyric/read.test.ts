@@ -12,8 +12,8 @@ import { pairTranslations, usableGloss } from '../../../../packages/providers/sr
 import { lrcReader, parseLrc } from '../../../../packages/providers/src/music/lyric/formats/lrc'
 import { lineSpanReader } from '../../../../packages/providers/src/music/lyric/formats/span'
 import { isWordTimed, readSheet, usableLines } from '../../../../packages/providers/src/music/lyric/read'
-import { readLyric } from '../../../../packages/providers/src/qqmusic/lyric/sheet'
-import { getLyric } from '../../../../packages/providers/src/qqmusic/api/song'
+import { readLyric } from '../../../../sources/qqmusic/lyric/sheet'
+import { getLyric } from '../../../../sources/qqmusic/api/song'
 
 const WORD_TIMED
   = '<?xml version="1.0" encoding="utf-8"?><QrcInfos><LyricInfo><Lyric_1 LyricContent="[ti:Test]\n[1000,2000]Is (1000,130)it (1130,120)so (1250,104)hard (1354,281)\n[4000,1500]And (4000,200)you\'re (4200,290)so (4490,192)weak(4682,408)\n"/></LyricInfo></QrcInfos>'

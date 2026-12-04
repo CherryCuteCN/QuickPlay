@@ -14,15 +14,12 @@
  */
 
 import {
-  createMusicApi,
   type LibraryPage as CatalogLibraryPage,
   type LibraryPlaylist,
-  type ProviderId,
   type Song,
 } from '@quickplay/providers'
-import { QQMusicClient } from '@quickplay/providers'
 import {
-  libraryProviderIds,
+  isLibraryProviderId,
   type LibraryPage,
   type LibraryPageRequest,
   type LibraryPlaylistDetail,
@@ -31,45 +28,16 @@ import {
 } from '../../../shared/library.js'
 import { LIBRARY_PAGE_SIZE } from '../../../shared/library.js'
 import { logger } from '../log/index.js'
-import { neteaseSource } from '../providers/netease/session.js'
-import { savedCredential } from '../providers/qqmusic/store.js'
+import { providerCatalog } from '../providers/index.js'
 import { recentPlays } from './journal.js'
 import { secureUrl, songArtwork } from './cover.js'
 
 const log = logger('library')
 
-/**
- * One music API instance, reused across calls.
- *
- * The QQ client caches the account lookup, so constructing a new client per
- * request would throw away exactly the thing that keeps the shelf from paying
- * for a plan lookup on every scroll.
- */
-let music: ReturnType<typeof createMusicApi> | null = null
-let client: QQMusicClient | null = null
+let music: ReturnType<typeof providerCatalog> | undefined
 
-function api(): ReturnType<typeof createMusicApi> {
-  // Sign-in state lives on disk and can change while the app runs, so the
-  // credential is re-read before every call rather than captured once.
-  const credential = savedCredential()
-  if (!client)
-    client = new QQMusicClient({ credential })
-  else
-    client.setCredential(credential)
-  music ??= createMusicApi({ qqmusic: client, netease: neteaseSource })
-  return music
-}
-
-/**
- * Providers the shelf may ask.
- *
- * Read off the shared list the panel's switch paints, so a platform can never be
- * offered in the chip and then rejected here — the two would drift otherwise.
- */
-const PROVIDERS: readonly ProviderId[] = libraryProviderIds
-
-function isProvider(value: string): value is ProviderId {
-  return (PROVIDERS as readonly string[]).includes(value)
+function api() {
+  return music ??= providerCatalog('library')
 }
 
 /**
@@ -82,7 +50,7 @@ function isProvider(value: string): value is ProviderId {
  */
 export async function readPage(request: LibraryPageRequest): Promise<LibraryPage> {
   const empty = blankPage(request)
-  if (!isProvider(request.provider))
+  if (!isLibraryProviderId(request.provider))
     return empty
 
   if (request.section === 'recent')
@@ -203,7 +171,7 @@ export async function readPlaylist(
   playlistId: string,
   page = 1,
 ): Promise<LibraryPlaylistDetail | null> {
-  if (!isProvider(provider))
+  if (!isLibraryProviderId(provider))
     return null
   const result = await api()
     .call(provider, { action: 'playlist', id: playlistId, page, limit: LIBRARY_PAGE_SIZE })

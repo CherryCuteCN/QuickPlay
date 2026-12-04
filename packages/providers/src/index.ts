@@ -1,5 +1,6 @@
-export type { Provider } from './provider'
-export { providerQualityTiers, providers } from './catalog'
+export { createMusicApi, type MusicApiSources } from './catalog'
+export type { Provider, ProviderLocale, ProviderManifest, ProviderTranslation } from './provider'
+export { providerQualityTiers, providers } from './registry'
 export {
   audioQualities,
   audioQualityInfo,
@@ -9,7 +10,6 @@ export {
   bestOffer,
   compareAudioQuality,
   compareMembership,
-  createMusicApi,
   chorusFromLyrics,
   cycleAudioQuality,
   emptyLyricSheet,
@@ -84,7 +84,6 @@ export type {
   Membership,
   MembershipInfo,
   MusicApi,
-  MusicApiSources,
   MusicRequest,
   MusicResult,
   MusicResultMap,
@@ -116,4 +115,4 @@ export type {
   ReadResult,
 } from './music'
 
-export * from './qqmusic'
+export * from '../../../sources/qqmusic'

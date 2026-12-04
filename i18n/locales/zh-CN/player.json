@@ -35,21 +35,15 @@
       "shortfall": {
         "account": "当前会员等级不支持以 {requested} 播放该歌曲，已改用 {delivered}。",
         "library": "该歌曲不提供 {requested}，当前以 {delivered} 播放。",
-        "mix": "该歌曲仅提供空间音频混音，当前以 {delivered} 播放。",
-        "masterUnavailable": "网易云音乐未提供该歌曲的母带音源，当前以 {delivered} 播放。"
+        "mix": "该歌曲仅提供空间音频混音，当前以 {delivered} 播放。"
       },
       "locked": {
         "missing": "该歌曲不提供此音质",
         "unknown": "平台未提供可用性信息",
         "unavailable": "暂不可用",
         "streamUnavailable": "此音质暂无法获取完整音源",
-        "vip": "需要绿钻",
+        "vip": "需要会员",
         "svip": "需要超级会员"
-      },
-      "plans": {
-        "free": "免费",
-        "vip": "绿钻",
-        "svip": "超级会员"
       },
       "levels": {
         "low": "流畅",

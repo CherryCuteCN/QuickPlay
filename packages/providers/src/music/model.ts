@@ -11,9 +11,8 @@ import type { HighlightPoint } from './highlight'
 import type { AudioQuality, QualityOffer, QualityRequest, QualityShortfall } from './quality'
 import type { LyricLine, LyricSheet, LyricWord } from './lyric'
 
-export const providerIds = ['qqmusic', 'netease'] as const
-
-export type ProviderId = (typeof providerIds)[number]
+import type { ProviderId } from '../registry'
+export { providerIds, type ProviderId } from '../registry'
 
 export interface PageQuery {
   page?: number

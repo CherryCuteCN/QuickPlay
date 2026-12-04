@@ -219,7 +219,7 @@ html.qp-glass #__nuxt {
   color: var(--ui-text);
 }
 
-[data-provider='netease'] .qp-lib-platform-chip {
+.qp-lib-sheet[data-provider-theme="brand"] .qp-lib-platform-chip {
   background-color: var(--qp-brand-tint);
   color: var(--qp-brand-text);
 }

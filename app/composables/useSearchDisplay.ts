@@ -7,11 +7,12 @@
  * one alternate CDN to try, and counts follow the UI locale.
  */
 
+import { isProviderId } from '@quickplay/providers/registry'
 import type { SearchHit, SearchKind } from '#shared/search'
 import { searchKindTabs } from '~/utils/search-icons'
 
 export function useSearchDisplay() {
-  const { t, locale } = useI18n()
+  const { t, te, locale } = useI18n()
 
   function formatCount(value: number, notation: 'standard' | 'compact'): string {
     return new Intl.NumberFormat(locale.value, {
@@ -80,13 +81,12 @@ export function useSearchDisplay() {
    * difference is the whole reason a listener would subscribe.
    */
   function membershipBadge(level: NonNullable<SearchHit['membership']>, provider: SearchHit['provider']): string {
-    if (provider === 'netease' && level === 'vip')
-      return 'VIP'
-    if (level === 'svip')
-      return t('search.memberships.svip')
-    if (level === 'vip')
-      return t('search.memberships.vip')
-    return t('search.membership')
+    if (level === 'free')
+      return t('search.membership')
+    if (!isProviderId(provider))
+      return t(`search.memberships.${level}`)
+    const searchKey = `musicProviders.${provider}.searchPlans.${level}`
+    return t(te(searchKey) ? searchKey : `musicProviders.${provider}.plans.${level}`)
   }
 
   /**

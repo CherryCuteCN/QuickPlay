@@ -26,6 +26,7 @@ import {
   toTrack,
   volumeTier,
 } from '@quickplay/player'
+import { defaultProviderId, getProvider, isProviderId, type ProviderId } from '@quickplay/providers/registry'
 import type { AudioQuality, HighlightPoint, Membership, QualityOffer, QualityRequest, Song } from '@quickplay/providers'
 import type { PlayPayload } from '#shared/player'
 import { qualityPreference as sharedQualityPreference } from '~/utils/quality-preference'
@@ -138,7 +139,7 @@ function systemMediaBridge(): SystemMediaBridge | undefined {
  */
 async function resolveStream(track: PlayerTrack, quality: QualityRequest): Promise<ResolvedStream | null> {
   const bridge = window.quickplay
-  if (track.provider !== 'qqmusic' && track.provider !== 'netease')
+  if (!isProviderId(track.provider))
     return await bridge?.resolvePluginStream?.(track.provider, track.id) ?? null
   const playback = await bridge?.providers[track.provider].play(track.id, quality)
   if (!playback)
@@ -187,7 +188,7 @@ export async function playSong(request: PlayRequest): Promise<boolean> {
   if (request.quality && request.quality !== qualityPreference.get())
     await instance.setQuality(request.quality)
   const track = toTrack(
-    { ...request.song, artwork: request.artwork ?? request.song.album?.cover ?? ('artwork' in playback ? playback.artwork : null) },
+    { ...request.song, artwork: request.artwork ?? request.song.album?.cover ?? (playback.artwork ?? null) },
     playback.url,
   )
   // The pick is the queue when the caller named one: every row becomes an
@@ -235,7 +236,7 @@ export async function playTrackPayload(request: PlayPayload): Promise<boolean> {
   const bridge = window.quickplay
   if (!bridge)
     return false
-  const playback = request.provider === 'qqmusic' || request.provider === 'netease'
+  const playback = isProviderId(request.provider)
     ? await bridge.providers[request.provider].play(request.id, qualityPreference.get())
     : await bridge.resolvePluginStream?.(request.provider, request.id)
   if (!playback)
@@ -294,43 +295,15 @@ function payloadTrack(row: PlayPayload): PlayerTrack {
  * row has to name the plan it needs and the renderer has no other way to know
  * which plan the account already holds.
  */
-export async function loadQualities(songId: string, provider: 'qqmusic' | 'netease' = 'qqmusic'): Promise<{ tiers: QualityOffer[], membership: Membership }> {
-  const bridge = window.quickplay
-  if (!bridge)
-    return { tiers: [], membership: 'free' }
-  if (provider === 'netease') {
-    const menu = await bridge.providers.netease.qualities(songId)
-    return { tiers: menu?.offers ?? [], membership: menu?.accountMembership ?? 'free' }
-  }
-  const menu = await bridge.providers.qqmusic.qualities(songId)
-  return { tiers: menu?.tiers ?? [], membership: menu?.accountMembership ?? 'free' }
+export async function loadQualities(songId: string, provider: ProviderId = defaultProviderId): Promise<{ tiers: QualityOffer[], membership: Membership }> {
+  const menu = await window.quickplay?.providers[provider].qualities(songId)
+  return { tiers: menu?.offers ?? [], membership: menu?.accountMembership ?? 'free' }
 }
 
-/**
- * Where a track's chorus starts, for any provider.
- *
- * This is the one entry point a progress bar calls, and it is provider-neutral on
- * purpose: the caller passes the id it already holds, gets a position in seconds,
- * and never learns which platform answered or how. The per-provider ranking (a
- * declared excerpt before a lyric guess) lives behind the bridge, so adding a
- * platform means adding a branch here — not editing every surface that draws a
- * marker.
- *
- * Null is a valid answer and means "no hook point": the bar then draws nothing.
- */
 export async function loadHighlight(provider: string, songId: string): Promise<HighlightPoint | null> {
-  const bridge = window.quickplay
-  if (!bridge || !songId)
+  if (!songId || !isProviderId(provider))
     return null
-  if (provider === 'netease')
-    return bridge.providers.netease.highlight(songId)
-  if (provider === 'qqmusic') {
-    const found = await bridge.providers.qqmusic.highlight(songId)
-    if (!found)
-      return null
-    return { at: found.at, source: found.source }
-  }
-  return null
+  return await window.quickplay?.providers[provider].highlight(songId) ?? null
 }
 
 export function usePlayer() {
@@ -370,9 +343,9 @@ export function usePlayer() {
   const request = computed<QualityRequest>(() => state.value.quality?.requested ?? qualityPreference.get())
   let tierTicket = 0
 
-  async function refreshTiers(songId: string | null, provider = 'qqmusic'): Promise<void> {
+  async function refreshTiers(songId: string | null, provider: string = defaultProviderId): Promise<void> {
     const ticket = ++tierTicket
-    if (!songId || (provider !== 'qqmusic' && provider !== 'netease')) {
+    if (!songId || !isProviderId(provider)) {
       tiers.value = []
       accountMembership.value = 'free'
       return
@@ -384,7 +357,7 @@ export function usePlayer() {
     const resolved = current?.tiers ?? []
     if (resolved.length > 0) {
       tiers.value = resolved
-      if (provider === 'qqmusic')
+      if (!getProvider(provider)?.probeResolvedQuality)
         return
     }
     const probed = await loadQualities(songId, provider).catch(() => ({ tiers: [], membership: 'free' as const }))

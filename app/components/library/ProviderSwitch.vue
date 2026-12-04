@@ -8,10 +8,10 @@ const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
 const items = computed(() => libraryProviderIds.map(value => ({
   value,
-  label: t(`library.providers.${value}`),
+  label: t(`musicProviders.${value}.name`),
 })))
 const switchLabel = computed(() => t('library.switchPlatform', {
-  provider: t(`library.providers.${props.provider}`),
+  provider: t(`musicProviders.${props.provider}.name`),
 }))
 const menuContent = computed(() => ({
   align: 'start' as const,

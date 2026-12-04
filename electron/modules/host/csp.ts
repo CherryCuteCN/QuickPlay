@@ -1,4 +1,5 @@
 import { session } from 'electron'
+import { providers } from '@quickplay/providers/registry'
 import { PLUGIN_AUDIO_HOST } from '../plugins/contract.js'
 import { devServerUrl } from './url.js'
 
@@ -12,17 +13,9 @@ import { devServerUrl } from './url.js'
 // Playback hosts: a signed stream url can point at any of the provider's CDN
 // mirrors (`ws.stream.qqmusic.qq.com`, `aqqmusic.tc.qq.com`,
 // `isure.stream.qqmusic.qq.com`, ...) and `vkey` may move a listener to another
-// one at any time, so the policy allows the provider's domains wholesale instead
-// of pinning one host and breaking the day a mirror rotates. Adding a provider
-// means adding its domains here — never widening this to bare `https:`.
-export const ARTWORK_ORIGINS = ['https://y.gtimg.cn', 'https://y.qq.com', 'https://*.music.126.net', 'https://*.music.163.com']
-const QQ_MEDIA = [
-  'https://qqmusic.qq.com',
-  'https://*.qqmusic.qq.com',
-  'https://*.tc.qq.com',
-]
-
-const MEDIA_ORIGINS = [...QQ_MEDIA, 'https://*.music.126.net', 'https://*.music.163.com'].join(' ')
+// one at any time. Each provider declares its permitted CDN origins.
+export const ARTWORK_ORIGINS = [...new Set(providers.flatMap(provider => provider.artworkOrigins))]
+const MEDIA_ORIGINS = [...new Set(providers.flatMap(provider => provider.mediaOrigins))].join(' ')
 const PLUGIN_MEDIA_ORIGIN = `app://${PLUGIN_AUDIO_HOST}`
 
 export const CONTENT_SECURITY_POLICY = [

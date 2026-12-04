@@ -8,6 +8,7 @@
  * one keyboard stop; the listbox above owns arrow-key movement.
  */
 
+import { getProvider, isProviderId } from '@quickplay/providers/registry'
 import type { SearchHit } from '#shared/search'
 
 const props = defineProps<{
@@ -36,7 +37,7 @@ const { coverIcon, coverClass, coverSrc, meta, trailing, membershipBadge } = use
  */
 const attempt = ref(0)
 const src = computed(() => coverSrc(props.hit.cover, attempt.value))
-const opensCatalog = computed(() => props.hit.kind === 'artist' || (props.hit.kind === 'playlist' && props.hit.provider === 'netease'))
+const opensCatalog = computed(() => props.hit.kind === 'artist' || (props.hit.kind === 'playlist' && getProvider(props.hit.provider)?.searchPlaylistDetails))
 </script>
 
 <template>
@@ -84,7 +85,7 @@ const opensCatalog = computed(() => props.hit.kind === 'artist' || (props.hit.ki
             <span v-if="hit.provider === 'qqmusic' || hit.provider === 'netease'" class="qp-search-mark" aria-hidden="true">
               <ProviderIcon :provider="hit.provider" />
             </span>
-            <span>{{ hit.providerName ?? t(`search.providers.${hit.provider}`) }}</span>
+            <span>{{ hit.providerName ?? (isProviderId(hit.provider) ? t(`musicProviders.${hit.provider}.name`) : hit.provider) }}</span>
           </span>
         </span>
       </span>

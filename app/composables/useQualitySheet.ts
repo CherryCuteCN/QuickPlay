@@ -20,7 +20,7 @@ import type { PlayerCapsuleSession } from '~/composables/usePlayerCapsule'
 import { findQualityTier, isActionableShortfall, shortfallNoteKey, sortTiers } from '~/utils/quality'
 
 export function useQualitySheet(session: PlayerCapsuleSession) {
-  const { t } = useI18n()
+  const { t, te } = useI18n()
 
   /** Every tier this track has, best first, each with its plan and lock state. */
   const sheetTiers = computed<QualityOffer[]>(() => sortTiers(session.tiers.value))
@@ -57,8 +57,9 @@ export function useQualitySheet(session: PlayerCapsuleSession) {
     const badge = session.qualityBadge.value
     if (!live || !badge)
       return null
-    if (session.provider.value === 'netease' && live.requested === 'master' && live.delivered !== 'master')
-      return t('player.quality.shortfall.masterUnavailable', { delivered: badge.label })
+    const masterUnavailable = `musicProviders.${session.provider.value}.masterUnavailable`
+    if (live.requested === 'master' && live.delivered !== 'master' && te(masterUnavailable))
+      return t(masterUnavailable, { delivered: badge.label })
     const key = shortfallNoteKey(live.shortfall)
     if (!key)
       return null

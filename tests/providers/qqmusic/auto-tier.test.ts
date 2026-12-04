@@ -13,8 +13,8 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { QQMusicClient } from '../../../packages/providers/src/qqmusic/client'
-import { createQQMusicSource } from '../../../packages/providers/src/qqmusic/source'
+import { QQMusicClient } from '../../../sources/qqmusic/client'
+import { createQQMusicSource } from '../../../sources/qqmusic/source'
 
 const SONG_DETAIL = 'music.pf_song_detail_svr'
 const TRACK_FILE = 'music.trackInfo.UniformRuleCtrl'

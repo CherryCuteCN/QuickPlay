@@ -1,8 +1,8 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
-import { neteaseQualities, playNetease } from '../../../packages/providers/src/netease/play'
-import { createNeteaseLogin, createNeteaseMusicSource, createNeteaseRequest, getNeteaseProfile } from '../../../packages/providers/src/netease/source'
+import { neteaseQualities, playNetease } from '../../../sources/netease/play'
+import { createNeteaseLogin, createNeteaseMusicSource, createNeteaseRequest, getNeteaseProfile } from '../../../sources/netease/source'
 import { librarySettings } from '../../../shared/library'
 
 const cookie = 'MUSIC_U=test-session; __csrf=test-csrf'

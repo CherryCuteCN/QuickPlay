@@ -347,7 +347,7 @@ html.dark.qp-glass .qp-capsule {
 }
 
 .qp-capsule-button:focus-visible {
-  outline: 2px solid var(--ui-primary);
+  outline: 2px solid var(--qp-brand-solid, var(--ui-primary));
   outline-offset: 1px;
 }
 
@@ -357,24 +357,15 @@ html.dark.qp-glass .qp-capsule {
   width: 32px;
   height: 32px;
   margin-inline: 3px;
-  background: var(--ui-primary);
-  color: var(--ui-text-inverted);
+  background: var(--qp-brand-solid, var(--ui-primary));
+  color: var(--qp-brand-on-solid, var(--ui-text-inverted));
   box-shadow:
     0 1px 2px var(--qp-shadow),
     0 2px 6px var(--qp-select-line);
 }
 
 .qp-capsule-button.is-primary:hover:not(:disabled) {
-  background: var(--qp-primary-hover);
-}
-
-.qp-capsule[data-provider='netease'] .qp-capsule-button.is-primary {
-  background: var(--qp-brand-solid);
-  color: var(--qp-brand-on-solid);
-}
-
-.qp-capsule[data-provider='netease'] .qp-capsule-button.is-primary:hover:not(:disabled) {
-  background: var(--qp-brand-hover);
+  background: var(--qp-brand-hover, var(--qp-primary-hover));
 }
 
 .qp-capsule-button.is-primary:disabled {

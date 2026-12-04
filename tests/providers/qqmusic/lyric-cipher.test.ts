@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { decodeEncryptedSheet } from '../../../packages/providers/src/qqmusic/lyric/cipher'
+import { decodeEncryptedSheet } from '../../../sources/qqmusic/lyric/cipher'
 
 /** A word-timed sheet, encrypted exactly as the endpoint serves it. */
 const WORD_TIMED =

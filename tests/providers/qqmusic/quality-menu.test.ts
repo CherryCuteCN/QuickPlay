@@ -14,8 +14,8 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { chooseStream, qualityOffers } from '../../../packages/providers/src/qqmusic/api/play'
-import { QUALITY_ORDER, QUALITY_TIERS, type QQMusicPlayOption, type QQMusicPlayQuality } from '../../../packages/providers/src/qqmusic/types/play'
+import { chooseStream, qualityOffers } from '../../../sources/qqmusic/api/play'
+import { QUALITY_ORDER, QUALITY_TIERS, type QQMusicPlayOption, type QQMusicPlayQuality } from '../../../sources/qqmusic/types/play'
 import {
   bestOffer,
   offerOf,

@@ -13,7 +13,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { createSingleFlight } from '../../electron/modules/providers/qqmusic/single-flight'
+import { createSingleFlight } from '../../sources/qqmusic/desktop/single-flight'
 
 /** A task whose completion the test controls. */
 function deferred<T>() {

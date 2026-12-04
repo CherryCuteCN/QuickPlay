@@ -9,6 +9,7 @@
  */
 
 import type { AlbumRef } from '@quickplay/providers'
+import { defaultProviderId, isProviderId, providerIds } from '@quickplay/providers/registry'
 import type { PluginProviderSource } from '@quickplay/plugins'
 import type { CatalogTarget, SearchHit, SearchProvider } from '#shared/search'
 import { readLocaleChoice } from '~/utils/i18n'
@@ -21,7 +22,7 @@ const album = shallowRef<CatalogTarget | null>(null)
 const artistDetail = ref<{ focus: () => void } | null>(null)
 
 function openCatalog(hit: SearchHit): void {
-  if ((hit.provider !== 'qqmusic' && hit.provider !== 'netease') || hit.kind === 'song')
+  if (!isProviderId(hit.provider) || hit.kind === 'song')
     return
   catalogTarget.value = { kind: hit.kind, provider: hit.provider, id: hit.id, name: hit.title, cover: hit.cover }
 }
@@ -140,8 +141,7 @@ const {
 const sources = ref<PluginProviderSource[]>([])
 const sourceMenuOpen = ref(false)
 const sourceItems = computed(() => [
-  { value: 'qqmusic', label: t('search.providers.qqmusic') },
-  { value: 'netease', label: t('search.providers.netease') },
+  ...providerIds.map(value => ({ value, label: t(`musicProviders.${value}.name`) })),
   ...sources.value.map(source => ({ value: source.id, label: source.name })),
 ] satisfies { value: SearchProvider; label: string }[])
 const sourceMenuContent = computed(() => ({
@@ -153,8 +153,8 @@ const sourceMenuContent = computed(() => ({
 
 async function refreshSources(): Promise<void> {
   sources.value = await window.quickplay?.pluginSources?.().catch(() => []) ?? []
-  if (provider.value !== 'netease' && !sources.value.some(source => source.id === provider.value))
-    selectProvider('qqmusic')
+  if (!isProviderId(provider.value) && !sources.value.some(source => source.id === provider.value))
+    selectProvider(defaultProviderId)
 }
 
 function changeSource(id: SearchProvider): void {
@@ -302,7 +302,7 @@ onMounted(() => {
             </template>
           </USelect>
         </div>
-        <SearchKindRail v-if="provider === 'qqmusic' || provider === 'netease'" :kind="kind" :badge="badgeText" @select="selectKind" />
+        <SearchKindRail v-if="isProviderId(provider)" :kind="kind" :badge="badgeText" @select="selectKind" />
         <SearchResults
           :hits="hits"
           :status="status"

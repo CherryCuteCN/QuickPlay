@@ -24,7 +24,7 @@ import { describe, expect, it } from 'vitest'
 import {
   parseVipDate,
   subscriptionFromVipInfo,
-} from '../../../packages/providers/src/qqmusic/membership'
+} from '../../../sources/qqmusic/membership'
 
 /** `2027-04-03 09:58:46` in Beijing time — the diamond's end in the sample. */
 const DIAMOND_END = Date.parse('2027-04-03T09:58:46+08:00')

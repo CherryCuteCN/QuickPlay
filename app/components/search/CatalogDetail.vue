@@ -158,7 +158,7 @@ onMounted(() => {
           <div class="qp-catalog-meta">
             <span class="qp-catalog-provider">
               <ProviderIcon :provider="target.provider" class="qp-catalog-mark" />
-              {{ t('search.catalog.platform', { name: t(`search.providers.${target.provider}`) }) }}
+              {{ t('search.catalog.platform', { name: t(`musicProviders.${target.provider}.name`) }) }}
             </span>
             <span v-if="embedded && albumInfo?.artists.length" class="qp-catalog-artists">
               <template v-for="(artist, index) in albumInfo.artists" :key="index">

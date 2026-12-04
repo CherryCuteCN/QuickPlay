@@ -63,7 +63,10 @@ export default defineNuxtConfig({
       code: option.code,
       language: option.code === 'zh-CN' ? 'zh-CN' : 'en-US',
       name: option.name,
-      files: localeFiles.map(file => `${option.code}/${file}`),
+      files: [
+        ...localeFiles.map(file => `${option.code}/${file}`),
+        { path: 'providers.ts', cache: false },
+      ],
     })),
     // Persist the choice in a cookie (`setLocale` writes it) instead of
     // redirecting, which is impossible with `no_prefix` anyway.

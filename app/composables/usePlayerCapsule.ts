@@ -14,6 +14,7 @@
  *   answer for the previous song never lands on the new one.
  */
 
+import { defaultProviderId, isProviderId } from '@quickplay/providers/registry'
 import type { HighlightPoint } from '~/composables/usePlayer'
 import type { PlayPayload } from '#shared/player'
 import { loadHighlight, playTrackPayload, usePlayer } from '~/composables/usePlayer'
@@ -97,7 +98,7 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
   const hasTrack = computed(() => currentTrack.value !== null || payload.value !== null)
   const title = computed(() => currentTrack.value?.name ?? payload.value?.name ?? t('player.empty'))
   const artist = computed(() => currentTrack.value?.artist ?? payload.value?.artist ?? '')
-  const provider = computed(() => currentTrack.value?.provider ?? payload.value?.provider ?? 'qqmusic')
+  const provider = computed(() => currentTrack.value?.provider ?? payload.value?.provider ?? defaultProviderId)
 
   const duration = computed(() => {
     const liveSeconds = state.value.duration
@@ -173,7 +174,7 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
   const providerLabel = computed(() => {
     if (!hasTrack.value)
       return ''
-    return provider.value === 'qqmusic' || provider.value === 'netease' ? t(`search.providers.${provider.value}`) : provider.value
+    return isProviderId(provider.value) ? t(`musicProviders.${provider.value}.name`) : provider.value
   })
 
   /**

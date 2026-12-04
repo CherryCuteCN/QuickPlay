@@ -12,8 +12,8 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { QQMusicClient } from '../../../packages/providers/src/qqmusic/client'
-import { createQQMusicSource } from '../../../packages/providers/src/qqmusic/source'
+import { QQMusicClient } from '../../../sources/qqmusic/client'
+import { createQQMusicSource } from '../../../sources/qqmusic/source'
 
 interface ModuleCall {
   module: string

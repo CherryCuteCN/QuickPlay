@@ -1,3 +1,5 @@
+@import "@quickplay/providers/theme.css";
+
 /* The preview faces use the same palette independently of the window. */
 :root,
 .qp-face[data-side='light'] {
@@ -95,28 +97,6 @@ html.dark,
   --qp-chip-hover: var(--ui-bg-accented);
   --qp-cover: var(--ui-bg-elevated);
   --qp-scroll: var(--ui-border-accented);
-}
-
-/* The NetEase favicon supplies the action color. Use separate text and tint
-   values so platform highlights stay readable in both window appearances. */
-[data-provider='netease'] {
-  --qp-brand-solid: #dd001b;
-  --qp-brand-hover: #bb0017;
-  --qp-brand-on-solid: #fff;
-  --qp-brand-text: #a51026;
-  --qp-brand-tint: rgb(221 0 27 / 8%);
-  --qp-brand-tint-strong: rgb(221 0 27 / 14%);
-  --qp-brand-line: rgb(221 0 27 / 26%);
-  --qp-select: var(--qp-brand-tint);
-  --qp-select-line: var(--qp-brand-line);
-  --qp-indicator: var(--qp-brand-tint);
-}
-
-html.dark [data-provider='netease'] {
-  --qp-brand-text: #ff96a3;
-  --qp-brand-tint: rgb(255 85 109 / 14%);
-  --qp-brand-tint-strong: rgb(255 85 109 / 22%);
-  --qp-brand-line: rgb(255 110 130 / 36%);
 }
 
 html.qp-glass {

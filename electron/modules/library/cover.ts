@@ -16,6 +16,7 @@
  */
 
 import type { Song } from '@quickplay/providers'
+import { getProvider } from '@quickplay/providers/registry'
 
 /**
  * Upgrades a url to the scheme the page may fetch, or null when it is not one.
@@ -37,24 +38,9 @@ export function secureUrl(value: string | null | undefined): string | null {
   return absolute.replace(/^http:\/\//i, 'https://')
 }
 
-/** QQ serves album covers from a fixed CDN pattern keyed by album mid. */
-const QQ_ALBUM_COVER = 'https://y.gtimg.cn/music/photo_new/T002R300x300M000'
-
-/**
- * The cover for a catalog song.
- *
- * The catalog model deliberately carries no artwork — a `Song` is identity plus
- * display copy — but a list row needs one, so the provider's own album-cover
- * pattern is applied from the album mid. Built as `https:` from the start; this
- * exists so no caller has to remember that.
- */
 export function songArtwork(song: Song): string | null {
-  if (song.provider !== 'qqmusic')
-    return secureUrl(song.album?.cover)
-  // `mapAlbumRef` stores the album mid in `id`, which is what the CDN pattern
-  // expects.
-  const mid = song.album?.id ?? ''
-  if (!/^[0-9A-Za-z]+$/.test(mid))
-    return null
-  return `${QQ_ALBUM_COVER}${mid}.jpg`
+  const provider = getProvider(song.provider)
+  return provider?.albumArtwork
+    ? provider.albumArtwork(song.album?.id)
+    : secureUrl(song.album?.cover)
 }
