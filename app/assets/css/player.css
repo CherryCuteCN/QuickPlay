@@ -231,6 +231,7 @@ html.dark.qp-glass .qp-capsule {
 .qp-capsule-tags {
   display: inline-flex;
   flex: none;
+  max-width: 100%;
   align-items: center;
   gap: 4px;
 }
@@ -453,15 +454,12 @@ html.dark.qp-glass .qp-capsule {
 
 /* ---- quality ------------------------------------------------------------- */
 
-/* The delivered level, paired with the source tag.
-   It carries only the canonical rung ("Lossless"), which is short in every
-   locale; the platform's own tier string lives in the sheet. Same metrics as
-   the source tag so the pair aligns, and quiet until the pointer arrives —
-   the pill's primary action is still the play button. */
+/* Keep the delivered tier aligned with the source tag and truncate long names
+   when the capsule runs out of space. */
 .qp-capsule-quality {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   padding: 0 7px;
   border: 0;
   border-radius: 999px;
@@ -472,6 +470,7 @@ html.dark.qp-glass .qp-capsule {
   font-weight: 600;
   letter-spacing: 0.01em;
   line-height: 18px;
+  text-overflow: ellipsis;
   white-space: nowrap;
   cursor: default;
   transition: background-color 140ms ease, color 140ms ease;
@@ -566,8 +565,7 @@ html.dark.qp-glass .qp-capsule {
 }
 
 .qp-capsule-auto {
-  border-bottom: 1px solid var(--ui-border);
-  border-radius: 10px 10px 0 0;
+  margin-bottom: 2px;
 }
 
 .qp-capsule-tier-name {
@@ -598,6 +596,13 @@ html.dark.qp-glass .qp-capsule {
   font-size: 10px;
   font-weight: 700;
   line-height: 16px;
+}
+
+.qp-capsule-tier-current {
+  flex: none;
+  color: var(--ui-text-muted);
+  font-size: 10px;
+  font-weight: 600;
 }
 
 .qp-capsule-tier-plan[data-plan='vip'] {

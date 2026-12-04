@@ -11,14 +11,13 @@
  * downgrade the listener cannot act on.
  */
 
-import type { QualityOffer } from '@quickplay/providers'
-import { lockedReasonKey, offersPlan, tierDetail } from '~/utils/quality'
+import type { QualityOffer, QualityRequest } from '@quickplay/providers'
+import { findQualityTier, lockedReasonKey, offersPlan, tierDetail } from '~/utils/quality'
 
 const props = defineProps<{
   entries: QualityOffer[]
   provider: string
-  /** The request in force: `auto` or a fixed rung, for the "following" check. */
-  following: boolean
+  request: QualityRequest
   /** The platform tier id currently streaming, when known. */
   deliveredTierId: string | null
   /** Delivered rung, used when the platform reported no tier id. */
@@ -37,18 +36,17 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-/**
- * Whether a row is the stream that is playing right now.
- *
- * Compares the platform tier id, not the shared rung: QQ ships several masters on
- * one rung (SQ and Hi-Res both read as lossless-ish), and matching by rung would
- * light up two rows at once.
- */
-function isCurrent(entry: QualityOffer): boolean {
-  if (props.deliveredTierId)
-    return entry.id === props.deliveredTierId
-  return entry.quality === props.deliveredQuality
-}
+const currentTier = computed(() => findQualityTier(props.entries, props.deliveredQuality, props.deliveredTierId))
+
+const selected = computed(() => {
+  if (props.request === 'auto')
+    return 'auto'
+  const tier = currentTier.value?.quality === props.request
+    ? currentTier.value
+    : findQualityTier(props.entries, props.request)
+  return tier ? `tier:${tier.id}` : ''
+})
+
 const items = computed(() => [
   {
     value: 'auto',
@@ -80,11 +78,6 @@ const items = computed(() => [
     }
   }),
 ])
-
-const selected = computed(() => [
-  ...(props.following ? ['auto'] : []),
-  ...props.entries.filter(isCurrent).map(entry => `tier:${entry.id}`),
-])
 </script>
 
 <template>
@@ -111,7 +104,6 @@ const selected = computed(() => [
       :model-value="selected"
       :aria-label="t('player.quality.title')"
       value-key="value"
-      multiple
       highlight-on-hover
       size="xs"
       :ui="{
@@ -125,6 +117,9 @@ const selected = computed(() => [
       }"
     >
       <template #item-trailing="{ item }">
+        <span v-if="item.entry && item.entry.id === currentTier?.id" class="qp-capsule-tier-current">
+          {{ t('player.quality.current') }}
+        </span>
         <span
           v-if="item.entry && offersPlan(item.entry)"
           class="qp-capsule-tier-plan"

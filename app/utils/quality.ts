@@ -7,8 +7,20 @@
 // no master" and "your plan cannot stream the master" are different sentences,
 // and only one of them is worth a warning.
 
-import { audioQualityInfo, type Membership, type QualityOffer, type QualityShortfall } from '@quickplay/providers'
+import { audioQualityInfo, type AudioQuality, type Membership, type QualityOffer, type QualityShortfall } from '@quickplay/providers'
 import { membershipWeight, tierUnlocked } from './membership'
+
+/** A shared quality level only identifies a tier when exactly one tier uses it. */
+export function findQualityTier(
+  tiers: readonly QualityOffer[],
+  quality: AudioQuality | undefined,
+  tierId: string | null = null,
+): QualityOffer | undefined {
+  if (tierId)
+    return tiers.find(tier => tier.id === tierId)
+  const matches = tiers.filter(tier => tier.quality === quality)
+  return matches.length === 1 ? matches[0] : undefined
+}
 
 /** A tier's own line in a picker: its container and, when known, what it delivers. */
 export function tierDetail(tier: QualityOffer): string {

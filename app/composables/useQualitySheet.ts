@@ -17,7 +17,7 @@
 
 import type { QualityOffer, QualityRequest } from '@quickplay/providers'
 import type { PlayerCapsuleSession } from '~/composables/usePlayerCapsule'
-import { isActionableShortfall, shortfallNoteKey, sortTiers } from '~/utils/quality'
+import { findQualityTier, isActionableShortfall, shortfallNoteKey, sortTiers } from '~/utils/quality'
 
 export function useQualitySheet(session: PlayerCapsuleSession) {
   const { t } = useI18n()
@@ -51,20 +51,20 @@ export function useQualitySheet(session: PlayerCapsuleSession) {
    *  flagging it trains the listener to ignore the warning they can act on. */
   const badgeDegraded = computed(() => isActionableShortfall(session.state.value.quality?.shortfall))
 
-  /** True when the sheet is following the platform rather than a fixed rung. */
-  const followingPlatform = computed(() => selectedRequest.value === 'auto')
-
   /** The note under the tier list, or null when the stream arrived as asked. */
   const shortfallText = computed(() => {
     const live = session.state.value.quality
-    if (session.provider.value === 'netease' && live?.requested === 'master' && live.delivered !== 'master')
-      return t('player.quality.shortfall.masterUnavailable', { delivered: t(`player.quality.levels.${live.delivered}`) })
-    const key = shortfallNoteKey(live?.shortfall)
-    if (!key || !live)
+    const badge = session.qualityBadge.value
+    if (!live || !badge)
+      return null
+    if (session.provider.value === 'netease' && live.requested === 'master' && live.delivered !== 'master')
+      return t('player.quality.shortfall.masterUnavailable', { delivered: badge.label })
+    const key = shortfallNoteKey(live.shortfall)
+    if (!key)
       return null
     return t(key, {
-      requested: t(`player.quality.levels.${live.target}`),
-      delivered: t(`player.quality.levels.${live.delivered}`),
+      requested: findQualityTier(live.tiers, live.target)?.label ?? t(`player.quality.levels.${live.target}`),
+      delivered: badge.label,
     })
   })
 
@@ -90,7 +90,7 @@ export function useQualitySheet(session: PlayerCapsuleSession) {
     sheetTiers,
     currentLabel,
     badgeDegraded,
-    followingPlatform,
+    selectedRequest,
     shortfallText,
     pick,
     followPlatform,

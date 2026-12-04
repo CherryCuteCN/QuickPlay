@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { isActionableShortfall, lockedReasonKey, offersPlan, shortfallNoteKey, sortTiers, tierDetail } from '../../app/utils/quality'
+import { findQualityTier, isActionableShortfall, lockedReasonKey, offersPlan, shortfallNoteKey, sortTiers, tierDetail } from '../../app/utils/quality'
 import type { QualityOffer } from '../../packages/providers/src/music/quality'
 
 function tier(overrides: Partial<QualityOffer> = {}): QualityOffer {
@@ -28,6 +28,23 @@ function tier(overrides: Partial<QualityOffer> = {}): QualityOffer {
     ...overrides,
   }
 }
+
+describe('findQualityTier', () => {
+  it('uses the platform tier ID to resolve the delivered label', () => {
+    const master = tier({ id: 'jymaster', label: '超清母带' })
+    const tiers = [tier(), master]
+
+    expect(findQualityTier(tiers, 'master', 'jymaster')).toBe(master)
+    expect(findQualityTier(tiers, 'master')).toBeUndefined()
+  })
+
+  it('uses the shared level only when the stream has no tier ID and the match is unique', () => {
+    const master = tier()
+
+    expect(findQualityTier([master], 'master')).toBe(master)
+    expect(findQualityTier([master], 'master', 'unlisted')).toBeUndefined()
+  })
+})
 
 describe('lockedReasonKey', () => {
   it('says nothing about a tier that is playing', () => {

@@ -17,7 +17,7 @@
 import type { HighlightPoint } from '~/composables/usePlayer'
 import type { PlayPayload } from '#shared/player'
 import { loadHighlight, playTrackPayload, usePlayer } from '~/composables/usePlayer'
-import { isActionableShortfall } from '~/utils/quality'
+import { findQualityTier, isActionableShortfall } from '~/utils/quality'
 
 export interface PlayerCapsuleOptions {
   /** The pill is on screen; the entrance animation belongs to the component. */
@@ -139,7 +139,8 @@ export function usePlayerCapsule(options: PlayerCapsuleOptions) {
     if (!stream)
       return null
     return {
-      label: t(`player.quality.levels.${stream.delivered}`),
+      label: findQualityTier(stream.tiers, stream.delivered, stream.deliveredTierId)?.label
+        ?? t(`player.quality.levels.${stream.delivered}`),
       // Only a plan shortfall is worth a warning; the tier sheet states the other
       // two plainly, because the catalogue decided them, not the listener.
       degraded: isActionableShortfall(stream.shortfall),
