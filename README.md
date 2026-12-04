@@ -11,7 +11,7 @@
 
 <p align="center">
   QuickPlay is an open-source desktop music player.<br>
-  Search QQ Music, control playback from a compact desktop window, and follow synced lyrics in a separate overlay.
+  Search built-in music services QQ Music and NetEase Cloud Music, control playback from a compact desktop window, and follow synced lyrics in a separate overlay.
 </p>
 
 <p align="center">
@@ -36,21 +36,21 @@ Choose the installer for your system from GitHub Releases. [QuickPlay releases](
 | --- | --- | --- | --- |
 | macOS | Universal (Apple Silicon and Intel) | `QuickPlay-<version>-mac-universal.dmg` | Menu bar |
 | Windows | x64, including Windows on ARM via x64 emulation | `QuickPlay-<version>-Setup.exe` | System tray |
-| Linux | x64 or ARM64 | `QuickPlay-<version>-linux-<arch>.AppImage` | System tray where supported, plus MPRIS media controls |
+| Linux | x64 or ARM64 | `QuickPlay-<version>-linux-x86_64.AppImage` or `QuickPlay-<version>-linux-arm64.AppImage` | System tray where supported, plus MPRIS media controls |
 
 - On macOS, open the DMG and drag QuickPlay into Applications.
 - On Windows, run the installer and follow the prompts.
 - On Linux, make the AppImage executable in its file properties or with `chmod +x`, then open it.
 
-Check for updates in **Settings → About → Software updates**.
+Check for the latest stable release in **Settings → About → Software updates**. If your build includes the **Mainland China download mirror** option, enable it there to speed up update downloads. QuickPlay verifies mirrored downloads against the official release checksum and falls back to GitHub if verification or download fails.
 
 ## Getting started
 
-1. Launch QuickPlay and open **Search** from the menu bar or system tray to find songs, artists, and playlists.
+1. Open **Search** from the menu bar or system tray. Select **QQ Music** or **NetEase Cloud Music** in the **Music service** menu to find songs, artists, and playlists.
 2. Select a song to play it. Use the playback capsule to manage the queue and adjust the volume.
-3. To access liked songs and playlists from your QQ Music account, go to **Settings → Providers** and scan the sign-in QR code. Open **Library** to browse your collections.
+3. To access liked songs and playlists, go to **Settings → Music services** and scan the sign-in QR code with the matching mobile app. Open **Library** and select the same service to browse your collections.
 
-QQ Music is the built-in provider. Track and audio quality availability depend on the provider's catalog and your account permissions. [Music provider guide](docs/guide/providers.md)
+Track and audio quality availability depend on the selected service, the song, and your account permissions. [Music provider guide](docs/guide/providers.md)
 
 You can also open Search with the default shortcut, **⌘⇧Space** on macOS or **Ctrl+Shift+Space** on Windows and Linux. View or change the active binding in **Settings → Shortcuts**.
 
@@ -61,7 +61,7 @@ You can also open Search with the default shortcut, **⌘⇧Space** on macOS or 
 | Playback capsule | Control the queue, volume, and playback mode from a compact window tinted by the current track's artwork. Jump to the chorus when a marker is available. |
 | Catalog and library | Browse artist, album, and playlist details. Open local play history and account collections in a panel that docks to either edge of the screen. |
 | Floating lyrics | Follow lyrics in sync with playback. Toggle translations and pronunciation guides independently when available. Resize the text, choose a custom font, or lock the overlay so clicks pass through. |
-| Audio quality | Use the best available quality or choose a preferred tier. The player shows the quality actually being streamed. |
+| Audio quality | Use the highest available quality automatically or set a preferred tier in **Settings → Audio quality**. The playback capsule shows the current stream quality, available tiers, and known membership requirements for locked tiers. |
 | Desktop controls | Customize global shortcuts, select a theme, and switch between English and Simplified Chinese. |
 
 ## Plugins
@@ -134,7 +134,8 @@ This generates the app icons and static renderer, compiles Electron, and writes 
 | [`app/`](app/) and [`i18n/`](i18n/) | Player, search, library, lyrics, settings, and translations |
 | [`electron/`](electron/) and [`shared/`](shared/) | Desktop integration, local play history, and interprocess contracts |
 | [`packages/player`](packages/player/) | Playback engine, queue, streaming, buffering, and prefetching |
-| [`packages/providers`](packages/providers/) | Provider interfaces and integrations for sign-in, search, library access, and streaming |
+| [`packages/providers/`](packages/providers/) | Shared provider interfaces, manifest registry, and desktop bridge contracts |
+| [`sources/`](sources/) | Built-in QQ Music and NetEase Cloud Music adapters for sign-in, search, library access, lyrics, and streaming |
 | [`packages/lyrics`](packages/lyrics/) | Timing and text segmentation for synchronized lyrics |
 | [`packages/plugins`](packages/plugins/) | Plugin APIs, manifest validation, and the plugin runtime |
 | [`packages/notify`](packages/notify/), [`packages/log`](packages/log/), and [`packages/updater`](packages/updater/) | Now-playing notifications, diagnostic logging and redaction, and updates |
