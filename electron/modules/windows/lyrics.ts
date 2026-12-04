@@ -74,13 +74,11 @@ const EXIT_MS = 180
 /** How often the cursor is compared with the card. Fast enough that a click lands. */
 const POINTER_MS = 40
 /**
- * The locked unlock control, in CSS pixels. Must match `.qp-lyrics-unlock`:
- * a 32px button, centered, 8px from the top of the card.
+ * The circular `.qp-lyrics-unlock` button is 32px wide and sits 8px below
+ * the card's 1px border.
  */
-const UNLOCK_SIZE = 32
-const UNLOCK_TOP = 8
-/** Extra room around that button, so the click does not have to be exact. */
-const UNLOCK_SLOP = 22
+const UNLOCK_RADIUS = 16
+const UNLOCK_TOP = 9
 
 let installed = false
 /** The last playback sample. Kept across hides, so reopening is already in time. */
@@ -354,6 +352,8 @@ function ensureLyricsWindow(): BrowserWindow {
   // too; the fresh page will send `LYRICS_READY` again and get the clock back.
   win.webContents.on('did-start-loading', () => {
     pageReady = false
+    if (pointerTimer !== undefined)
+      stopPointer(win)
   })
 
   win.on('close', (event) => {
@@ -521,8 +521,7 @@ function trackPointer(): void {
   const cursor = screen.getCursorScreenPoint()
   const bounds = win.getContentBounds()
   const inside = contains(bounds, cursor)
-  const overUnlock = placement.locked && contains(unlockBounds(bounds), cursor)
-  setCapture(win, inside && (!placement.locked || overUnlock))
+  setCapture(win, inside && (!placement.locked || isOverUnlock(bounds, cursor)))
   if (inside === pointerHot)
     return
   pointerHot = inside
@@ -545,15 +544,11 @@ function setCapture(win: BrowserWindow, capture: boolean): void {
   win.setIgnoreMouseEvents(false)
 }
 
-/** Where the unlock button is, in screen pixels, with room around the icon. */
-function unlockBounds(bounds: Electron.Rectangle): Electron.Rectangle {
-  const size = UNLOCK_SIZE + UNLOCK_SLOP * 2
-  return {
-    x: Math.round(bounds.x + (bounds.width - UNLOCK_SIZE) / 2 - UNLOCK_SLOP),
-    y: bounds.y + UNLOCK_TOP - UNLOCK_SLOP,
-    width: size,
-    height: size,
-  }
+/** The transparent pixels around the rounded button must pass clicks through. */
+function isOverUnlock(bounds: Electron.Rectangle, point: Electron.Point): boolean {
+  const dx = point.x - (bounds.x + bounds.width / 2)
+  const dy = point.y - (bounds.y + UNLOCK_TOP + UNLOCK_RADIUS)
+  return dx * dx + dy * dy < UNLOCK_RADIUS * UNLOCK_RADIUS
 }
 
 function contains(box: Electron.Rectangle, point: Electron.Point): boolean {

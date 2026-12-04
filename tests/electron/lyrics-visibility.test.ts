@@ -3,12 +3,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { LYRICS_DISPLAY, LYRICS_HIDE, LYRICS_READY, LYRICS_STATE } from '../../electron/modules/lyrics/contract'
+import { LYRICS_DISPLAY, LYRICS_HIDE, LYRICS_HOVER, LYRICS_READY, LYRICS_STATE } from '../../electron/modules/lyrics/contract'
 
 const app = new EventEmitter()
 const ipcMain = new EventEmitter()
 let profile: string
 let overlay: TestWindow | undefined
+let cursor: Electron.Point
 let registerRendererContents: typeof import('../../electron/modules/host/ipc').registerRendererContents
 
 vi.mock('electron', () => {
@@ -19,7 +20,7 @@ vi.mock('electron', () => {
     BrowserWindow: TestWindow,
     dialog: {},
     screen: {
-      getCursorScreenPoint: () => ({ x: 0, y: 0 }),
+      getCursorScreenPoint: () => cursor,
       getAllDisplays: () => [{ bounds: display, workArea: display }],
       getDisplayNearestPoint: () => ({ bounds: display, workArea: display }),
     },
@@ -68,6 +69,7 @@ async function start(restoreWindow = true) {
 
 beforeEach(() => {
   profile = mkdtempSync(join(tmpdir(), 'quickplay-lyrics-'))
+  cursor = { x: 0, y: 0 }
   vi.useFakeTimers()
 })
 
@@ -146,6 +148,46 @@ it('saves reopening during the hide animation', async () => {
   expect(win.isVisible()).toBe(true)
   await start()
   expect(overlay).toBeDefined()
+})
+
+it('captures clicks only on the unlock button and releases them during the close animation', async () => {
+  writeFileSync(join(profile, 'lyrics.json'), JSON.stringify({ open: true, locked: true }))
+  await start()
+  const win = overlay!
+  ipcMain.emit(LYRICS_READY, win.ipcEvent())
+
+  for (const point of [{ x: 377, y: 25 }, { x: 360, y: 41 }, { x: 344, y: 9 }]) {
+    cursor = { x: 360, y: 25 }
+    vi.advanceTimersByTime(40)
+    expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false)
+    cursor = point
+    vi.advanceTimersByTime(40)
+    expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true, { forward: true })
+  }
+
+  cursor = { x: 360, y: 25 }
+  vi.advanceTimersByTime(40)
+  expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false)
+  ipcMain.emit(LYRICS_HIDE, win.ipcEvent())
+  vi.advanceTimersByTime(40)
+  expect(win.isVisible()).toBe(true)
+  expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true, { forward: true })
+})
+
+it('releases clicks during a renderer reload and restores hover when ready', async () => {
+  writeFileSync(join(profile, 'lyrics.json'), JSON.stringify({ open: true }))
+  await start()
+  const win = overlay!
+  ipcMain.emit(LYRICS_READY, win.ipcEvent())
+  expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false)
+
+  win.webContents.emit('did-start-loading')
+  vi.advanceTimersByTime(40)
+  expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true, { forward: true })
+  win.webContents.send.mockClear()
+  ipcMain.emit(LYRICS_READY, win.ipcEvent())
+  expect(win.webContents.send).toHaveBeenCalledWith(LYRICS_HOVER, true)
+  expect(win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false)
 })
 
 it('saves the two supplemental lyric preferences independently', async () => {
